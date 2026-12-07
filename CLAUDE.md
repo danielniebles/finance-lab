@@ -50,9 +50,9 @@ src/
 │       ├── installments/         # Credit-card installments
 │       ├── loans/                # Savings & Loans: net worth, accounts, debtors
 │       ├── vaults/               # Sinking funds + recurring expenses
-│       ├── trends/               # Health score, income vs spending, category trends
+│       ├── trends/               # Pace (default: this period vs same days last period) + Months (health score, income vs spending, category trends)
 │       ├── chat/                 # Advisor (agent)
-│       └── settings/             # categories, rules, tags, mappings (legacy), design-system (dev only)
+│       └── settings/             # categories, rules, tags, wallets, mappings (legacy), design-system (dev only)
 ├── components/
 │   ├── ds/                       # Design system: PageHeader, HeaderAction, Money, StatusChip, Meter, StatCard, SectionHeader, ListRow, ReadingGrid, ColorDot; ds/form: FormDialog, Field, MoneyInput, DateField, OptionSelect, SegmentedControl, TagInput, ColorPicker, CheckField
 │   ├── ui/                       # shadcn primitives (don't restyle here)
@@ -90,7 +90,8 @@ Read `DESIGN.md` before building UI; §7 maps it to code. `/settings/design-syst
 - Server components can't call client-only helpers (e.g. `buttonVariants`); use plain classes on `Link`.
 
 **Building or changing a screen**
-1. Check DESIGN.md §7 and an already-migrated screen (Home, Expenses, Vaults, Installments, Loans, Trends).
+0. Mockups first, before code: add the screen's boards (desktop + phone, e.g. `TrendsPace` + `TrendsPacePhone`) as a new titled row on the mockup canvas **Finance Lab Home** (https://claude.ai/artifact/S5dE8QJ5YB8R6sV2oZEiHa), built from the **Finance Lab** design-system artifact (https://claude.ai/artifact/MvomguAM8P5TJVb4mREE5V: tokens in 4 themes, fonts, static component previews). Both are references for mockups only and don't auto-sync; the code follows DESIGN.md and the guard tests.
+1. Check DESIGN.md §7 and an already-migrated screen (Home, Expenses, Vaults, Installments, Loans, Trends, Settings › Wallets).
 2. Build from `components/ds` + tones; no new colour classes.
 3. Check it at 1440px and 390px wide, light and dark, and with `THEME_FAMILY=signal`.
 4. Run `npx tsc --noEmit`, `npx eslint src`, `npx vitest run`.
@@ -107,10 +108,11 @@ Read `DESIGN.md` before building UI; §7 maps it to code. `/settings/design-syst
 
 **Module 2 — Installments**
 - `Installment` — description, totalAmount, numInstallments, monthlyAmount, optional interest rate (German amortization)
-- `InstallmentPayment` — records each paid slot
+- `InstallmentPayment` — records each paid slot; remaining is 0 once every slot is paid (ADR-065)
 
 **Module 3 — Loans**
-- `SavingsAccount`, `AccountEntry`, `Transfer`, `Debtor`, `Loan`, `LoanPayment`
+- `SavingsAccount`, `Wallet`, `AccountEntry`, `Transfer`, `Debtor`, `Loan`, `LoanPayment`
+- `Loan.transactionId` / `LoanPayment.transactionId` — money lent and repaid moves through linked `isTransfer` transactions in the "Loans" category; `InstallmentPayment.loanId` / `.transactionId` tie paid slots to their loan or "Pay all" transaction (ADR-060)
 
 ## MoneyLover import format (deprecated)
 

@@ -56,13 +56,13 @@ A bank credit card belonging to the user. Lives in the **Installments module** �
 The Loans module is a *liquidity tracker*: savings accounts Daniel controls + money owed **to** Daniel by debtors. The Installments module is an *obligations tracker*: what Daniel owes the bank, month by month. This boundary is intentional. A `Debtor` record may appear in both modules (formal cash loans via Loans, credit-funded purchases via Installments) because a debtor is a person, not a module concept.
 
 **Savings account**
-A personal savings/investment **institution** the user controls (Bancolombia, Nu, Rappi, Protección). Since ADR-036, an account is a container for one or more **Wallets** — envelope partitions (Bancolombia splits into `debit/daily`/`savings`/`investments`; every other account has one default wallet). Each wallet's balance is `openingBalance + Σ(flows dated on/after openingDate)` — entries, transfers, loans given, sourced vault contributions (ADR-021/037). The `available` KPI only counts wallets with `isSavings = true && includeInAvailable = true` — both flags now live on `Wallet`, not the account (ADR-036 moved `includeInAvailable` down).
+A personal savings/investment **institution** the user controls (Bancolombia, Nu, Rappi, Protección). Since ADR-036, an account is a container for one or more **Wallets** — envelope partitions (Bancolombia splits into `debit/daily`/`savings`/`investments`; every other account has one default wallet). Each wallet's balance is `openingBalance + Σ(flows dated on/after openingDate)` — entries, transfers, loans given and repaid, sourced vault contributions (ADR-021/037). A flow that is linked to a Transaction (a `VaultEntry`, `Loan` or `LoanPayment` with `transactionId`) counts once, through that transaction, never twice (ADR-045/060). The `available` KPI only counts wallets with `isSavings = true && includeInAvailable = true` — both flags now live on `Wallet`, not the account (ADR-036 moved `includeInAvailable` down).
 
 **Wallet**
-An envelope partition inside a savings account (ADR-036/037) — the entity a MoneyLover-parity "wallet" maps to. See `docs/data-model.md`'s `Wallet` entity for the full field/formula reference.
+An envelope partition inside a savings account (ADR-036/037) — the entity a MoneyLover-parity "wallet" maps to. Two routing roles per account: the **main** wallet (`savingsWalletId`) receives account entries and transfers; the **default** wallet (`defaultWalletId`) receives transactions that only name the institution. Wallets are edited, added and deleted in Settings → Wallets (ADR-066). See `docs/data-model.md`'s `Wallet` entity for the full field/formula reference.
 
 **Loan**
-Money lent by the user to a named `Debtor`, sourced from one of their savings accounts. Repaid through `LoanPayment` records. The remaining balance is always computed — never stored.
+Money lent by the user to a named `Debtor`, sourced from one of their savings accounts. Repaid through `LoanPayment` records. The remaining balance is always computed — never stored. Since ADR-060 the money leaves through a linked outgoing transaction and each repayment arrives through an incoming one; both are `isTransfer` under the "Loans" category, so lending never counts as spending and being repaid never counts as income. A **historical loan** has no wallet and no transaction: its money left before it was recorded (e.g. inside a card payment), so it never subtracts from a balance. Deleting a loan is either *a mistake* (its transaction goes too) or *forgiven* (the transaction stays, only the debt is dropped).
 
 **Health Score**
 A composite 0–100 score computed from four equally-weighted metrics (25 points each): Savings Rate, Variable Burn Rate, Installment Burden, and Liquidity Ratio. Tiers: Excellent (≥85), Good (≥65), Fair (≥45), At Risk (<45).
@@ -77,7 +77,7 @@ A ledger record for a vault. Positive amount = contribution, negative = withdraw
 A vault contribution is **sourced** when it names a `sourceAccountId` — the money moves from that savings account's available balance into the vault (like putting cash into a bank pocket). The account balance drops; the vault balance rises; `netWorth` is unchanged. A contribution is **notional** when no source is named — it earmarks money conceptually but does not affect any account balance. Existing entries with no source remain notional; no backfill. Since ADR-045, a sourced contribution can go one step further: naming a specific wallet **and** an `AppCategory` creates a real, categorized `Transaction` alongside the `VaultEntry` (`VaultEntry.transactionId`) — the money leaves through the normal transaction sum and shows up in Expenses analysis like any other categorized spend, rather than through the plain earmark subtraction. Both are still "sourced"; `transactionId` just distinguishes *how* the source wallet's balance was reduced.
 
 **inVaults**
-The total real money that has left savings accounts and now sits in vaults (sum of all sourced vault entry amounts, globally). Reported separately from `totalSavings` — never rolled in. `totalSavings = available + inLoans` is unchanged. `netWorth = totalSavings + inVaults` is the conserved quantity shown as an informational line. `liquidityRatio` and the Health Score are untouched (ADR-021, ADR-011).
+The account-sourced money still sitting in **active** (non-archived) vaults (ADR-064). Per vault it is the sourced net, capped at the vault's actual balance and never below 0 (`sourcedMoneyInVaults`, `lib/vault-utils.ts`): withdrawals are stored without a source account, so summing sourced entries alone would keep counting money already spent. Reported separately from `totalSavings` — never rolled in. `totalSavings = available + inLoans` is unchanged. `netWorth = totalSavings + inVaults` is the conserved quantity shown as an informational line. `liquidityRatio` and the Health Score are untouched (ADR-021, ADR-011).
 
 **Vault status**
 Computed monthly for each vault:
@@ -104,6 +104,9 @@ A historical projection of where a variable spending category will land by month
 
 **Projected savings rate**
 `(expectedIncome − fixedBudget − predictedVariableTotal) / expectedIncome × 100`. Uses the trailing income average from trend history as the income source (Phase B income plan not yet shipped). Shown with a vs-target delta (pp vs the 20% goal) and a vs-last-month delta.
+
+**Pace (Trends)**
+This financial period so far against the **same days** of the previous one — equal-length windows, never a partial month against a whole month (ADR-063). Shown per wallet (the ledger's remembered wallet by default) as a cumulative spend curve, the balance difference split into its causes (started higher/lower, income, spending, transfers, loans/vaults/adjustments) and the categories spending more or less. The same numbers back the Advisor's `compare_period_to_date`.
 
 **Agent**
 The in-app AI advisor, backed by `claude-sonnet-4-6` via the Anthropic SDK. Supersedes the old static-snapshot advisor (ADR-015). Uses a tool-use loop: the model calls read tools to fetch live data and proposal tools to surface action cards. Proposal tools never mutate — the user must click Approve on an action card to trigger the real server action. The agent is module-context-aware: pages pass `{ route, module, focus, entityId }` context so questions like "how am I doing this month?" resolve against the current view. Full spec in `docs/agent.md`.
@@ -133,7 +136,7 @@ A plain-text summary of the user's finances, now used as the body of the `get_ov
 | savings rate | (income − expenses) / income × 100 |
 | liquidity ratio | liquid available / (liquid available + loans out) × 100 |
 | installment burden | monthly installment obligation / income × 100 |
-| inVaults | total sourced vault money (real money that left savings accounts into vaults) |
+| inVaults | account-sourced money still in active vaults, capped per vault at its balance (ADR-064) |
 | netWorth | totalSavings + inVaults — the conserved quantity across savings + vault transfers |
 | sourced contribution | vault contribution with a sourceAccountId — reduces the source account's available |
 | notional contribution | vault contribution with no sourceAccountId — earmarks money without touching accounts |
@@ -145,3 +148,6 @@ A plain-text summary of the user's finances, now used as the body of the `get_ov
 | tone | design-system colour meaning of a state (`status.ts`) |
 | event row | system-authored `ChatMessage` (`role = "event"`) in agent history |
 | MANUAL | Transaction source for anything logged in the app (vs historical `MONEYLOVER`) |
+| pace | this period so far vs the same days of the last one (Trends › Pace, ADR-063) |
+| historical loan | a loan with no wallet/transaction: money that left before it was recorded, never subtracts |
+| main / default wallet | an account's wallet for entries + transfers (`savingsWalletId`) / for transactions naming only the institution (`defaultWalletId`) |

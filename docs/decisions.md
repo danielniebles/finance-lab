@@ -528,7 +528,7 @@ Two supporting changes. `tool_choice: {type:"any"}` on the **first** model call 
 
 **Why:** Hand-rolled forms per module had drifted and carried real bugs: `new Date("YYYY-MM-DD")` is UTC midnight, so due dates were saved a day early in Bogotá, and `toISOString()` made "today" become tomorrow after 7pm. One kit fixes those once.
 
-**Mobile:** on touch screens `DateField` overlays an invisible native date input (iOS ignores `showPicker()`) and `OptionSelect` uses a native `<select>`; mouse/trackpad users get the styled dropdown. `FormDialog` follows the visual viewport above the keyboard, locks background scroll, and scrolls the focused field into view.
+**Mobile:** on touch screens `DateField` overlays an invisible native date input (iOS ignores `showPicker()`) and `OptionSelect` uses a native `<select>`; mouse/trackpad users get the styled dropdown. `FormDialog` locks background scroll and hangs the phone sheet from the bottom of the visual viewport (`offsetTop + height`, as `--vv-bottom`), so it sits above the keyboard. The focused field is revealed by scrolling only the sheet body (`revealDelta`); `scrollIntoView` also panned the page and pushed the sheet off screen. Earlier versions lifted the sheet by `innerHeight − visualViewport.height`, which iOS 26 home-screen apps report inconsistently (the sheet rose twice, or left the screen) (2026-11-19).
 
 **Related:** stored loan/payment/entry dates are displayed as UTC calendar days via `formatStoredDate()` (`src/lib/format.ts`), which also keeps server and browser rendering identical (no hydration mismatch); "mark paid" stores local noon instead of now so evening payments keep their day.
 
@@ -595,3 +595,39 @@ Two supporting changes. `tool_choice: {type:"any"}` on the **first** model call 
 **Decision:** A CounterpartyRule routes by `walletId`; its `wallet` text is only a label. Readers now get the linked Wallet's name (`getCounterpartyRules` / `matchCounterpartyRule` return `walletRef.name`, falling back to the label when unlinked), so Settings → Rules "Routes to", the Advisor and the auto-record notice show the real wallet. Creating or updating a rule from a label alone (the Advisor's case) rewrites the label to the resolved Wallet's name, and migration `20261026120000_rule_wallet_labels` backfills existing rules.
 
 **Why:** Rules showed "Bancolombia" (created before wallets existed), "Débito *4941" (the Advisor copied the bank message's account) or "—", though all of them routed to debit/daily.
+
+---
+
+## ADR-063 — Trends opens on Pace: this period so far against the same days last period
+
+**Decision:** Trends has two views, Pace (default) and Months (the 3/6/12-month view, unchanged). Pace compares the current financial period up to today with the **same number of days** of the previous period, never a partial month against a whole one. It reuses the Advisor's `comparePeriodToDate()` (`lib/queries/period-comparison.ts`), which now also accepts an exact `walletId` next to the Advisor's wallet name; `getSpendingPace()` adds the day-by-day cumulative curves, the categories with an unpaid bill and the stored category styles. Display rules live in `lib/spending-pace-display.ts`: transfers and income never count as spend; categories split into "spending more" / "spending less" (largest difference first, < 1 peso counts as unchanged), with a New chip when last period had nothing and a Not paid yet chip when a drop is explained by an unpaid bill; the balance difference is split into started higher/lower, income, spending, transfers, and loans/vaults/adjustments, which add up exactly (`decomposeWalletChange`). The view is per wallet: it opens on the ledger's remembered wallet (`LEDGER_WALLET_COOKIE`, ADR-059) without changing it. More spend uses `toneForSpendDelta` (caution), less is positive.
+
+**Why:** "Am I spending more than last month?" is the everyday question, and comparing day 10 against a full month always looks good. Scoping to one wallet keeps a one-off income or transfer elsewhere from distorting it, and sharing the Advisor's query keeps the page and the Advisor giving the same numbers.
+
+---
+
+## ADR-064 — "In vaults" counts only sourced money still in active vaults
+
+**Decision:** `getLoansOverview().inVaults` is `sourcedMoneyInVaults()` (`lib/vault-utils.ts`) over non-archived vaults: per vault, the net of entries with a `sourceAccountId`, capped at the vault's actual balance and never below 0. Notional (unsourced) contributions never count, since that money is still in the accounts. Amends ADR-021's "sum of all sourced vault entry amounts, globally".
+
+**Why:** Withdrawals and spends are stored without a source account, so summing sourced entries alone kept counting money already spent from a vault, and archived vaults kept adding to net worth.
+
+---
+
+## ADR-065 — An installment plan owes 0 once every slot is paid
+
+**Decision:** Remaining capital is `computeRemaining()` (`lib/installment-utils.ts`): `0` when `installmentsPaid ≥ numInstallments`, otherwise `max(0, totalAmount − paid × monthlyAmount)`.
+
+**Why:** `monthlyAmount` is rounded, so `total − paid × monthly` left a few pesos of residue and kept finished plans Active.
+
+---
+
+## ADR-066 — Wallets are managed in Settings, with delete rules shared by UI and server
+
+**Decision:** `/settings/wallets` lists each account's wallets and lets the user edit name, colour, the Savings / Available flags, which wallet is the account's default, and the opening balance and date; add a wallet; and delete one. Rules (`lib/wallet-settings-display.ts`, `lib/actions/wallets.ts`):
+- A wallet can't be deleted when it is the account's only wallet, its **main** wallet (`savingsWalletId`: entries and transfers land there), its **default** wallet (`defaultWalletId`: make another the default first), or while it still has transactions, loans, funded vault entries or rules. `walletDeleteBlocker()` drives both the dialog and `deleteWallet()`, which re-checks against fresh counts and returns `{ error }` (thrown messages are hidden in production).
+- `includeInAvailable` is saved only for a Savings wallet. The default can only be moved to another wallet, never unset. Opening balance/date are sent only when changed, so re-saving doesn't shift the opening time of day.
+- Names are unique per account (`@@unique([accountId, name])`). Writes revalidate Settings, Home, Savings & Loans and Expenses.
+- Role chips use `toneForWalletRole`: balance roles (Savings, Available) are info, routing roles (Default, Main) neutral.
+
+**Why:** Wallets had no screen of their own to rename, re-flag, add or remove them. Sharing one pure rule between the dialog and the action means the dialog never offers a delete the server refuses.

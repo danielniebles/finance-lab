@@ -272,6 +272,8 @@ Used for severity labels (OK / Issue / Critical / Unplanned), card tags ("Credit
 
 This section maps the rules above to code. Use it when building or migrating a screen.
 
+**Mockups:** new screens are designed first on the canvas artifact **Finance Lab Home** (https://claude.ai/artifact/S5dE8QJ5YB8R6sV2oZEiHa), one titled row per feature with desktop + phone boards, using the **Finance Lab** design-system artifact (https://claude.ai/artifact/MvomguAM8P5TJVb4mREE5V). Those artifacts are for mockups and don't auto-sync with `globals.css`; when they disagree, this file and the code win.
+
 ### Themes
 
 Four theme blocks in `src/app/globals.css`: `:root` (default light), `.dark` (default dark), `.signal` (Signal light), `.dark.signal` (Signal dark). Light/dark comes from the `theme` cookie; the family comes from `THEME_FAMILY`. **Every theme block defines every color token** — `src/app/theme-tokens.test.ts` fails CI if one is missing (only `--radius` may be inherited from `:root`).
@@ -290,7 +292,7 @@ To add a token: define it in all four blocks, map it in `@theme inline` as `--co
 
 ### Status → color: `lib/status.ts`
 
-Domain states never pick classes themselves. Map the state to a `Tone` (`positive`, `caution`, `danger`, `unplanned`, `info`, `neutral`) with the helpers (`toneForCategorySeverity`, `toneForVaultStatus`, `toneForRecurringStatus`, `toneForBudgetUsed`, `toneForSavingsRate`, `toneForLiquidity`; health score: `toneForTier` / `toneForMetricStatus` in `lib/health-score-utils.ts`), and pass the tone to a component. `TONE_CLASSES[tone]` gives `text`, `soft`, `fill` and `color` (a CSS `var()` for SVG/charts) when a component doesn't fit.
+Domain states never pick classes themselves. Map the state to a `Tone` (`positive`, `caution`, `danger`, `unplanned`, `info`, `neutral`) with the helpers (`toneForCategorySeverity`, `toneForVaultStatus`, `toneForRecurringStatus`, `toneForBudgetUsed`, `toneForSavingsRate`, `toneForLiquidity`, `toneForBillDifference`, `toneForSpendDelta`, `toneForWalletRole`; health score: `toneForTier` / `toneForMetricStatus` in `lib/health-score-utils.ts`), and pass the tone to a component. `TONE_CLASSES[tone]` gives `text`, `soft`, `fill` and `color` (a CSS `var()` for SVG/charts) when a component doesn't fit.
 
 ### Components (`src/components/ds`)
 
@@ -320,7 +322,7 @@ Every modal form is built from these; no hand-rolled label or dialog styles.
 
 | Component | Use |
 |---|---|
-| `FormDialog` + `FormFooter` | The modal: title, scrolling body, footer band with the actions on the right and an optional hint on the left ("Add an amount to save."). It is a bottom sheet on phones, with the footer always reachable. |
+| `FormDialog` + `FormFooter` | The modal: title, scrolling body, footer band with the actions on the right and an optional hint on the left ("Add an amount to save."). It is a bottom sheet on phones, with the footer always reachable: the sheet hangs from the bottom of the visible area, so it stays above the keyboard, and the focused field scrolls into view inside the sheet without moving the page (ADR-055). |
 | `Field` | Label, muted "optional", hint or error. It also sizes the shadcn input/select inside it (40px, full width). |
 | `FieldGroupLabel` / `FormReadout` | A group heading inside a form ("Optional links") / a read-only computed value ("Monthly payment $ 350.000"). |
 | `MoneyInput` | Peso amounts. Holds a digit string and shows "$ 1.200.000" while typing, with the numeric keypad on phones. |

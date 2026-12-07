@@ -8,7 +8,53 @@ Going forward, add a dated entry here as part of any `/commit` that ships a
 user-facing change (new feature, fix, redesign) — skip pure internal
 refactors/chores unless they're worth remembering.
 
+## 2026-12-06
+- Refresh project docs and changelog through 2026-11-19 (ADR-063…066)
+
+## 2026-11-19
+- Forms: keep phone sheets on screen when the iOS keyboard opens (`00e245d`)
+- Forms: stop the iOS 26 home-screen app lifting sheets twice (`76c3e83`)
+
+## 2026-11-13
+- Settings: add Wallets screen to edit, add and delete wallets (ADR-066) (`14a4f63`)
+- Trends Pace: show stored category icon and color (`e578b3b`)
+
+## 2026-11-10
+- Installments: zero remaining once every slot is paid (ADR-065) (`582b2b8`)
+
+## 2026-11-03
+- Trends: add Pace view, the default, comparing to the same day last period (ADR-063) (`53acc6c`)
+- Advisor web chat: always include the live message in history (`35b4322`)
+
+## 2026-10-26
+- Advisor: re-check rules before offering to remember a counterparty (`2d2aadf`)
+- OptionSelect: center colour dots in desktop options (`9103910`)
+- Advisor: always extract pending rows from card screenshots (`6f117e6`)
+- Rules: show and save the linked wallet's name (ADR-062) (`741f900`)
+- Advisor: loose merchant rule matching and history category fallback (ADR-061) (`7d2a02b`)
+
+## 2026-10-18
+- Analysis: scope category transactions to the selected wallet (`13d137d`)
+
+## 2026-10-14
+- Advisor: compare balances and spending against this point last month (`1178306`)
+
+## 2026-10-13
+- Installments: show earlier months' unpaid slots on demand (`7639e7c`)
+
+## 2026-10-12
+- Share statement: pick which loans to send (`c68d871`)
+- Loans: newest loans first in a debtor card (`b57f491`)
+- Overview spending: budgeted bars fill against their own budget (`0964b17`)
+
+## 2026-10-09
+- Add transaction dialog: log the error behind a failed add (`5ee9b64`)
+- Script: reconcile Javier's installment loans (ADR-060) (`7291036`)
+- Loans: repayments, transfer accounting and slot links (ADR-060) (`7342aa5`)
+
 ## 2026-10-08
+- Loans leave through a linked transaction (ADR-060) (`3d7621e`)
+- Loans "In vaults": count only sourced money still in active vaults (ADR-064) (`5a0b5f8`)
 - Local DB on Postgres 17 + script to copy production data locally (`1fa0171`)
 - Installments page defaults to the current financial month (`31e901c`)
 - Advisor read tools: financial month, manual transactions (`070fff9`)

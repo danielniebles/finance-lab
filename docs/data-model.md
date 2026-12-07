@@ -45,7 +45,7 @@ User-defined budget category. Groups one or more MoneyLover categories and carri
 | name | String (unique) | e.g. "Groceries" |
 | icon | String? | Closed-registry key (`CATEGORY_ICON_KEYS`, `src/lib/category-keys.ts`) — null = auto-derive from name via `getCategoryStyle()`; non-null = explicit override (ADR-038) |
 | color | String? | Closed-registry key (`CATEGORY_COLOR_KEYS`) — same null/override rule as `icon` (ADR-038) |
-| isTransfer | Boolean | Default false. True only on the two seeded "Outgoing Transfer"/"Incoming Transfer" categories auto-assigned by `createWalletTransfer` (ADR-046). Never user-created; `getCategories()` hides them from manual pickers and analysis/trends exclude them. |
+| isTransfer | Boolean | Default false. True on the two seeded "Outgoing Transfer"/"Incoming Transfer" categories auto-assigned by `createWalletTransfer` (ADR-046), and on "Loans", which files the transactions behind loans and repayments (ADR-060, migration `20261008130000_loan_payment_links`). Never user-created; `getCategories()` hides them from manual pickers and analysis/trends exclude them. |
 
 **Relations:** has many `CategoryMapping`; has many `BudgetItem`; has many `Transaction` (direct link — MANUAL rows only; see ADR-030); has many `CounterpartyRule` (via `counterpartyRules`, ADR-032); has many `RecurringExpense` (ADR-050); has many `Tag` as default category (`tagDefaults`)
 
@@ -109,11 +109,11 @@ A single expense/income record — either a row from a MoneyLover XLSX export (`
 | appCategoryId | String? | FK → AppCategory — direct category link, set for MANUAL rows, null for MONEYLOVER rows (which resolve via `moneyLoverCategory.mapping` instead) |
 | source | TransactionSource enum | `MONEYLOVER` (default) or `MANUAL` |
 | walletId | String? | FK → Wallet (ADR-036/037) — the envelope partition this transaction belongs to. Nullable (backfilled by migration where the legacy `wallet` label resolves; null = unassigned). Resolved on every write path via `resolveWalletId()`/`buildWalletResolver()` (`src/lib/resolve-wallet.ts`), never set directly by a caller. |
-| isTransfer | Boolean | Default false. True on **both** legs of a wallet-to-wallet transfer (ADR-046). Excluded from income/expense totals and budget analysis everywhere (`getMonthlyAnalysis`, ledger month totals, trends). Stored on the row, not derived from the category, so exclusion survives a category rename. |
+| isTransfer | Boolean | Default false. True on **both** legs of a wallet-to-wallet transfer (ADR-046), and on the transactions linked to a `Loan` or `LoanPayment` (ADR-060: lending and being repaid move your own money, they are not spending or income). Excluded from income/expense totals and budget analysis everywhere (`getMonthlyAnalysis`, ledger month totals, trends). Stored on the row, not derived from the category, so exclusion survives a category rename. |
 | transferPairId | String? | Plain correlation id (not a relation) shared by both transfer legs — `deleteTransaction` removes the pair together so a transfer is never half-applied. Indexed. |
 | budgetItemId | String? | FK → BudgetItem (SetNull) — the bill this expense paid (Pay bills, ADR-052). Only counts while the row stays in the bill's category; see `src/lib/bill-display.ts`. Indexed. |
 
-**Relations:** belongs to optional `ImportBatch`, `MoneyLoverCategory`, `AppCategory`, `Wallet`, `BudgetItem`; optional back-relation `VaultEntry` (ADR-045); many-to-many `Tag`
+**Relations:** belongs to optional `ImportBatch`, `MoneyLoverCategory`, `AppCategory`, `Wallet`, `BudgetItem`; optional back-relations `VaultEntry` (ADR-045) and `Loan` (ADR-060); back-relations `LoanPayment` and `InstallmentPayment` (ADR-060); many-to-many `Tag`
 
 **Category resolution rule (used everywhere a transaction's effective AppCategory is needed):** `appCategoryId ?? moneyLoverCategory?.mapping?.appCategoryId` (ADR-030).
 
@@ -135,10 +135,10 @@ A dictionary entry mapping a known counterparty (destination account, merchant, 
 |---|---|---|
 | id | String (cuid) | Primary key |
 | matchType | RuleMatchType enum | What kind of value `matchValue` holds |
-| matchValue | String | Normalized on write via `normalizeMatchValue()` — digits-only for ACCOUNT, trimmed+uppercased for MERCHANT/SENDER/KEYWORD |
+| matchValue | String | Normalized on write via `normalizeMatchValue()` — digits-only for ACCOUNT, trimmed+uppercased for MERCHANT/SENDER/KEYWORD. MERCHANT/SENDER lookups compare a looser key (`counterpartyMatchKey`: letters and digits only, exact or prefix ≥ 4 chars, ADR-061); the stored value is unchanged |
 | direction | RuleDirection enum | Restricts the rule to EXPENSE, INCOME, or ANY (default) |
 | appCategoryId | String | FK → AppCategory — category to route a match to |
-| wallet | String | LEGACY wallet label to route to — overrides the message's stated account. Kept as fallback + audit trail alongside `walletId` |
+| wallet | String | LEGACY label only; routing goes by `walletId`. Since ADR-062 it is rewritten to the linked Wallet's name on create/update, and readers show `walletRef.name` (falling back to this label when unlinked). Migration `20261026120000_rule_wallet_labels` backfilled existing rules |
 | walletId | String? | FK → Wallet — the partition this rule routes to; mirrors `Transaction.walletId`. Set via the rules page's wallet selector |
 | autoRecord | Boolean | Default true — matched → record automatically instead of proposing a card (ADR-033) |
 | recurring | Boolean | Default false — hint: recurring inflow/outflow (foundation for Phase 3) |
@@ -206,6 +206,8 @@ Records one payment made for a specific installment slot.
 | installmentId | String | FK → Installment (cascade delete) |
 | installmentNum | Int | 1-based slot number |
 | paidAt | DateTime | When it was paid |
+| loanId | String? | (ADR-060) FK → Loan, `ON DELETE SET NULL`. A debtor's slot: the loan it was paid under. Unmarking the slot shrinks that loan by the slot (deletes it on its last slot) |
+| transactionId | String? | (ADR-060) FK → Transaction, `ON DELETE SET NULL`. An own slot: the "Pay all" transaction that paid it. Deleting that transaction from the ledger offers to unmark its slots |
 
 ---
 
@@ -323,9 +325,10 @@ A specific amount lent to a Debtor, sourced from a SavingsAccount. Remaining bal
 | expectedBy | DateTime? | Optional repayment target date |
 | notes | String? | Optional notes |
 | createdAt | DateTime | Record creation time |
-| walletId | String? | FK → Wallet (ADR-036/037) — source wallet. C1 always defaults it to the account's `savingsWalletId` (set by `createLoan`/`updateLoan`); per-transaction wallet selection is a C2 follow-up. |
+| walletId | String? | FK → Wallet (ADR-036/037) — source wallet. C1 always defaults it to the account's `savingsWalletId` (set by `createLoan`/`updateLoan`); per-transaction wallet selection is a C2 follow-up. Null on a *historical* loan (ADR-060). |
+| transactionId | String? @unique | (ADR-060) FK → Transaction, `ON DELETE SET NULL` — the outgoing transaction the money left through (`isTransfer`, "Loans" category). A linked loan doesn't subtract again in the wallet balance. Null on legacy loans (they keep subtracting on their own) and on *historical* loans (money left before it was recorded, e.g. inside a card payment — never subtracts). `updateLoan` keeps the transaction's amount/date/wallet in step; `deleteLoan` deletes it for a mistake, keeps it for a forgiven loan. |
 
-**Relations:** has many `LoanPayment`; belongs to an optional `Wallet` (source)
+**Relations:** has many `LoanPayment`; has many `InstallmentPayment` (debtor slots paid under it, ADR-060); belongs to an optional `Wallet` (source) and optional `Transaction`
 
 ---
 
@@ -339,6 +342,7 @@ A partial or full repayment of a Loan.
 | amount | Float | Payment amount (COP) |
 | date | DateTime | Payment date |
 | notes | String? | Optional notes |
+| transactionId | String? | (ADR-060) FK → Transaction, `ON DELETE SET NULL` — the incoming transaction the money arrived through, on the loan's wallet. One repayment split across several loans shares one transaction per wallet; deleting a repayment takes its share out of it. Unlinked legacy rows keep counting on their own |
 
 ---
 
