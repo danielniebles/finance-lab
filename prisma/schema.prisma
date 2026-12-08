@@ -291,6 +291,9 @@ model Wallet {
   sortOrder          Int      @default(0)
   isSavings          Boolean  @default(true)
   includeInAvailable Boolean  @default(true)
+  // Day-to-day money: the base of Safe to spend (ADR-067). Explicit, not
+  // derived from isSavings, since e.g. investments is neither.
+  isSpending         Boolean  @default(false)
   openingBalance     Float    @default(0) // reconciliation anchor (ADR-037)
   openingDate        DateTime // the balance "epoch" — only flows on/after this date move the balance
 
@@ -487,4 +490,11 @@ model PendingProposal {
   editable   Json? // option list for index→id resolution (editable proposal fields; unused until the Telegram/tool pass lands)
   createdAt  DateTime  @default(now())
   resolvedAt DateTime?
+}
+
+// A card-payment key ("apple watch") the user said is not an installment, so
+// Safe to spend stops suggesting it (ADR-068). The key is flowKey(note).
+model InstallmentSuggestionDismissal {
+  key       String   @id
+  createdAt DateTime @default(now())
 }

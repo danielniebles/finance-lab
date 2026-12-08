@@ -19,6 +19,8 @@ export type WalletInput = {
   color: string | null;
   isSavings: boolean;
   includeInAvailable: boolean;
+  /** Day-to-day money, the Safe to spend base (ADR-067). */
+  isSpending: boolean;
   /** Make this the account's default wallet. Unsetting isn't offered: pick another wallet instead. */
   makeDefault: boolean;
   /** Only sent when changed: re-saving the same day would move the epoch's time of day. */
@@ -38,6 +40,7 @@ function walletFields(input: WalletInput) {
     isSavings: input.isSavings,
     // "Available" only means something for a savings wallet (loans.ts sums isSavings && includeInAvailable).
     includeInAvailable: input.isSavings && input.includeInAvailable,
+    isSpending: input.isSpending,
     ...(input.openingBalance !== undefined && { openingBalance: input.openingBalance }),
     ...(input.openingDate !== undefined && { openingDate: input.openingDate }),
   };

@@ -337,3 +337,60 @@ export async function deleteCard(id: string) {
   await db.creditCard.delete({ where: { id } });
   revalidatePath(PATH);
 }
+
+/**
+ * Turns repeating card payments into an installment (ADR-068): the past
+ * payments become its paid slots, in date order, and `paymentsLeft` more are
+ * still to come. Safe to spend then counts them under installments instead
+ * of guessing them as card payments.
+ */
+export async function makeInstallmentFromPayments(data: {
+  description: string;
+  monthlyAmount: number;
+  paymentsLeft: number;
+  transactionIds: string[];
+  cardId?: string | null;
+  debtorId?: string | null;
+}) {
+  const description = data.description.trim();
+  if (!description) throw new Error("Description is required");
+  if (!(data.monthlyAmount > 0)) throw new Error("Monthly amount must be positive");
+  if (!Number.isInteger(data.paymentsLeft) || data.paymentsLeft < 0) throw new Error("Payments left must be 0 or more");
+
+  const payments = await db.transaction.findMany({
+    where: { id: { in: data.transactionIds }, amount: { lt: 0 }, installmentPayments: { none: {} } },
+    orderBy: { date: "asc" },
+    select: { id: true, date: true },
+  });
+  if (payments.length === 0) throw new Error("Those payments are already linked to an installment");
+
+  const numInstallments = payments.length + data.paymentsLeft;
+  await db.$transaction(async (tx) => {
+    const created = await tx.installment.create({
+      data: {
+        description,
+        totalAmount: data.monthlyAmount * numInstallments,
+        numInstallments,
+        monthlyAmount: data.monthlyAmount,
+        startDate: payments[0].date,
+        cardId: data.cardId ?? null,
+        debtorId: data.debtorId ?? null,
+      },
+    });
+    await tx.installmentPayment.createMany({
+      data: payments.map((p, i) => ({
+        installmentId: created.id,
+        installmentNum: i + 1,
+        paidAt: p.date,
+        transactionId: p.id,
+      })),
+    });
+  });
+  revalidateMoneyViews();
+}
+
+/** "Not an installment": stop suggesting this card-payment key (ADR-068). */
+export async function dismissInstallmentSuggestion(key: string) {
+  await db.installmentSuggestionDismissal.upsert({ where: { key }, create: { key }, update: {} });
+  revalidatePath("/overview");
+}

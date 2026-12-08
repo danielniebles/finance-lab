@@ -18,6 +18,7 @@ function wallet(over: Partial<WalletSettingsRow> = {}): WalletSettingsRow {
     sortOrder: 0,
     isSavings: true,
     includeInAvailable: true,
+    isSpending: false,
     openingBalance: 0,
     openingDate: new Date(2026, 0, 1, 12),
     balance: 0,
@@ -37,6 +38,11 @@ describe("walletRoleChips", () => {
   it("uses the long labels when the account has several wallets", () => {
     const chips = walletRoleChips(wallet({ isSavings: false, isDefault: true, isMain: true }), 3);
     expect(chips.map((c) => c.label)).toEqual(["Default for new transactions", "Main · entries & transfers"]);
+  });
+
+  it("shows spending first for a day-to-day wallet", () => {
+    const chips = walletRoleChips(wallet({ isSavings: false, isSpending: true }), 3);
+    expect(chips.map((c) => c.label)).toEqual(["Spending"]);
   });
 
   it("never shows available for a non-savings wallet", () => {

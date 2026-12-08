@@ -19,6 +19,7 @@ import { listDriveFiles } from "@/lib/actions/drive";
 import { getCounterpartyRules } from "@/lib/queries/counterparty-rules";
 import { getWalletBalances } from "@/lib/queries/wallets";
 import { comparePeriodToDate } from "@/lib/queries/period-comparison";
+import { getSafeToSpend } from "@/lib/queries/safe-to-spend";
 import { parseISODate } from "@/lib/form-format";
 
 export const READ_TOOLS = new Set([
@@ -38,6 +39,7 @@ export const READ_TOOLS = new Set([
   "get_counterparty_rules",
   "get_wallet_balances",
   "compare_period_to_date",
+  "get_safe_to_spend",
 ]);
 
 // ─── fetch helpers ─────────────────────────────────────────────────────────────
@@ -202,6 +204,7 @@ const READ_TOOL_HANDLERS: Record<string, ReadToolHandler> = {
   get_counterparty_rules: () => getCounterpartyRules(),
   get_wallet_balances: (input) => fetchWalletBalances(input),
   compare_period_to_date: (input) => fetchPeriodComparison(input),
+  get_safe_to_spend: () => getSafeToSpend(),
 };
 
 export async function runReadTool(

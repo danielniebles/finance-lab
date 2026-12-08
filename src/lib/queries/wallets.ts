@@ -9,6 +9,8 @@ export type WalletBalance = {
   sortOrder: number;
   isSavings: boolean;
   includeInAvailable: boolean;
+  /** Day-to-day money, the Safe to spend base (ADR-067). */
+  isSpending: boolean;
   balance: number;
 };
 
@@ -74,6 +76,7 @@ export function buildWalletBalances(
         sortOrder: w.sortOrder,
         isSavings: w.isSavings,
         includeInAvailable: w.includeInAvailable,
+        isSpending: w.isSpending ?? false,
         balance: w.balance,
       }));
 
@@ -143,6 +146,7 @@ export async function getWalletSettings(): Promise<WalletSettingsAccount[]> {
       sortOrder: w.sortOrder,
       isSavings: w.isSavings,
       includeInAvailable: w.includeInAvailable,
+      isSpending: w.isSpending ?? false,
       openingBalance: w.openingBalance,
       openingDate: w.openingDate,
       balance: w.balance,

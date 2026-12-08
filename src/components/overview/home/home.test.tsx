@@ -9,7 +9,7 @@ import { WalletCard, walletHref, walletTiles } from "./wallets-strip";
 import { meterScale, topSpending } from "./spending-panel";
 
 function wallet(o: Partial<WalletBalance> = {}): WalletBalance {
-  return { id: "w1", name: "Debit/daily", color: null, sortOrder: 0, isSavings: false, includeInAvailable: true, balance: 100, ...o };
+  return { id: "w1", name: "Debit/daily", color: null, sortOrder: 0, isSavings: false, includeInAvailable: true, isSpending: false, balance: 100, ...o };
 }
 
 function account(o: Partial<AccountWithWallets> = {}): AccountWithWallets {

@@ -30,6 +30,7 @@ type FormState = {
   color: string | null;
   isSavings: boolean;
   includeInAvailable: boolean;
+  isSpending: boolean;
   makeDefault: boolean;
   balanceDigits: string;
   negative: boolean;
@@ -43,6 +44,7 @@ const NEW_WALLET: Omit<FormState, "openingDate"> = {
   color: null,
   isSavings: false,
   includeInAvailable: false,
+  isSpending: false,
   makeDefault: false,
   balanceDigits: "",
   negative: false,
@@ -57,6 +59,7 @@ function initialState(wallet: WalletSettingsRow | undefined): FormState {
     color: wallet.color,
     isSavings: wallet.isSavings,
     includeInAvailable: wallet.includeInAvailable,
+    isSpending: wallet.isSpending,
     makeDefault: wallet.isDefault,
     balanceDigits: balance.digits,
     negative: balance.negative,
@@ -79,6 +82,7 @@ function toInput(form: FormState, wallet: WalletSettingsRow | undefined): Wallet
     color: form.color,
     isSavings: form.isSavings,
     includeInAvailable: form.includeInAvailable,
+    isSpending: form.isSpending,
     makeDefault: form.makeDefault && !wallet?.isDefault,
     openingBalance: balanceChanged ? balance : undefined,
     openingDate: dateChanged ? (parseISODate(form.openingDate) ?? undefined) : undefined,
@@ -110,6 +114,14 @@ function CountsTowardFields({ form, setField, disabled }: { form: FormState; set
         checked={form.isSavings && form.includeInAvailable}
         onChange={(v) => setField("includeInAvailable", v)}
         disabled={disabled || !form.isSavings}
+      />
+      <CheckField
+        id="wallet-spending"
+        label="Spending"
+        hint="Day-to-day money. Safe to spend on Home starts from these wallets."
+        checked={form.isSpending}
+        onChange={(v) => setField("isSpending", v)}
+        disabled={disabled}
       />
     </div>
   );

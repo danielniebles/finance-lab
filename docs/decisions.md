@@ -631,3 +631,30 @@ Two supporting changes. `tool_choice: {type:"any"}` on the **first** model call 
 - Role chips use `toneForWalletRole`: balance roles (Savings, Available) are info, routing roles (Default, Main) neutral.
 
 **Why:** Wallets had no screen of their own to rename, re-flag, add or remove them. Sharing one pure rule between the dialog and the action means the dialog never offers a delete the server refuses.
+
+---
+
+## ADR-067 — Safe to spend: spending wallets minus what is committed before payday
+
+**Decision:** Home gets a "Safe to spend until payday" card under the hero row (Available balance stays as it is). `getSafeToSpend()` (`lib/queries/safe-to-spend.ts`) feeds the pure rules in `lib/safe-to-spend-display.ts`:
+- **Base** = Σ balances of wallets flagged `Wallet.isSpending` (new column, default `false`, editable in Settings › Wallets as a "Spending" role). Not derived from `isSavings`: a non-savings wallet such as Investments pays its own fixed costs and is not day-to-day money.
+- **Committed** before the financial period ends (`startDay`): unpaid bills (`getBills`), unpaid installment slots due this period (`getMonthSummary`), vault set-asides still needed (`getVaultObligations`), and active recurring expenses with no funding vault whose `nextDueDate` falls before the period end (overdue included). Recurring expenses linked to a vault are already inside that vault's set-aside.
+- **Paid from**: each bill / installment / vault is assigned the wallet of the majority of its last 3 payments (bill-linked transactions, installment slots' transaction or loan wallet, sourced vault contributions; ties go to the most recent). A commitment paid from a wallet that is not a spending wallet is **not** subtracted and is reported as "Paid from X · not counted". No history means it counts.
+- **Per day** = safe ÷ days left in the period (today included). **Usual pace** = expenses from spending wallets over the 3 previous periods ÷ their days, leaving out transfers, bill payments, vault funding, loans and installment payments. `runsOutOn` = today + ⌊safe ÷ usual⌋ days when that lands before payday.
+- **Tone** (`toneForSafeToSpend`): danger below zero, caution when the per-day amount is under the usual pace, else positive.
+- Money owed to you (loans) never counts (ADR-020). The Advisor reads the same numbers through `get_safe_to_spend`.
+
+**Why:** Available balance mixes savings, investments and money already promised to bills. The everyday question is "how much can I still spend before payday", and answering it from the same queries Home and the Advisor already use keeps every surface on one number. Inferring "paid from" from history avoids a wallet field on every bill, installment and vault, and a one-off exception does not flip it.
+
+## ADR-068 — Safe to spend counts expected income, card payments and fixed budgets left; leisure vaults are optional
+
+**Decision:** `getSafeToSpend()` (ADR-067) adds four inputs, all inferred from history so nothing new has to be entered. The rules are pure, in `lib/safe-to-spend-display.ts`:
+- **Expected income.** A non-transfer income into a spending wallet. Occurrences are keyed by normalised note and clustered by day-in-period (±3 days). A slot that shows up in each of the last 3 periods is expected this period at its median amount and median day, if it hasn't landed yet. Once today is more than 3 days past that day it is **late**: it stops counting and the card shows an "Income late" state. The red line ("until it lands you have X") shows while income is expected and the spending wallets are below zero.
+- **Card payments.** Expenses in the "Credit Cards" category (`CARD_PAYMENT_CATEGORY`) from a spending wallet with no installment slot linked, keyed by note (the part before " - "). A key paid in 2 of the last 3 periods and not yet this period is subtracted at its median amount.
+- **Fixed still to spend.** For each category with FIXED, non-bill budget items: budget − what has been spent in it this period, never below 0.
+- The **usual pace** counts only variable spending: card payments and every category with a fixed or bill budget item are left out, since they're committed separately (and bills paid before ADR-052 aren't linked to their item).
+- **Debtor installments.** Installments with a `debtorId` or `fundingAccountId` are never subtracted and are listed as "For debtors · not counted", whatever wallet paid them.
+- **Leisure vaults** (`VaultKind.LEISURE`) are **optional**. They are not committed and are shown below the total as "Fund X", with what would be left. Mandatory vaults stay committed.
+- **Make installment suggestion.** A card-payment key with the same amount (±2%) in 2 periods, or with "cuota" in its note, is suggested as an installment. The dialog pre-fills description, monthly amount and card, and asks only for the payments left (plus an optional debtor). Accepting creates the installment and links the past payments as paid slots, so they move from "Card payments" to "Installments still due". "Not an installment" records an `InstallmentSuggestionDismissal`, keyed by the note key.
+
+**Why:** On real data the ADR-067 number said "safe" while the mid-month payroll, the card bills paid around the 10th and fixed budgets such as Pets weren't in it. Inferring them from history keeps the card honest without new forms. Leisure vaults are choices, not obligations, so treating them as committed made the number too pessimistic. Turning repeating card payments into installments gives the full monthly installment total. This is a stopgap until a proper income schedule exists.

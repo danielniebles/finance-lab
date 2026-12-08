@@ -76,8 +76,8 @@ export const TONE_CLASSES: Record<Tone, ToneClasses> = {
 // ─── Domain → Tone mappings ───────────────────────────────────────────────────
 
 /** Wallet role chips on /settings/wallets: what counts toward a balance reads as info, routing roles stay neutral. */
-export function toneForWalletRole(role: "savings" | "available" | "default" | "main"): Tone {
-  return role === "savings" || role === "available" ? "info" : "neutral";
+export function toneForWalletRole(role: "spending" | "savings" | "available" | "default" | "main"): Tone {
+  return role === "savings" || role === "available" || role === "spending" ? "info" : "neutral";
 }
 
 export function toneForCategorySeverity(severity: CategorySeverity): Tone {
@@ -161,4 +161,12 @@ export function toneForBillDifference(difference: number): Tone {
   if (difference > 0) return "caution";
   if (difference < 0) return "positive";
   return "neutral";
+}
+
+/** Safe to spend (ADR-067): below zero is danger, under the usual daily pace is caution. */
+export function toneForSafeToSpend(state: "short" | "tight" | "comfortable" | "income-late"): { tone: Tone; label: string } {
+  if (state === "income-late") return { tone: "caution", label: "Income late" };
+  if (state === "short") return { tone: "danger", label: "Short" };
+  if (state === "tight") return { tone: "caution", label: "Tight" };
+  return { tone: "positive", label: "Comfortable" };
 }

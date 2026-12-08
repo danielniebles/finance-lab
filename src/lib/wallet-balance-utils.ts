@@ -98,6 +98,8 @@ export type WalletForBalance = {
   sortOrder: number;
   isSavings: boolean;
   includeInAvailable: boolean;
+  /** Day-to-day money, the Safe to spend base (ADR-067). */
+  isSpending?: boolean;
   openingBalance: number;
   openingDate: Date;
 };

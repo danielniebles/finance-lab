@@ -9,6 +9,7 @@ import { VaultsPanel } from "@/components/overview/home/vaults-panel";
 import { ObligationsPanel } from "@/components/overview/home/obligations-panel";
 import { SpendingPanel } from "@/components/overview/home/spending-panel";
 import { InsightsPanel } from "@/components/overview/home/insights-panel";
+import { SafeToSpendPanel } from "@/components/overview/home/safe-to-spend-panel";
 import { getWalletBalances } from "@/lib/queries/wallets";
 import { getLoansOverview } from "@/lib/queries/loans";
 import { getVaultObligations } from "@/lib/queries/vaults";
@@ -16,6 +17,7 @@ import { getMonthlyAnalysis } from "@/lib/queries/expenses";
 import { getMonthSummary } from "@/lib/queries/installments";
 import { getForecast } from "@/lib/queries/forecast";
 import { getBills } from "@/lib/queries/bills";
+import { getSafeToSpend } from "@/lib/queries/safe-to-spend";
 import { unpaidBills } from "@/lib/bill-display";
 import { financialMonthYear, getFinancialPeriodBounds } from "@/lib/financial-period-utils";
 import { periodProgress } from "@/lib/forecast-utils";
@@ -24,7 +26,7 @@ import { MONTH_NAMES } from "@/lib/format";
 
 // Home: quick access to wallets, vaults and insights for the CURRENT
 // financial month (never "last imported month" — import is deprecated).
-// Layout: balance + month snapshot → wallets → vaults + obligations →
+// Layout: balance + month snapshot → safe to spend (ADR-067) → wallets → vaults + obligations →
 // spending + insights. See the "Home — refreshed" design artboard.
 export default async function OverviewPage() {
   const startDay = parseInt(process.env.FINANCIAL_MONTH_START_DAY ?? "1", 10);
@@ -33,7 +35,7 @@ export default async function OverviewPage() {
   const progress = periodProgress(new Date(), start, end);
   const monthLabel = MONTH_NAMES[month - 1];
 
-  const [wallets, loans, obligations, analysis, installments, forecast, bills] = await Promise.all([
+  const [wallets, loans, obligations, analysis, installments, forecast, bills, safeToSpend] = await Promise.all([
     getWalletBalances(),
     getLoansOverview(),
     getVaultObligations(month, year),
@@ -41,6 +43,7 @@ export default async function OverviewPage() {
     getMonthSummary(month, year),
     getForecast(month, year),
     getBills(month, year),
+    getSafeToSpend(),
   ]);
 
   const walletOptions = wallets.accounts.flatMap((a) => a.wallets.map((w) => ({ id: w.id, name: w.name })));
@@ -76,6 +79,8 @@ export default async function OverviewPage() {
           }}
         />
       </div>
+
+      <SafeToSpendPanel data={safeToSpend} payBills={{ bills, walletOptions }} />
 
       <WalletsStrip accounts={wallets.accounts} />
 

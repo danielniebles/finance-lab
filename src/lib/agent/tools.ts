@@ -121,6 +121,12 @@ export const TOOLS: Anthropic.Tool[] = [
     },
   },
   {
+    name: "get_safe_to_spend",
+    description:
+      "How much the user can still spend until payday (end of the current financial period). Returns base (balance of the wallets marked Spending), incoming (income expected before payday, inferred from the last 3 periods) and lateIncome (expected but 3+ days late, not counted), committed groups (unpaid bills, installments still due, mandatory vault set-asides left, fixed budgets still to spend, card payments expected, recurring expenses due before payday with no vault), safe = base + incomingTotal − committed, daysLeft, perDay, usualDailySpend (variable spend per day from those wallets over the last 3 periods), runsOutOn (date the money runs out at the usual pace, null if it lasts), state (short/tight/comfortable/income-late), optional (leisure vault set-asides, not subtracted) and notCounted (debtor installments, and commitments usually paid from a non-spending wallet such as investments, left out). Loans owed to the user never count. Use for \"how much can I spend\", \"can I afford X before payday\" questions.",
+    input_schema: { type: "object", properties: {}, required: [] },
+  },
+  {
     name: "compare_period_to_date",
     description:
       "Compare the first N days of a financial month against the SAME first N days of the previous one (never a partial month against a whole month). Returns income/spend totals, per-category spend with delta (positive = spent more now) and a 3-month baseline average. With `wallet`, everything is scoped to that wallet and also returns its start/end balances for both windows plus a decomposition of the balance difference (carryover, incomeDelta, spendDelta, transfersDelta, otherFlowsDelta). Use for \"how am I doing vs this point last month\" questions; prefer a per-wallet comparison (e.g. the daily-spending wallet) so a one-off income or transfer on another wallet doesn't distort it.",

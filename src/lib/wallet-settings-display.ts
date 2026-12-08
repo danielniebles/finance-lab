@@ -18,6 +18,8 @@ export type WalletSettingsRow = {
   sortOrder: number;
   isSavings: boolean;
   includeInAvailable: boolean;
+  /** Day-to-day money, the Safe to spend base (ADR-067). */
+  isSpending: boolean;
   openingBalance: number;
   openingDate: Date;
   balance: number;
@@ -38,9 +40,10 @@ export type WalletSettingsAccount = {
   wallets: WalletSettingsRow[];
 };
 
-export type WalletRole = "savings" | "available" | "default" | "main";
+export type WalletRole = "spending" | "savings" | "available" | "default" | "main";
 
 const ROLE_LABELS: Record<WalletRole, { short: string; long: string; title: string }> = {
+  spending: { short: "Spending", long: "Spending", title: "Day-to-day money: the base of Safe to spend on Home" },
   savings: { short: "Savings", long: "Savings", title: "Part of the savings figure on Savings & Loans" },
   available: { short: "Available", long: "Available", title: "Counts toward the available balance" },
   default: {
@@ -59,6 +62,7 @@ export type WalletRoleChip = { role: WalletRole; label: string; title: string };
  */
 export function walletRoleChips(wallet: WalletSettingsRow, walletCount: number): WalletRoleChip[] {
   const roles: WalletRole[] = [];
+  if (wallet.isSpending) roles.push("spending");
   if (wallet.isSavings) roles.push("savings");
   if (wallet.isSavings && wallet.includeInAvailable) roles.push("available");
   if (wallet.isDefault) roles.push("default");
