@@ -18,10 +18,12 @@ import {
 } from "@/components/ds";
 import { createInstallment, updateInstallment, deleteInstallment } from "@/lib/actions/installments";
 import { computeInstallmentDue, eaToMonthly, monthlyToEA } from "@/lib/installment-utils";
-import { amountToDigits } from "@/lib/form-format";
+import { amountToDigits, parseISODate } from "@/lib/form-format";
 import type { InstallmentRow } from "@/lib/queries/installments";
 
 type RateType = "monthly" | "annual_ea";
+
+type FormCard = { id: string; name: string; color: string | null; billingClosingDay?: number | null };
 
 type FormState = {
   description: string;
@@ -69,6 +71,15 @@ function toFormState(row: InstallmentRow): FormState {
   };
 }
 
+function initialForm(editing: InstallmentRow | null): FormState {
+  return editing ? toFormState(editing) : EMPTY;
+}
+
+function dialogTitle(confirmingDelete: boolean, editing: boolean): string {
+  if (confirmingDelete) return "Delete installment?";
+  return editing ? "Edit installment" : "New installment";
+}
+
 export function InstallmentForm({
   open,
   onClose,
@@ -80,13 +91,11 @@ export function InstallmentForm({
   open: boolean;
   onClose: () => void;
   editing: InstallmentRow | null;
-  cards?: { id: string; name: string; color: string | null }[];
+  cards?: FormCard[];
   debtors?: { id: string; name: string }[];
   accounts?: { id: string; name: string }[];
 }) {
-  const [form, setForm] = useState<FormState>(() =>
-    editing ? toFormState(editing) : EMPTY
-  );
+  const [form, setForm] = useState<FormState>(() => initialForm(editing));
   const [pending, startTransition] = useTransition();
   const [confirmingDelete, setConfirmingDelete] = useState(false);
 
@@ -97,7 +106,7 @@ export function InstallmentForm({
   if (open !== lastOpen) {
     setLastOpen(open);
     if (open) {
-      setForm(editing ? toFormState(editing) : EMPTY);
+      setForm(initialForm(editing));
       setConfirmingDelete(false);
     }
   }
@@ -109,26 +118,7 @@ export function InstallmentForm({
   /** Switch rate type, converting the displayed value so the user doesn't lose context. */
   function switchRateType(next: RateType) {
     if (next === form.rateType) return;
-    const current = parseFloat(form.interestRate);
-    let converted = "";
-    if (!isNaN(current) && current > 0) {
-      if (next === "annual_ea") {
-        // monthly → EA
-        converted = monthlyToEA(current).toFixed(2);
-      } else {
-        // EA → monthly
-        converted = (eaToMonthly(current) * 100).toFixed(4);
-      }
-    }
-    setForm((prev) => ({ ...prev, rateType: next, interestRate: converted }));
-  }
-
-  /** Returns the monthly rate (% m.v.) to store, regardless of input mode. */
-  function getMonthlyRate(): number | null {
-    const v = parseFloat(form.interestRate);
-    if (!form.interestRate.trim() || isNaN(v) || v <= 0) return null;
-    if (form.rateType === "monthly") return v;
-    return parseFloat((eaToMonthly(v) * 100).toFixed(4));
+    setForm((prev) => ({ ...prev, rateType: next, interestRate: convertRateDisplay(prev.interestRate, next) }));
   }
 
   function handleSubmit(e: React.FormEvent) {
@@ -137,7 +127,7 @@ export function InstallmentForm({
       description: form.description.trim(),
       totalAmount: parseFloat(form.totalAmount),
       numInstallments: parseInt(form.numInstallments, 10),
-      monthlyInterestRate: getMonthlyRate(),
+      monthlyInterestRate: monthlyRateOf(form),
       startDate: new Date(form.startDate + "T12:00:00"),
       notes: form.notes.trim() || undefined,
       cardId: form.cardId,
@@ -164,30 +154,19 @@ export function InstallmentForm({
     });
   }
 
-  const title = confirmingDelete ? "Delete installment?" : editing ? "Edit installment" : "New installment";
+  const title = dialogTitle(confirmingDelete, editing !== null);
 
   if (confirmingDelete) {
     return (
-      <FormDialog
+      <DeleteConfirm
         open={open}
-        onOpenChange={(o) => !o && onClose()}
+        onClose={onClose}
         title={title}
-        footer={
-          <FormFooter>
-            <Button type="button" variant="outline" onClick={() => setConfirmingDelete(false)} autoFocus>
-              Cancel
-            </Button>
-            <Button type="button" variant="destructive" disabled={pending} onClick={handleDelete}>
-              Delete
-            </Button>
-          </FormFooter>
-        }
-      >
-        <p className="text-sm text-muted-foreground">
-          This deletes <span className="font-medium text-foreground">{editing?.description}</span> and all its
-          payment records.
-        </p>
-      </FormDialog>
+        description={editing?.description}
+        pending={pending}
+        onCancel={() => setConfirmingDelete(false)}
+        onDelete={handleDelete}
+      />
     );
   }
 
@@ -219,8 +198,63 @@ export function InstallmentForm({
         </FormFooter>
       }
     >
-      <PlanFields form={form} set={set} switchRateType={switchRateType} monthlyRate={getMonthlyRate()} />
+      <PlanFields form={form} set={set} switchRateType={switchRateType} cards={cards} />
       <LinkFields form={form} set={set} cards={cards} debtors={debtors} accounts={accounts} />
+    </FormDialog>
+  );
+}
+
+/** Converts the displayed rate when switching m.v. ↔ EA, so the user doesn't lose context. */
+function convertRateDisplay(value: string, next: RateType): string {
+  const current = parseFloat(value);
+  if (isNaN(current) || current <= 0) return "";
+  return next === "annual_ea" ? monthlyToEA(current).toFixed(2) : (eaToMonthly(current) * 100).toFixed(4);
+}
+
+/** The monthly rate (% m.v.) to store, regardless of input mode. */
+function monthlyRateOf(form: FormState): number | null {
+  const v = parseFloat(form.interestRate);
+  if (!form.interestRate.trim() || isNaN(v) || v <= 0) return null;
+  if (form.rateType === "monthly") return v;
+  return parseFloat((eaToMonthly(v) * 100).toFixed(4));
+}
+
+function DeleteConfirm({
+  open,
+  onClose,
+  title,
+  description,
+  pending,
+  onCancel,
+  onDelete,
+}: {
+  open: boolean;
+  onClose: () => void;
+  title: string;
+  description: string | undefined;
+  pending: boolean;
+  onCancel: () => void;
+  onDelete: () => void;
+}) {
+  return (
+    <FormDialog
+      open={open}
+      onOpenChange={(o) => !o && onClose()}
+      title={title}
+      footer={
+        <FormFooter>
+          <Button type="button" variant="outline" onClick={onCancel} autoFocus>
+            Cancel
+          </Button>
+          <Button type="button" variant="destructive" disabled={pending} onClick={onDelete}>
+            Delete
+          </Button>
+        </FormFooter>
+      }
+    >
+      <p className="text-sm text-muted-foreground">
+        This deletes <span className="font-medium text-foreground">{description}</span> and all its payment records.
+      </p>
     </FormDialog>
   );
 }
@@ -232,13 +266,18 @@ const RATE_OPTIONS = [
   { value: "annual_ea" as const, label: "% EA" },
 ];
 
-/** First / last cuota for the readout (German amortization decreases with interest). */
-function paymentPreview(form: FormState, monthlyRate: number | null) {
+/**
+ * First / last cuota for the readout (German amortization decreases with
+ * interest), billed by the card's period days once a card and date are set (ADR-071).
+ */
+function paymentPreview(form: FormState, monthlyRate: number | null, closingDay: number | null) {
   const total = parseFloat(form.totalAmount);
   const n = parseInt(form.numInstallments, 10);
   if (Number.isNaN(total) || total <= 0 || Number.isNaN(n) || n <= 0) return null;
-  const first = computeInstallmentDue(total, n, 1, monthlyRate);
-  const last = monthlyRate && n > 1 ? computeInstallmentDue(total, n, n, monthlyRate) : null;
+  const startDate = parseISODate(form.startDate);
+  const billing = startDate ? { startDate, closingDay } : undefined;
+  const first = computeInstallmentDue(total, n, 1, monthlyRate, billing);
+  const last = monthlyRate && n > 1 ? computeInstallmentDue(total, n, n, monthlyRate, billing) : null;
   return Number.isNaN(first) ? null : { first, last };
 }
 
@@ -246,14 +285,15 @@ function PlanFields({
   form,
   set,
   switchRateType,
-  monthlyRate,
+  cards,
 }: {
   form: FormState;
   set: SetField;
   switchRateType: (next: RateType) => void;
-  monthlyRate: number | null;
+  cards: FormCard[];
 }) {
-  const preview = paymentPreview(form, monthlyRate);
+  const closingDay = cards.find((c) => c.id === form.cardId)?.billingClosingDay ?? null;
+  const preview = paymentPreview(form, monthlyRateOf(form), closingDay);
   return (
     <>
       <Field label="Description" htmlFor="inst-description">
@@ -346,7 +386,7 @@ function LinkFields({
 }: {
   form: FormState;
   set: SetField;
-  cards: { id: string; name: string; color: string | null }[];
+  cards: FormCard[];
   debtors: { id: string; name: string }[];
   accounts: { id: string; name: string }[];
 }) {

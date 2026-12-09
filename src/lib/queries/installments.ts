@@ -21,6 +21,8 @@ export type InstallmentRow = {
   cardId: string | null;
   cardName: string | null;
   cardColor: string | null;
+  /** Card statement closing day — sets each slot's interest days (ADR-071). */
+  cardClosingDay: number | null;
   debtorId: string | null;
   debtorName: string | null;
   fundingAccountId: string | null;
@@ -57,7 +59,7 @@ export async function getAllInstallments(): Promise<InstallmentRow[]> {
     orderBy: { createdAt: "desc" },
     include: {
       payments: { orderBy: { installmentNum: "asc" } },
-      card: { select: { id: true, name: true, color: true } },
+      card: { select: { id: true, name: true, color: true, billingClosingDay: true } },
       debtor: { select: { id: true, name: true } },
     },
   });
@@ -92,6 +94,7 @@ export async function getAllInstallments(): Promise<InstallmentRow[]> {
         cardId: r.cardId,
         cardName: r.card?.name ?? null,
         cardColor: r.card?.color ?? null,
+        cardClosingDay: r.card?.billingClosingDay ?? null,
         debtorId: r.debtorId,
         debtorName: r.debtor?.name ?? null,
         fundingAccountId: r.fundingAccountId,
@@ -173,6 +176,7 @@ export async function getCardSummaries(
               inst.numInstallments,
               k,
               inst.monthlyInterestRate ?? undefined,
+              { startDate: inst.startDate, closingDay: card.billingClosingDay },
             );
           }
           break;
@@ -199,7 +203,7 @@ export async function getCardSummaries(
 export async function getInstallmentFormData() {
   const [cards, debtors, accounts] = await Promise.all([
     db.creditCard.findMany({
-      select: { id: true, name: true, color: true },
+      select: { id: true, name: true, color: true, billingClosingDay: true },
       orderBy: { name: "asc" },
     }),
     db.debtor.findMany({

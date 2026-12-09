@@ -32,14 +32,57 @@ export function computeMonthlyAmount(
   return Math.round(totalAmount / numInstallments);
 }
 
+/** Where a slot sits on its card's billing calendar (ADR-071). */
+export type InstallmentBilling = {
+  /** Date of the first payment; slot k is due k − 1 months later. */
+  startDate: Date;
+  /** Card statement closing day; null = no card / unknown → a flat 30-day month. */
+  closingDay: number | null;
+};
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/** UTC timestamp of the closing day in (year, month), clamped to the month's length (31 → Feb 28). */
+function closingOn(year: number, month: number, closingDay: number): number {
+  const lastDay = new Date(Date.UTC(year, month + 1, 0)).getUTCDate();
+  return Date.UTC(year, month, Math.min(closingDay, lastDay));
+}
+
+/**
+ * Days in the billing period a payment due on `due` covers: from the closing
+ * before the statement's closing to that closing (the last one strictly
+ * before `due`). E.g. closing 28, due 10 Dec → 28 Oct → 28 Nov = 31 days.
+ */
+export function billingPeriodDays(due: Date, closingDay: number): number {
+  const y = due.getUTCFullYear();
+  const m = due.getUTCMonth();
+  let close = closingOn(y, m, closingDay);
+  if (close >= Date.UTC(y, m, due.getUTCDate())) close = closingOn(y, m - 1, closingDay);
+  const c = new Date(close);
+  const prev = closingOn(c.getUTCFullYear(), c.getUTCMonth() - 1, closingDay);
+  return Math.round((close - prev) / DAY_MS);
+}
+
+/** Days of interest slot k is charged: its billing period, or 30 without a card calendar. */
+export function slotInterestDays(installmentNum: number, billing?: InstallmentBilling): number {
+  if (!billing || billing.closingDay == null) return 30;
+  const due = new Date(billing.startDate);
+  due.setUTCMonth(due.getUTCMonth() + (installmentNum - 1));
+  return billingPeriodDays(due, billing.closingDay);
+}
+
 /**
  * Actual total amount due for installment number k (1-based).
  *
- * German amortization (cuota decreciente):
- *   capital   = P / n                                (fixed)
- *   balance_k = P × (n − k + 1) / n                 (decreasing)
- *   interest_k = balance_k × (monthlyRate / 100)     (decreasing)
- *   total_k   = capital + interest_k                 (decreasing)
+ * German amortization (cuota decreciente), interest accrued by day the way
+ * Colombian card issuers bill it (ADR-071):
+ *   capital    = P / n                                     (fixed)
+ *   balance_k  = P × (n − k + 1) / n                       (decreasing)
+ *   interest_k = balance_k × (monthlyRate / 100) / 30 × days_k
+ *   total_k    = capital + interest_k
+ * days_k = days between the two statement closings slot k is billed for
+ * (billingPeriodDays); 30 when there is no card calendar, which gives the
+ * plain balance × monthlyRate.
  *
  * When monthlyInterestRate is null/0 → total_k = capital = P/n.
  *
@@ -50,11 +93,13 @@ export function computeInstallmentDue(
   numInstallments: number,
   installmentNum: number,
   monthlyInterestRate?: number | null,
+  billing?: InstallmentBilling,
 ): number {
   const capital = Math.round(totalAmount / numInstallments);
   if (!monthlyInterestRate || monthlyInterestRate === 0) return capital;
   const balance = totalAmount * (numInstallments - installmentNum + 1) / numInstallments;
-  return Math.round(capital + balance * (monthlyInterestRate / 100));
+  const days = slotInterestDays(installmentNum, billing);
+  return Math.round(capital + balance * (monthlyInterestRate / 100 / 30) * days);
 }
 
 /**
@@ -108,6 +153,7 @@ export function computeMonthSummary(
             inst.numInstallments,
             n,
             inst.monthlyInterestRate,
+            { startDate: inst.startDate, closingDay: inst.cardClosingDay },
           ),
           payment: payment ? { id: payment.id, paidAt: payment.paidAt } : null,
         });
@@ -151,7 +197,10 @@ export function overdueSlots(month: number, year: number, installments: Installm
       slots.push({
         installment: inst,
         installmentNum: n,
-        amount: computeInstallmentDue(inst.totalAmount, inst.numInstallments, n, inst.monthlyInterestRate),
+        amount: computeInstallmentDue(inst.totalAmount, inst.numInstallments, n, inst.monthlyInterestRate, {
+          startDate: inst.startDate,
+          closingDay: inst.cardClosingDay,
+        }),
         payment: null,
         overdueFrom: { month: d.getMonth() + 1, year: d.getFullYear() },
       });

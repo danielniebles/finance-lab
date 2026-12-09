@@ -17,6 +17,9 @@ import {
 
 const PATH = "/installments";
 
+/** What slotDue needs from the installment's card. */
+const CARD_CLOSING = { card: { select: { billingClosingDay: true } } } as const;
+
 /** A payment that created a transaction or loan moves balances shown on every money view. */
 function revalidateMoneyViews() {
   for (const path of [PATH, "/loans", "/expenses", "/overview", "/trends"]) revalidatePath(path);
@@ -100,6 +103,7 @@ export async function markPayment(
     where: { id: installmentId },
     include: {
       debtor: { select: { id: true, name: true } },
+      ...CARD_CLOSING,
     },
   });
 
@@ -136,10 +140,19 @@ export async function markPayment(
 
 /** What one slot of an installment costs (German amortization when it has interest). */
 function slotDue(
-  inst: { totalAmount: number; numInstallments: number; monthlyInterestRate: number | null },
+  inst: {
+    totalAmount: number;
+    numInstallments: number;
+    monthlyInterestRate: number | null;
+    startDate: Date;
+    card: { billingClosingDay: number | null } | null;
+  },
   installmentNum: number,
 ): number {
-  return computeInstallmentDue(inst.totalAmount, inst.numInstallments, installmentNum, inst.monthlyInterestRate ?? undefined);
+  return computeInstallmentDue(inst.totalAmount, inst.numInstallments, installmentNum, inst.monthlyInterestRate ?? undefined, {
+    startDate: inst.startDate,
+    closingDay: inst.card?.billingClosingDay ?? null,
+  });
 }
 
 /**
@@ -169,7 +182,7 @@ async function releaseLoanShare(tx: TransactionClient, loanId: string, amount: n
  */
 async function removeSlotPayments(where: { id: string } | { installmentId: string; installmentNum: number }) {
   return db.$transaction(async (tx) => {
-    const payments = await tx.installmentPayment.findMany({ where, include: { installment: true } });
+    const payments = await tx.installmentPayment.findMany({ where, include: { installment: { include: CARD_CLOSING } } });
     await tx.installmentPayment.deleteMany({ where: { id: { in: payments.map((p) => p.id) } } });
     for (const p of payments) {
       const due = slotDue(p.installment, p.installmentNum);
@@ -219,6 +232,7 @@ export async function payInstallmentsBulk(
 
   const installments = await db.installment.findMany({
     where: { id: { in: [...new Set(items.map((i) => i.installmentId))] } },
+    include: CARD_CLOSING,
   });
   const byId = new Map(installments.map((inst) => [inst.id, inst]));
   const slots = items.flatMap((item) => {

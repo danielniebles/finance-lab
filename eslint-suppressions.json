@@ -20,14 +20,6 @@
       "count": 1
     }
   },
-  "src/components/installments/installment-form.tsx": {
-    "complexity": {
-      "count": 1
-    },
-    "max-lines-per-function": {
-      "count": 1
-    }
-  },
   "src/components/installments/installments-dashboard.tsx": {
     "max-lines-per-function": {
       "count": 1

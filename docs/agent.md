@@ -264,7 +264,7 @@ Conversational entry covers the set of proposal tools that write to Installments
 - Total interest over the full term
 - Total repaid (principal + interest)
 
-This uses German amortization (`computeInstallmentDue` in `installment-utils.ts`). Never omit the cost preview.
+This uses German amortization (`computeInstallmentDue` in `installment-utils.ts`; interest accrues by the days of the card billing period, ADR-071). Never omit the cost preview.
 
 **Resulting balance for loan payments.** Every `propose_record_loan_payment` card must show the current outstanding and the balance after this payment. When a debtor has multiple active loans, note which one is being targeted (oldest by creation date) and how many remain.
 

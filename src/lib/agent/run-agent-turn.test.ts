@@ -186,6 +186,7 @@ function makeInstallment(overrides?: Partial<InstallmentRow>): InstallmentRow {
     cardId: null,
     cardName: null,
     cardColor: null,
+    cardClosingDay: null,
     debtorId: null,
     debtorName: null,
     fundingAccountId: null,

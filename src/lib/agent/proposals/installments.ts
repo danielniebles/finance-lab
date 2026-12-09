@@ -5,7 +5,17 @@ import { getCardSummaries, getAllInstallments } from "@/lib/queries/installments
 import { getLoansOverview } from "@/lib/queries/loans";
 import { computeInstallmentDue, isDueInMonth } from "@/lib/installment-utils";
 import { formatCOP } from "@/lib/format";
+import { parseISODate } from "@/lib/form-format";
 import { blockingProposal, buildResolvedProposal, type ResolvedProposal } from "./shared";
+
+/** The named card: its id and closing day, or that the proposal will create it. */
+async function resolveCard(cardName: string | undefined, month: number, year: number) {
+  if (!cardName) return { cardId: null, closingDay: null, createsCard: false };
+  const cards = await getCardSummaries(month, year);
+  const found = cards.find((c) => c.name.toLowerCase() === cardName.toLowerCase());
+  if (!found) return { cardId: null, closingDay: null, createsCard: true };
+  return { cardId: found.id, closingDay: found.billingClosingDay, createsCard: false };
+}
 
 export async function resolveCreateInstallment(
   input: Record<string, unknown>,
@@ -20,18 +30,7 @@ export async function resolveCreateInstallment(
   const cardName = input.cardName as string | undefined;
   const fundingAccountName = input.fundingAccountName as string | undefined;
 
-  // Resolve card
-  let cardId: string | null = null;
-  let createsCard = false;
-  if (cardName) {
-    const cards = await getCardSummaries(currentMonth, currentYear);
-    const found = cards.find((c) => c.name.toLowerCase() === cardName.toLowerCase());
-    if (found) {
-      cardId = found.id;
-    } else {
-      createsCard = true;
-    }
-  }
+  const { cardId, closingDay, createsCard } = await resolveCard(cardName, currentMonth, currentYear);
 
   // Resolve funding account
   let fundingAccountId: string | null = null;
@@ -45,10 +44,12 @@ export async function resolveCreateInstallment(
 
   // True-cost preview (German amortization)
   const monthlyCapital = Math.round(totalAmount / numInstallments);
-  const firstCuotaTotal = computeInstallmentDue(totalAmount, numInstallments, 1, monthlyInterestRate);
+  const firstPayment = parseISODate(startDate);
+  const billing = firstPayment ? { startDate: firstPayment, closingDay } : undefined;
+  const firstCuotaTotal = computeInstallmentDue(totalAmount, numInstallments, 1, monthlyInterestRate, billing);
   let totalInterest = 0;
   for (let k = 1; k <= numInstallments; k++) {
-    totalInterest += computeInstallmentDue(totalAmount, numInstallments, k, monthlyInterestRate) - monthlyCapital;
+    totalInterest += computeInstallmentDue(totalAmount, numInstallments, k, monthlyInterestRate, billing) - monthlyCapital;
   }
   const totalRepaid = totalAmount + totalInterest;
 
@@ -118,7 +119,10 @@ export async function resolveMarkInstallmentPaid(
     );
   }
 
-  const amount = computeInstallmentDue(found.totalAmount, found.numInstallments, installmentNum, found.monthlyInterestRate ?? undefined);
+  const amount = computeInstallmentDue(found.totalAmount, found.numInstallments, installmentNum, found.monthlyInterestRate ?? undefined, {
+    startDate: found.startDate,
+    closingDay: found.cardClosingDay,
+  });
   const paidAt = new Date().toISOString();
 
   const params: Record<string, unknown> = {

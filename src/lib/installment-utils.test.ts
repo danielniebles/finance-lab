@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { InstallmentRow } from "@/lib/queries/installments";
-import { computeRemaining, overdueSlots } from "./installment-utils";
+import { billingPeriodDays, computeInstallmentDue, computeRemaining, overdueSlots } from "./installment-utils";
 
 describe("computeRemaining", () => {
   it("is 0 once every slot is paid, despite rounded monthly amounts", () => {
@@ -19,7 +19,7 @@ function inst(over: Partial<InstallmentRow>): InstallmentRow {
   return {
     id: "i1", description: "Phone", totalAmount: 1200, numInstallments: 12, monthlyAmount: 100, monthlyInterestRate: null,
     startDate: new Date(2026, 6, 10), endDate: new Date(2027, 5, 10), notes: null, installmentsPaid: 0, remaining: 1200,
-    status: "Active", payments: [], cardId: null, cardName: null, cardColor: null, debtorId: "d1", debtorName: "Ana",
+    status: "Active", payments: [], cardId: null, cardName: null, cardColor: null, cardClosingDay: null, debtorId: "d1", debtorName: "Ana",
     fundingAccountId: null, ...over,
   };
 }
@@ -44,5 +44,43 @@ describe("overdueSlots", () => {
     const a = inst({ id: "a", startDate: new Date(2026, 8, 1) }); // Sep
     const b = inst({ id: "b", startDate: new Date(2025, 11, 1), numInstallments: 1 }); // Dec 2025
     expect(overdueSlots(10, 2026, [a, b]).map((r) => r.installment.id)).toEqual(["b", "a"]);
+  });
+});
+
+describe("billingPeriodDays", () => {
+  const at = (y: number, m: number, d: number) => new Date(Date.UTC(y, m - 1, d, 17));
+
+  it("counts the days between the two closings before the due date", () => {
+    expect(billingPeriodDays(at(2026, 12, 10), 28)).toBe(31); // 28 Oct → 28 Nov
+    expect(billingPeriodDays(at(2027, 1, 10), 28)).toBe(30); // 28 Nov → 28 Dec
+    expect(billingPeriodDays(at(2026, 12, 5), 15)).toBe(31); // 15 Oct → 15 Nov
+  });
+
+  it("uses the same month's closing when it comes before the due day", () => {
+    expect(billingPeriodDays(at(2026, 12, 20), 5)).toBe(30); // 5 Nov → 5 Dec
+  });
+
+  it("clamps a closing day past the month's end", () => {
+    expect(billingPeriodDays(at(2027, 3, 10), 31)).toBe(28); // 31 Jan → 28 Feb
+    expect(billingPeriodDays(at(2027, 4, 10), 28)).toBe(28); // 28 Feb → 28 Mar
+  });
+});
+
+describe("computeInstallmentDue", () => {
+  // Falabella, 1.710.000 in 12 at 2,089% m.v., first payment 10 Jun 2026, closing 28.
+  const billing = { startDate: new Date(Date.UTC(2026, 5, 10, 17)), closingDay: 28 };
+
+  it("charges interest by the days of the slot's billing period, as the issuer bills it", () => {
+    expect(computeInstallmentDue(1_710_000, 12, 7, 2.089, billing)).toBe(160_956); // statement: 160.956,31
+    expect(computeInstallmentDue(1_710_000, 12, 8, 2.089, billing)).toBe(157_384); // statement: 157.384,12
+  });
+
+  it("uses a flat 30-day month without a card calendar", () => {
+    expect(computeInstallmentDue(1_710_000, 12, 7, 2.09)).toBe(160_370);
+    expect(computeInstallmentDue(1_710_000, 12, 7, 2.09, { ...billing, closingDay: null })).toBe(160_370);
+  });
+
+  it("is plain capital without interest", () => {
+    expect(computeInstallmentDue(1_710_000, 12, 7, null, billing)).toBe(142_500);
   });
 });
