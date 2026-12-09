@@ -9,7 +9,11 @@ import {
   occurrenceLabel,
   rulesError,
   splitAmounts,
+  freePercent,
+  rulesTotal,
   percentToCover,
+  recurringNeed,
+  splitHorizon,
   vaultNeed,
   type IncomeSignal,
   type ScheduleLike,
@@ -156,18 +160,49 @@ describe("comingInRows", () => {
 });
 
 describe("vault need and fill", () => {
-  const base = { targetAmount: null, balance: 0, remaining: 0, requiredThisMonth: 0 };
+  const base = { targetAmount: null, balance: 0, remaining: 0 };
+  const day = (iso: string) => Date.parse(iso);
   it("measures each goal type", () => {
-    expect(vaultNeed({ ...base, goalType: "FIXED_DEADLINE", remaining: 2_400_000.4 })).toBe(2_400_000);
-    expect(vaultNeed({ ...base, goalType: "RECURRING", requiredThisMonth: 150_000 })).toBe(150_000);
-    expect(vaultNeed({ ...base, goalType: "OPEN_ENDED", targetAmount: 1_000_000, balance: 1_200_000 })).toBe(0);
-    expect(vaultNeed({ ...base, goalType: "OPEN_ENDED" })).toBeNull();
+    const until = day("2027-06-18");
+    expect(vaultNeed({ ...base, goalType: "FIXED_DEADLINE", remaining: 2_400_000.4 }, until)).toBe(2_400_000);
+    expect(vaultNeed({ ...base, goalType: "OPEN_ENDED", targetAmount: 1_000_000, balance: 1_200_000 }, until)).toBe(0);
+    expect(vaultNeed({ ...base, goalType: "OPEN_ENDED" }, until)).toBeNull();
+    expect(vaultNeed({ ...base, goalType: "RECURRING", dues: [] }, until)).toBeNull();
   });
-  it("rounds the fill up and caps it at the free room", () => {
-    expect(percentToCover(1_000_000, 6_500_000, 20)).toBe(15.4);
+  it("sizes a recurring vault to what falls due before the income lands again", () => {
+    const gifts = {
+      ...base,
+      goalType: "RECURRING" as const,
+      balance: 400_000,
+      dues: [
+        { dueOn: day("2026-12-29"), amount: 700_000, cadenceMonths: 12 },
+        { dueOn: day("2027-10-11"), amount: 500_000, cadenceMonths: 12 },
+      ],
+    };
+    expect(vaultNeed(gifts, day("2027-06-18"))).toBe(300_000);
+    // A monthly expense counts once per month inside the horizon, overdue included.
+    expect(recurringNeed(0, [{ dueOn: day("2026-11-20"), amount: 100_000, cadenceMonths: 1 }], day("2027-01-10"))).toBe(200_000);
+  });
+  it("looks one cadence past the next arrival", () => {
+    const today = day("2026-12-09");
+    expect(splitHorizon(new Date("2026-06-18T12:00:00Z"), 6, today)).toBe(day("2027-06-18"));
+    expect(splitHorizon(new Date("2026-01-10T12:00:00Z"), 1, today)).toBe(day("2027-01-10"));
+    expect(splitHorizon(new Date("2026-12-20T12:00:00Z"), null, today)).toBe(day("2027-12-20"));
+  });
+  it("rounds the fill down, never moving more than the need", () => {
+    expect(percentToCover(1_000_000, 6_500_000, 20)).toBe(15.38);
+    expect(percentToCover(1_500_000, 6_500_000, 0)).toBe(23.07);
+    expect(percentToCover(1_500_000, 6_000_000, 0)).toBe(25);
     expect(percentToCover(6_000_000, 6_500_000, 20)).toBe(80);
     expect(percentToCover(0, 6_500_000, 0)).toBeNull();
     expect(percentToCover(500_000, 0, 0)).toBeNull();
     expect(percentToCover(500_000, 6_500_000, 100)).toBeNull();
+  });
+});
+
+describe("percent totals", () => {
+  it("rounds away float noise", () => {
+    expect(rulesTotal([{ percent: 23.1 }, { percent: 2.3 }])).toBe(25.4);
+    expect(freePercent([{ percent: 23.1 }, { percent: 2.3 }])).toBe(74.6);
   });
 });

@@ -165,8 +165,18 @@ export function buildOccurrences(input: {
 
 export type RuleLike = { percent: number };
 
+/** Sum of the rule percentages, rounded to 2 decimals so 23.1 + 2.3 reads 25.4. */
 export function rulesTotal(rules: RuleLike[]): number {
-  return rules.reduce((s, r) => s + r.percent, 0);
+  return roundPercent(rules.reduce((s, r) => s + r.percent, 0));
+}
+
+/** Percent of the income that no rule moves. */
+export function freePercent(rules: RuleLike[]): number {
+  return roundPercent(100 - rulesTotal(rules));
+}
+
+function roundPercent(p: number): number {
+  return Math.round(p * 100) / 100;
 }
 
 /** null when the rules are valid; otherwise why not. */
@@ -184,33 +194,68 @@ export function splitAmounts(amount: number, rules: RuleLike[]): { amounts: numb
   return { amounts, free: amount - amounts.reduce((s, a) => s + a, 0) };
 }
 
+/** A recurring expense a vault funds: next due day (UTC-midnight value), cost, cadence. */
+export type RecurringDue = { dueOn: number; amount: number; cadenceMonths: number };
+
 export type VaultNeedLike = {
   goalType: "FIXED_DEADLINE" | "OPEN_ENDED" | "RECURRING";
   targetAmount: number | null;
   balance: number;
   remaining: number;
-  requiredThisMonth: number;
+  /** RECURRING only: the expenses it funds. */
+  dues?: RecurringDue[];
 };
 
 /**
- * What a vault still needs, for sizing a split line: the gap to its target
- * (deadline or open-ended with a target), this month's set-aside for
- * recurring vaults; null when it has no goal to measure against.
+ * The day the income lands again after its next arrival: the horizon its
+ * split has to cover. Next occurrence on or after `today` (the first date
+ * for one-offs), plus the cadence; one-offs look a year ahead.
  */
-export function vaultNeed(v: VaultNeedLike): number | null {
-  if (v.goalType === "RECURRING") return Math.round(v.requiredThisMonth);
+export function splitHorizon(firstDate: Date, cadenceMonths: number | null, today: number): number {
+  const step = cadenceMonths && cadenceMonths > 0 ? cadenceMonths : 0;
+  let next = firstDate;
+  for (let k = 1; step > 0 && dayValue(next) < today; k++) next = addMonthsClamped(firstDate, k * step);
+  return dayValue(addMonthsClamped(next, step || 12));
+}
+
+/** Cost of every due (repeats included, overdue too) before `until`, less the balance. */
+export function recurringNeed(balance: number, dues: RecurringDue[], until: number): number {
+  let cost = 0;
+  for (const d of dues) {
+    const first = storedDay(d.dueOn);
+    for (let k = 0; ; k++) {
+      const day = dayValue(addMonthsClamped(first, k * Math.max(1, d.cadenceMonths)));
+      if (day >= until) break;
+      cost += d.amount;
+    }
+  }
+  return Math.max(0, Math.round(cost - balance));
+}
+
+/**
+ * What a vault still needs, for sizing a split line: the gap to its target
+ * (deadline, or open-ended with a target); for recurring vaults, what its
+ * expenses cost until the income lands again (`until`), less the balance.
+ * null when it has nothing to measure against.
+ */
+export function vaultNeed(v: VaultNeedLike, until: number): number | null {
+  if (v.goalType === "RECURRING") return v.dues?.length ? recurringNeed(v.balance, v.dues, until) : null;
   if (v.goalType === "FIXED_DEADLINE") return Math.round(v.remaining);
   return v.targetAmount ? Math.max(0, Math.round(v.targetAmount - v.balance)) : null;
 }
 
 /**
- * The percentage of `amount` that covers `need`, rounded up to one decimal
- * and capped by what the other lines leave free. null when it can't help.
+ * The largest percentage of `amount` (2 decimals) that doesn't move more
+ * than `need`, capped by what the other lines leave free. Rounding down keeps
+ * the vault from getting more than it needs; it can fall short by under
+ * 0.01% of the amount. null when it can't help.
  */
 export function percentToCover(need: number, amount: number, othersPercent: number): number | null {
   const room = Math.max(0, 100 - othersPercent);
   if (!(need > 0) || !(amount > 0) || room === 0) return null;
-  return Math.min(room, Math.ceil((need / amount) * 1000) / 10);
+  const exact = (need / amount) * 100;
+  // Round first so float noise (e.g. 22.999999) doesn't floor a whole step down.
+  return Math.min(room, Math.floor(Math.round(exact * 1e6) / 1e4) / 100);
 }
 
 // ─── Display ─────────────────────────────────────────────────────────────────

@@ -6,7 +6,8 @@ import {
   type IncomeOccurrence,
   type IncomeSignal,
   type ScheduleLike,
-  vaultNeed,
+  type VaultNeedLike,
+  dayValue,
 } from "@/lib/income-display";
 import { getVaults } from "@/lib/queries/vaults";
 import type { ExpectedFlow } from "@/lib/safe-to-spend-flows";
@@ -43,8 +44,8 @@ export type IncomeTargetOption = {
   label: string;
   color: string | null;
   kind: "vault" | "wallet";
-  /** Vaults only: what it still needs (gap to target, or this month's set-aside); null without a goal. */
-  need?: number | null;
+  /** Vaults only: what `vaultNeed` measures; the dialog sizes it to the income's dates. */
+  vault?: VaultNeedLike;
 };
 
 export type IncomePlan = {
@@ -148,8 +149,12 @@ async function occurrencesFor(schedules: ScheduleLike[], from: number, to: numbe
 }
 
 async function targetOptions(): Promise<{ wallets: IncomePlan["wallets"]; targets: IncomeTargetOption[] }> {
-  const [vaults, wallets] = await Promise.all([
+  const [vaults, dues, wallets] = await Promise.all([
     getVaults(),
+    db.recurringExpense.findMany({
+      where: { active: true, fundingVaultId: { not: null } },
+      select: { fundingVaultId: true, estimatedAmount: true, cadenceMonths: true, nextDueDate: true },
+    }),
     db.wallet.findMany({ orderBy: [{ account: { name: "asc" } }, { sortOrder: "asc" }], select: walletSelect }),
   ]);
   const walletRows = wallets.map((w) => ({ id: w.id, label: walletLabel(w), color: w.color ?? w.account.color }));
@@ -158,7 +163,21 @@ async function targetOptions(): Promise<{ wallets: IncomePlan["wallets"]; target
     targets: [
         ...[...vaults]
         .sort((a, b) => a.name.localeCompare(b.name))
-        .map((v) => ({ value: `vault:${v.id}`, label: v.name, color: v.color, kind: "vault" as const, need: vaultNeed(v) })),
+        .map((v) => ({
+          value: `vault:${v.id}`,
+          label: v.name,
+          color: v.color,
+          kind: "vault" as const,
+          vault: {
+            goalType: v.goalType,
+            targetAmount: v.targetAmount,
+            balance: v.balance,
+            remaining: v.remaining,
+            dues: dues
+              .filter((d) => d.fundingVaultId === v.id)
+              .map((d) => ({ dueOn: dayValue(d.nextDueDate), amount: d.estimatedAmount, cadenceMonths: d.cadenceMonths })),
+          },
+        })),
       ...walletRows.map((w) => ({ value: `wallet:${w.id}`, label: w.label, color: w.color, kind: "wallet" as const })),
     ],
   };

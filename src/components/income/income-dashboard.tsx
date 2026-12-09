@@ -6,7 +6,7 @@ import { HeaderAction, Money, PageHeader, SectionHeader, StatusChip } from "@/co
 import { skipIncome, stopIncome } from "@/lib/actions/income";
 import { localISODate } from "@/lib/form-format";
 import { dateInputValue, formatStoredDate } from "@/lib/format";
-import { cadenceLabel, comingInRows, needsAction, occurrenceLabel, rulesTotal, splitAmounts, type IncomeOccurrence } from "@/lib/income-display";
+import { cadenceLabel, comingInRows, freePercent, needsAction, occurrenceLabel, rulesTotal, splitAmounts, type IncomeOccurrence } from "@/lib/income-display";
 import type { IncomePlan, IncomeScheduleRow } from "@/lib/queries/income";
 import { TONE_CLASSES, toneForIncome } from "@/lib/status";
 import { cn } from "@/lib/utils";
@@ -125,7 +125,7 @@ function NextHero({ o, s, onEdit }: { o: IncomeOccurrence; s: IncomeScheduleRow;
         <div className="flex flex-col gap-3">
           <div className="flex items-baseline justify-between gap-3">
             <span className="font-heading text-xs font-semibold uppercase tracking-wider text-muted-foreground">Planned split</span>
-            <span className="text-xs text-muted-foreground">{total}% moves · {100 - total}% stays free</span>
+            <span className="text-xs text-muted-foreground">{total}% moves · {freePercent(s.rules)}% stays free</span>
           </div>
           <SplitBar percents={s.rules.map((r) => r.percent)} />
           <SplitLegs rules={s.rules} amount={o.expected} walletName={s.walletName} />

@@ -25,7 +25,17 @@ import {
 } from "@/lib/actions/income";
 import { localISODate } from "@/lib/form-format";
 import { dateInputValue } from "@/lib/format";
-import { KIND_LABELS, percentToCover, rulesError, rulesTotal, splitAmounts, type IncomeKindValue } from "@/lib/income-display";
+import {
+  KIND_LABELS,
+  percentToCover,
+  rulesError,
+  rulesTotal,
+  splitAmounts,
+  splitHorizon,
+  todayValue,
+  vaultNeed,
+  type IncomeKindValue,
+} from "@/lib/income-display";
 import type { IncomePlan, IncomeScheduleRow } from "@/lib/queries/income";
 import { TONE_CLASSES } from "@/lib/status";
 import { cn } from "@/lib/utils";
@@ -82,6 +92,11 @@ function toInput(f: FormState): IncomeScheduleInput {
     walletId: f.walletId ?? "",
     rules: f.rules.map((r) => ({ target: r.target, percent: Number(r.percent || 0) })),
   };
+}
+
+/** Digits with at most one dot and 2 decimals, so totals stay readable. */
+function cleanPercent(raw: string): string {
+  return /^\d*(?:\.\d{0,2})?/.exec(raw.replace(/[^\d.]/g, ""))?.[0] ?? "";
 }
 
 type TargetOption = { value: string; label: string; leading?: React.ReactNode; need?: number | null };
@@ -151,7 +166,7 @@ function RuleRow({
           inputMode="decimal"
           aria-label={`Percent for line ${index + 1}`}
           value={rule.percent}
-          onChange={(e) => onChange({ ...rule, percent: e.target.value.replace(/[^\d.]/g, "") })}
+          onChange={(e) => onChange({ ...rule, percent: cleanPercent(e.target.value) })}
           className="h-10 pr-6 text-right font-mono tabular-nums"
         />
         <span aria-hidden className="pointer-events-none absolute top-1/2 right-2.5 -translate-y-1/2 text-xs text-muted-foreground">
@@ -179,13 +194,15 @@ function SplitFields({
   const total = rulesTotal(rules);
   const { free } = splitAmounts(amount, rules);
   const landing = plan.wallets.find((w) => w.id === form.walletId)?.label ?? "the wallet";
+  const [today] = useState(() => todayValue(new Date()));
+  const until = form.firstDate ? splitHorizon(new Date(`${form.firstDate}T12:00:00Z`), Number(form.cadence) || null, today) : today;
   const options = plan.targets
     .filter((t) => t.value !== `wallet:${form.walletId}`)
     .map((t) => ({
       value: t.value,
       label: t.kind === "vault" ? t.label : `${t.label} · wallet`,
       leading: <ColorDot color={t.color} />,
-      need: t.need,
+      need: t.vault ? vaultNeed(t.vault, until) : null,
     }));
   const update = (i: number, r: RuleState) => setForm({ ...form, rules: form.rules.map((x, j) => (j === i ? r : x)) });
   return (
