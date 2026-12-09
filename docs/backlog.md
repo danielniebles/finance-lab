@@ -1,6 +1,6 @@
 # Backlog
 
-> Last updated: 2026-10-07
+> Last updated: 2026-12-09
 
 ## Known issues
 - **Import dedup misses same-transaction rows that land on different calendar dates (bot vs. MoneyLover).** The MoneyLover-import dedup (ADR-030) matches an existing MANUAL row only on exact calendar day + exact amount. A bot-captured transaction and the same transaction's later MoneyLover-sourced row can legitimately carry different dates — the bot records a bank notification the day it arrives (a posting-date), while MoneyLover sometimes attributes the same purchase to the actual transaction date one day earlier — so a 1-day drift slips through the dedup entirely and both rows get counted. Confirmed in production (2026-07-13): 3 transactions were double-counted in the `debit/daily` wallet for one financial month this way, found only because the user cross-checked Finance Lab's total against MoneyLover's own reported figure. Fixed manually for that occurrence (the 3 duplicate MANUAL rows were deleted, keeping the richer MoneyLover-sourced versions); the underlying dedup gap in `src/lib/actions/import.ts` is **not** fixed — it will recur on the next date-drifted transaction. A real fix needs a fuzzier match (e.g. a ±1 day window) rather than the current exact-day key.
@@ -13,6 +13,9 @@
 
 - **`tag-utils.ts` has no unit tests** — every other pure display/utils module in `src/lib` has a sibling `*.test.ts` (2026-10-07).
 - **Legacy string fields still carried alongside their replacements** — `Transaction.wallet` / `CounterpartyRule.wallet` (vs `walletId`) and `RecurringExpense.category` (vs `appCategoryId`, ADR-050). Kept as fallback/audit trail; a cleanup migration could drop them once every row has the FK.
+
+- **`get_safe_to_spend` tool description is stale** (`src/lib/agent/tools.ts`): says income is "inferred from the last 3 periods"; since ADR-069 declared schedules replace inference when any exist (2026-12-09).
+- **Split moves land as spending in one month** (ADR-070 consequence): a big prima split into vaults shows as that month's spending in the covered categories, not spread over the months it pays for. Expect a spike in Analysis/Trends for June/December.
 
 ## TODO items from code
 No `TODO` or `FIXME` comments were found in the source (re-checked 2026-10-07).
@@ -31,6 +34,12 @@ The trends page reads a `?period` search param (3, 6, or 12) but the `TrendsDash
 `src/lib/actions/expenses.ts` holds one export, `getCategoryTransactions()` (a read used by `category-breakdown-table.tsx` to expand a category's rows). It is a read living in `actions/` — candidate to move to `lib/queries/`.
 
 ## Future improvements
+
+### Income — agent + forecasting follow-ups (2026-12, after ADR-069)
+- No Advisor tools for income yet: read schedules/occurrences, propose approve/skip. The Phase B plan (`financial-model.md` §4.3) had the agent propose the split; today it's the /income screen only.
+- Forecast's projected savings rate still uses trailing income average, not declared schedules.
+- `CounterpartyRule.recurring/expectedAmount` (Transactions Phase 3, recurring-inflow validation) overlaps with declared schedules — decide whether to drop it.
+
 
 ### Component organization — deferred cross-module items (from 2026-07-02 review)
 

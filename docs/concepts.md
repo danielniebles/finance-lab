@@ -1,6 +1,6 @@
 # Concepts
 
-> Last updated: 2026-10-07
+> Last updated: 2026-12-09
 
 ## What this project is
 Finance Lab is a personal finance tracking application built for a single user living in Colombia. Transactions are logged directly in the app (manual entry, the AI advisor, Telegram, and an iPhone Shortcut that forwards bank notifications); older months were imported from the MoneyLover mobile app, whose raw categories are still mapped to the custom budget structure. It and provides dashboards for monthly expense analysis, installment obligations, loan/savings tracking, goal-based vaults, and recurring-expense planning. An AI advisor (Claude Sonnet 4.6) answers questions about the user's real financial data and can propose vault contributions, recurring expense payments, and other actions for the user to approve. All amounts are in Colombian Pesos (COP).
@@ -68,7 +68,7 @@ Money lent by the user to a named `Debtor`, sourced from one of their savings ac
 A composite 0–100 score computed from four equally-weighted metrics (25 points each): Savings Rate, Variable Burn Rate, Installment Burden, and Liquidity Ratio. Tiers: Excellent (≥85), Good (≥65), Fair (≥45), At Risk (<45).
 
 **Vault**
-A named, goal-based savings pocket. Distinct from `SavingsAccount` — vault balances are earmarked, not liquid (ADR-014). Three shapes: `FIXED_DEADLINE` (target amount + target date; auto re-spreads required contribution on shortfall), `OPEN_ENDED` (no deadline, optional aspirational target), and `RECURRING` (sinking fund; `requiredThisMonth` = sum of set-asides from linked recurring expenses). Two kinds: `MANDATORY` (must-fund, e.g. taxes) and `LEISURE` (wants, e.g. a trip). Balance is always computed from `VaultEntry` records — never stored (ADR-006).
+A named, goal-based savings pocket. Distinct from `SavingsAccount` — vault balances are earmarked, not liquid (ADR-014). Three shapes: `FIXED_DEADLINE` (target amount + target date; auto re-spreads required contribution on shortfall), `OPEN_ENDED` (no deadline, optional aspirational target), and `RECURRING` (sinking fund; `requiredThisMonth` = sum of each linked expense's uncovered ask minus this month's deposits, see *Vault coverage*, ADR-070). Two kinds: `MANDATORY` (must-fund, e.g. taxes) and `LEISURE` (wants, e.g. a trip). Balance is always computed from `VaultEntry` records — never stored (ADR-006).
 
 **VaultEntry**
 A ledger record for a vault. Positive amount = contribution, negative = withdrawal. The vault balance is `sum(entries.amount)`. An entry may carry an optional `sourceAccountId` — a sourced entry is a real money move that also reduces that savings account's balance (ADR-021). An entry with no source is notional.
@@ -94,16 +94,31 @@ Computed monthly for each vault:
 A non-monthly cost you know is coming (taxes, oil change, car inspection, insurance). Fields: `name`, `estimatedAmount`, `cadenceMonths` (1/3/6/12/custom), `nextDueDate`, optional `category` label, optional `fundingVaultId`. The source of truth for when bills land. Monthly set-aside = `estimatedAmount / monthsUntilDue` (re-spread: falling behind one month silently raises the next month's requirement). On payment the cycle rolls: `nextDueDate += cadenceMonths`.
 
 **Sinking-fund vault**
-A vault with `goalType = RECURRING`. Its `requiredThisMonth` is the sum of set-asides from all linked `RecurringExpense` records — not a single deadline split. You fund it monthly; when an item is due you pay from the vault (a negative `VaultEntry`), not from savings. See ADR-017.
+A vault with `goalType = RECURRING`. Its `requiredThisMonth` is the sum of set-asides from all linked `RecurringExpense` records — not a single deadline split. You fund it monthly; when an item is due you pay from the vault (a negative `VaultEntry`), not from savings. See ADR-017. Since ADR-070 its balance is read as covering its expenses one by one (see *Vault coverage*) instead of as one pool.
 
 **Set-aside**
 `estimatedAmount / monthsUntilDue` — the amount you should put into the sinking fund this month to be on pace for a specific recurring expense. Re-computed fresh each month; no stored balance needed (ADR-006).
+
+**Vault coverage (ADR-070)**
+A sinking fund's balance fills its active recurring expenses in order — `RecurringExpense.vaultPriority` first ("Cover first" / move down), then soonest due — each up to its estimate. Nothing is stored per expense; it is a reading of the balance (`lib/vault-allocation.ts`). Each expense's monthly ask is `(estimated − covered at period start) / monthsUntilDue`; an expense is Funded when its own share covers it. "Skip cycle" rolls a due date without paying; paying more than an expense's share warns which siblings end short.
+
+**Spending wallet**
+A wallet flagged `Wallet.isSpending` (Settings › Wallets, "Spending" role): day-to-day money. The base of Safe to spend. Independent of `isSavings` — investments is neither (ADR-067).
+
+**Safe to spend (ADR-067/068/069)**
+Home card "Safe to spend until payday": spending-wallet balances + income expected before the period ends − what is committed before then (unpaid bills, installment slots, mandatory vault set-asides, fixed budgets still to spend, expected card payments, unfunded recurring expenses due). Shown per day against the usual variable pace, with a run-out date and a state (short / tight / comfortable / income late). Commitments usually paid from a non-spending wallet, and debtor installments, are listed as "not counted"; leisure vaults are optional ("Fund X"). Expected income comes from declared income schedules when any exist, else is inferred from the last 3 periods. Repeating card payments can be turned into an installment from the card (the earlier slots are backfilled as paid). Rules: `lib/safe-to-spend-display.ts`, `lib/safe-to-spend-flows.ts`; query `getSafeToSpend()`; Advisor tool `get_safe_to_spend`.
+
+**Income schedule (ADR-069)**
+Declared income (salary, prima, bonus, other): amount, first date, landing wallet, `cadenceMonths` (null = once). **Occurrences are derived** (`firstDate + k × cadence` until `endedOn`), never stored. An occurrence is *expected*, *landed?* (a matching income in its wallet within −5/+10 days with ≥ half the amount — a suggestion only), *late* (3 days past due), or resolved by an `IncomeReceipt` (RECEIVED / SKIPPED). Screen: `/income`.
+
+**Income split**
+A schedule's allocation rules: vault or wallet + percent (≤ 100% total; the rest stays free). Percents apply to the amount that actually landed. Nothing moves until the user approves: each ticked line becomes a categorized vault funding expense (split by the categories of the expenses it covers, else `Vault.fundingCategoryId` — ADR-070) or a wallet transfer, linked through `IncomeAllocation`. The split dialog shows each vault's need until the income lands again and offers "Use X%".
 
 **Forecast / landing range**
 A historical projection of where a variable spending category will land by month end. Computed from the last 6 import batches using a recency-weighted mean ± 1 standard deviation. Returns null when fewer than 3 months of history exist (MIN_MONTHS guard). Not a guarantee — labeled as a projection in the UI.
 
 **Projected savings rate**
-`(expectedIncome − fixedBudget − predictedVariableTotal) / expectedIncome × 100`. Uses the trailing income average from trend history as the income source (Phase B income plan not yet shipped). Shown with a vs-target delta (pp vs the 20% goal) and a vs-last-month delta.
+`(expectedIncome − fixedBudget − predictedVariableTotal) / expectedIncome × 100`. Uses the trailing income average from trend history as the income source (declared income schedules, ADR-069, don't feed it yet). Shown with a vs-target delta (pp vs the 20% goal) and a vs-last-month delta.
 
 **Pace (Trends)**
 This financial period so far against the **same days** of the previous one — equal-length windows, never a partial month against a whole month (ADR-063). Shown per wallet (the ledger's remembered wallet by default) as a cumulative spend curve, the balance difference split into its causes (started higher/lower, income, spending, transfers, loans/vaults/adjustments) and the categories spending more or less. The same numbers back the Advisor's `compare_period_to_date`.
@@ -151,3 +166,12 @@ A plain-text summary of the user's finances, now used as the body of the `get_ov
 | pace | this period so far vs the same days of the last one (Trends › Pace, ADR-063) |
 | historical loan | a loan with no wallet/transaction: money that left before it was recorded, never subtracts |
 | main / default wallet | an account's wallet for entries + transfers (`savingsWalletId`) / for transactions naming only the institution (`defaultWalletId`) |
+| spending wallet | `Wallet.isSpending` — day-to-day money, base of Safe to spend |
+| safe to spend | spending wallets + expected income − commitments until payday (ADR-067/068) |
+| payday | end of the current financial period (Safe to spend horizon) |
+| income schedule | declared recurring/one-off income; occurrences derived (ADR-069) |
+| occurrence | one expected arrival of a schedule (`firstDate + k × cadence`) |
+| receipt | stored outcome of one occurrence: RECEIVED or SKIPPED |
+| split | a schedule's vault/wallet percentages, applied on approval |
+| prima | Colombian mid-year/December bonus salary, usually a once-a-semester income schedule |
+| coverage | which of a sinking fund's expenses its balance covers, in priority order (ADR-070) |

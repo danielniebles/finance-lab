@@ -8,6 +8,17 @@ Going forward, add a dated entry here as part of any `/commit` that ships a
 user-facing change (new feature, fix, redesign) — skip pure internal
 refactors/chores unless they're worth remembering.
 
+## 2026-12-09
+- Installment suggestion: ask total payments and backfill earlier paid slots (`2668241`)
+- Vaults: per-expense coverage, clickable recurring list, categorized split (ADR-070) (`e942083`)
+- Income split: size recurring vaults to the next arrival, clean percents (`b2dddb1`)
+- Income: show what each vault needs in the split and suggest a percent (`9ebfad8`)
+- Income: add declared income schedules with approved split moves (ADR-069) (`57fb54b`)
+- Refresh project docs for Safe to spend, Income and Vault coverage (ADR-067…070)
+
+## 2026-12-08
+- Home: add Safe to spend card with expected income and card payments (ADR-067/068) (`8c4bf58`)
+
 ## 2026-12-06
 - Refresh project docs and changelog through 2026-11-19 (ADR-063…066)
 

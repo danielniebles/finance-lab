@@ -1,6 +1,6 @@
 # Modules
 
-> Last updated: 2026-10-07
+> Last updated: 2026-12-09
 
 ## Project structure
 ```
@@ -13,12 +13,13 @@ src/
     page.tsx                — Redirects to /overview
     (app)/
       layout.tsx            — App shell: SidebarProvider + MobileBottomNav + ChatProvider + AddTransactionProvider (global "add transaction" dialog; prefetches categories, tags, wallets)
-      overview/page.tsx     — Home: balance, month snapshot, wallets strip, vaults, obligations, spending, insights (current financial month)
+      overview/page.tsx     — Home: balance, Safe to spend (ADR-067), income reminder, month snapshot, wallets strip, vaults, obligations, spending, insights (current financial month)
       expenses/page.tsx     — Ledger + Analysis views (?view=ledger|analysis), wallet quick filter
       trends/page.tsx       — Pace view (default, ?view=pace, ADR-063) + Months view (?view=months: health score, income vs spending, category trends; months by calendar, ADR-049)
       installments/page.tsx — Installment CRUD + monthly due summary
       loans/page.tsx        — Savings accounts + debtor/loan management
-      vaults/page.tsx       — Goal-based savings pockets (CRUD + obligations)
+      vaults/page.tsx       — Goal-based savings pockets (CRUD + obligations, per-expense coverage ADR-070)
+      income/page.tsx       — Declared income schedules, split rules, approve/skip/stop (ADR-069)
       chat/page.tsx         — Full-screen AI advisor chat
       settings/
         categories/page.tsx — AppCategory + BudgetItem CRUD
@@ -43,21 +44,25 @@ src/
     ds/                     — Design system (see "src/components/ds" below): PageHeader, HeaderAction, Money, StatusChip, Meter, StatCard, SectionHeader, ListRow, ReadingGrid, ColorDot; ds/form: FormDialog, Field, MoneyInput, DateField, OptionSelect, SegmentedControl, TagInput, ColorPicker, CheckField
     shared/                 — Cross-module pieces: CategoryOption, PrivacyToggle, RowDeleteButton, WalletSelect, ShareStatementCard + ShareStatementDialog
     bills/                  — PayBills dialog (ADR-052), opened from Home insights and Expenses attention cards
-    overview/home/          — BalanceCard, MonthSnapshot, WalletsStrip, VaultsPanel, ObligationsPanel, SpendingPanel, InsightsPanel, Panel. Replaces the old OverviewDashboard / ExpenseDonut / ForecastPanel
+    overview/home/          — BalanceCard, SafeToSpendPanel + SafeToSpendSheet, InfoPopover, MakeInstallmentDialog, IncomeReminder, MonthSnapshot, WalletsStrip, VaultsPanel, ObligationsPanel, SpendingPanel, InsightsPanel, Panel. Replaces the old OverviewDashboard / ExpenseDonut / ForecastPanel
     expenses/               — TransactionLedgerPage, LedgerControls, LedgerStickyBar, LedgerSummary, WalletQuickFilter (+ RememberLedgerWallet cookie), TransactionGroupList, TransactionRow, LedgerEmptyState, AddTransactionButton/Dialog/Provider, AnalysisDashboard, CategoryBreakdownTable, CategorySummaryPanel, PeriodSelector, ViewTabs, ImportForm (@deprecated); analysis/: SavingsHero, AttentionCards, GroupCard
     trends/                 — TrendsDashboard (server), HealthScoreCard, IncomeSpendingCard, CategoryTrends, TrendsCharts (Recharts), PeriodToggle, TrendsViewToggle; pace/: PaceView, PaceHero, PaceChart (cumulative spend), CategoryChanges
     installments/           — InstallmentsDashboard (client), InstallmentsSummary, DueThisMonthTable, PayButton, PayAllButton, ShareSelectedButton, MonthNav, AllInstallmentsTable, InstallmentActions, InstallmentForm, CreditCardTile, CreditCardManager
     loans/                  — LoansDashboard, LoansClient, NetWorthCard, AccountCard, AccountLogDialog, AccountForm, AccountEntryForm, TransferForm, DebtorsSection, DebtorForm, LoanForm, PaymentForm; debtors/: DebtorCard, LoanList, LoanRow, PaymentsDialog, RecoveryCard, AccountFilter, ShareDebtorButton; hooks/: useLoanForm, usePrivacyMode; lib/: constants (MASK), account options
-    vaults/                 — VaultsDashboard (client), VaultsSummary, VaultCarousel, VaultTile, VaultForm, EntryForm, VaultLedger, RecurringList, RecurringExpenseForm, RecurringPayDialog
+    vaults/                 — VaultsDashboard (client), VaultsSummary, VaultCarousel, VaultTile, VaultForm, EntryForm, VaultLedger, RecurringList, RecurringDetailDialog, RecurringCoverage, RecurringExpenseForm, RecurringPayDialog
+    income/                 — IncomeDashboard, ScheduleDialog, ApproveDialog, SplitView (ADR-069)
     settings/               — CategoryList, MappingList (legacy), RuleList, TagList; categories/: CategoryDialog, BudgetItemDialog, CategoryStyleDialog; wallets/: WalletList, WalletDialog
     chat/                   — FloatingChat, ChatProvider, ChatMessages, ChatInput, ActionCard (renders `editable` fields, ADR-031, as a `<select>`; branches to BatchProposalTable for `proposal.batch`, ADR-034), BatchProposalTable (interactive batch table — checkboxes + category selects + card-label select + live total)
     ui/                     — shadcn/ui base-nova primitives
   lib/
     db.ts                   — Prisma client singleton
-    status.ts               — Domain state → `Tone` → classes (`TONE_CLASSES`); `toneFor…` helpers per domain (category severity, vault/recurring status, budget used, savings rate, liquidity, bill difference, spend delta vs last period, wallet role). Only place status colours are chosen
+    status.ts               — Domain state → `Tone` → classes (`TONE_CLASSES`); `toneFor…` helpers per domain (category severity, vault/recurring status, budget used, savings rate, liquidity, bill difference, spend delta vs last period, wallet role, safe to spend, income). Only place status colours are chosen
     form-format.ts          — Helpers behind ds/form: digitsOnly, formatThousands, parseISODate, localISODate, shiftISODate, formatDateLabel
     color-presets.ts        — PRESET_COLORS + DEFAULT_ENTITY_COLOR for user-chosen account/card colours
     bill-display.ts         — (ADR-052) billStatuses, unpaidBills, billDifference, Pay bills form helpers
+    safe-to-spend-display.ts / safe-to-spend-flows.ts — (ADR-067/068) Safe to spend math, expected income/card payment inference, usual pace, installment suggestions
+    income-display.ts       — (ADR-069) derived occurrences, landing match, state, vault need, Use X%
+    vault-allocation.ts     — (ADR-070) per-expense coverage, monthly ask, shortfalls, funding chunks, reprioritize
     category-status.ts      — Expenses analysis row status label + tone, grouping (ADR-048 Pending)
     expenses-ledger-display.ts — Ledger wallet chips, remembered-wallet cookie (LEDGER_WALLET_COOKIE), active-filter labels
     home-insights.ts        — buildHomeInsights(): the max-3 Home insight cards, priority-ordered
@@ -156,6 +161,7 @@ src/
 **Dependencies:** `getWalletBalances`, `getLoansOverview`, `getVaultObligations`, `getMonthlyAnalysis`, `getMonthSummary`, `getForecast`, `getBills` + `unpaidBills`, `periodProgress`
 **Exports:** `OverviewPage` (route)
 **History:** The earlier OverviewDashboard / ExpenseDonut / ForecastPanel / Health Score layout was replaced in the 2026-10 Home redesign; Health Score moved to Trends.
+**Safe to spend (2026-12, ADR-067/068/069):** `SafeToSpendPanel` under the hero row — "Safe to spend until payday" with per-day vs usual pace, run-out date, state chip, committed groups with info popovers (`InfoPopover`), "not counted" and optional leisure-vault lines; phone opens the breakdown in `SafeToSpendSheet`. Pay bills opens the dialog. Repeating card payments show a "Make installment" suggestion (`MakeInstallmentDialog`: total payments + payments left; earlier slots are backfilled as paid, logged payments link as the latest slots; "Not an installment" writes `InstallmentSuggestionDismissal`). `IncomeReminder` band links to /income when an occurrence has landed or is late. Data: `getSafeToSpend()`, `getIncomePlan()`.
 
 ---
 
@@ -197,11 +203,20 @@ src/
 ---
 
 ### `src/app/(app)/vaults`
-**Current state (2026-10):** Redesigned: a monthly summary (`VaultsSummary`), urgency-sorted vault carousel (`VaultCarousel`, `sortVaultsByUrgency` in `vault-display.ts`), and a due-date list of recurring expenses (`RecurringList`, `RecurringPayDialog`). Recurring expenses link a real `AppCategory` (ADR-050). `VaultDueBanner` no longer exists. The detail below is earlier history.
+**Current state (2026-10):** Redesigned: a monthly summary (`VaultsSummary`), urgency-sorted vault carousel (`VaultCarousel`, `sortVaultsByUrgency` in `vault-display.ts`), and a due-date list of recurring expenses (`RecurringList`, `RecurringPayDialog`). Recurring expenses link a real `AppCategory` (ADR-050). `VaultDueBanner` no longer exists. Since 2026-12 (ADR-070): a sinking fund's balance is read as per-expense coverage (`lib/vault-allocation.ts`: `allocateBalance`, `vaultCoverage`, `shortfallsAfterPaying`, `fundingChunks`, `reprioritize`); the vault tile shows the breakdown (`RecurringCoverage`); the recurring list's whole row opens `RecurringDetailDialog` (pay, skip cycle, cover first / move down) with total and coverage columns; paying warns when it shorts a sibling. Vault form has a funding category (`Vault.fundingCategoryId`). Actions: `moveRecurringPriority`, `skipRecurringCycle` in `actions/recurring.ts`. The detail below is earlier history.
 **Responsibility:** Goal-based savings pockets. Shows a KPI band (total balance, mandatory still-needed, leisure still-needed) and a tile grid — one tile per vault with SVG progress ring, status badge, kind chip, and balance/target/required-this-month figures. Supports full CRUD (create, edit, archive) and a ledger sheet per vault for contributions and withdrawals. The "Ask agent" button on `VaultDueBanner` opens the chat pre-scoped to the relevant vault. Contributions optionally name a source savings account ("From account" picker in `entry-form.tsx`) — sourced entries are real money moves (ADR-021). Since ADR-045, a contribution can instead (or additionally) name a specific wallet + category — that path creates a real categorized `Transaction` (visible in the Expenses ledger/analysis like any other spend) instead of just an out-of-band balance earmark; deleting such an entry deletes the linked transaction too.
 **Key files:** `vaults/page.tsx`, `components/vaults/vaults-dashboard.tsx` (client), `vault-tile.tsx`, `vault-form.tsx`, `entry-form.tsx`, `vault-ledger.tsx`, `vault-due-banner.tsx`
 **Dependencies:** `getVaults`, `getVaultObligations`, `getSavingsAccounts`, `createVault`, `updateVault`, `archiveVault`, `addVaultEntry`, `deleteVaultEntry`
 **Exports:** `VaultsPage` (route), `VaultDueBanner` (also mounted in overview)
+
+---
+
+### `src/app/(app)/income`
+**Responsibility:** (ADR-069/070) Declared income and its split. Next-income hero, landed?/late occurrence cards (approve, "Not this time", "I don't get it anymore"), coming-in list, and schedules with their split. Nav entry in sidebar and phone "More".
+**Key files:** `income/page.tsx`, `components/income/{income-dashboard,schedule-dialog,approve-dialog,split-view}.tsx`, `src/lib/income-display.ts` (occurrences, landing match, state, `vaultNeed`, `percentToCover`, percent rounding; tested), `src/lib/queries/income.ts` (`getIncomePlan`, `getDeclaredIncome` — the latter feeds Safe to spend), `src/lib/actions/income.ts`
+**Schedule dialog:** each vault line shows what the vault needs until this income lands again (recurring vaults: expenses due before the next arrival less balance; others: gap to target) and a one-tap "Use X%" rounded down to 2 decimals, capped by the free room.
+**Approve:** records the `IncomeReceipt`; per ticked line, a vault line becomes categorized funding expenses split by `fundingChunks` (ADR-070), a wallet line a paired transfer; all linked via `IncomeAllocation`. Optionally updates the schedule's expected amount.
+**Exports:** `IncomePage` (route)
 
 ---
 
@@ -230,7 +245,7 @@ src/
 ---
 
 ### `src/app/(app)/settings`
-**Responsibility:** Configuration. Sub-pages, each with a `PageHeader` and its primary action top-right: **Categories** (AppCategory + BudgetItem CRUD incl. the `isBill` flag, icon/colour style dialog — ADR-038; transfer categories hidden), **Rules** (CounterpartyRule CRUD with wallet selector and tags; "Routes to" shows the linked wallet's name, ADR-062), **Wallets** (per account: edit name, colour, Savings/Available flags, default wallet, opening balance and date; add and delete, with the same delete blockers in the dialog and the server action — ADR-066), **Tags** (name, colour, default category), **Legacy mappings** (MoneyLover -> AppCategory, kept so imported history stays categorised), and **Design system** (dev only — renders every token, tone and ds component plus a forms showcase).
+**Responsibility:** Configuration. Sub-pages, each with a `PageHeader` and its primary action top-right: **Categories** (AppCategory + BudgetItem CRUD incl. the `isBill` flag, icon/colour style dialog — ADR-038; transfer categories hidden), **Rules** (CounterpartyRule CRUD with wallet selector and tags; "Routes to" shows the linked wallet's name, ADR-062), **Wallets** (per account: edit name, colour, Savings/Available/Spending flags (Spending = Safe to spend base, ADR-067), default wallet, opening balance and date; add and delete, with the same delete blockers in the dialog and the server action — ADR-066), **Tags** (name, colour, default category), **Legacy mappings** (MoneyLover -> AppCategory, kept so imported history stays categorised), and **Design system** (dev only — renders every token, tone and ds component plus a forms showcase).
 **Key files:** `settings/{categories,rules,tags,wallets,mappings,design-system}/page.tsx`, `components/settings/{category-list,rule-list,tag-list,mapping-list}.tsx`, `components/settings/categories/{category-dialog,budget-item-dialog,category-style-dialog}.tsx`, `components/settings/wallets/{wallet-list,wallet-dialog}.tsx`, `src/lib/{settings-forms,wallet-settings-display}.ts`
 **Dependencies:** `categories.ts`, `counterparty-rules.ts`, `tags.ts`, `wallets.ts` actions; `getCounterpartyRules`, `getTagsForSettings`, `getCategories`, `listWalletOptions`, `getWalletSettings`
 **Exports:** `CategoriesPage`, `RulesPage`, `TagsPage`, `WalletsPage`, `MappingsPage`, design-system page (routes)
@@ -257,7 +272,7 @@ src/
 ---
 
 ### Display-rule modules (`src/lib/*-display.ts`, `*-utils.ts`, `*-forms.ts`)
-**Responsibility:** Pure, client-safe, unit-tested rules that keep components presentational: sorting, labels, which chip/tone to show, validation hints. One per screen: `vault-display`, `installment-display`, `loan-display`, `loan-forms`, `expenses-ledger-display`, `category-status`, `bill-display`, `home-insights`, `trend-utils`, `health-score-utils`, `settings-forms`, `tag-utils`. Each has a sibling `*.test.ts` except `tag-utils`.
+**Responsibility:** Pure, client-safe, unit-tested rules that keep components presentational: sorting, labels, which chip/tone to show, validation hints. One per screen: `vault-display`, `installment-display`, `loan-display`, `loan-forms`, `expenses-ledger-display`, `category-status`, `bill-display`, `home-insights`, `trend-utils`, `health-score-utils`, `settings-forms`, `tag-utils`, `safe-to-spend-display` + `safe-to-spend-flows` (ADR-067/068: expected income, card payments, usual pace, installment suggestions), `income-display` (ADR-069), `vault-allocation` (ADR-070). Each has a sibling `*.test.ts` except `tag-utils`.
 
 ---
 
@@ -274,6 +289,8 @@ src/
 - `chat.ts` — `getFinancialSnapshot()`: plain-text financial summary (used by the `get_overview` agent tool), date-range scoped + null-safe category resolution so manual transactions are included (ADR-030)
 - `vaults.ts` — `getVaults()`: all active vaults with computed `VaultWithMetrics` (balance, remaining, progress %, status, contributedThisMonth). `VaultEntryRow` now includes `sourceAccountId` and `sourceAccountName`; entries include the `sourceAccount` relation. `getVaultObligations(month, year)`: per-vault required/contributed/stillNeeded totals.
 - `forecast.ts` — `getForecast(month, year)`: historical projection using trend history + budget structure. Reuses `getTrends` + `getMonthlyAnalysis`. No new DB shape. Returns `ForecastResult` with per-category predictions, projected savings rate, vsTarget/vsLastMonth deltas, overspend drivers, and `dataSufficiency` flag.
+- `safe-to-spend.ts` — `getSafeToSpend()` (ADR-067/068/069): base, incoming/late income, committed groups with paid-from inference, optional leisure vaults, not-counted list, installment suggestions; `CARD_PAYMENT_CATEGORY`.
+- `income.ts` — `getIncomePlan()`: schedules, derived occurrences with state, split targets with each vault's need; `getDeclaredIncome()`: declared occurrences due before payday, for Safe to spend.
 - `transactions.ts` — (new, ADR-035) `getTransactionList(month, year, groupBy, filters)`: the granular ledger view backing the expenses module's Ledger tab (`components/expenses/transaction-ledger.tsx`). Date-range scoped and category-resolved exactly like `getMonthlyAnalysis`; groups by day/category/wallet, applies filters before grouping, returns filter-independent whole-month totals plus a filter-aware `categorySummary`.
 
 ---
@@ -289,6 +306,10 @@ src/
 - `transactions.ts` — `createTransaction({ amount, date, appCategoryId, wallet, note? })` (ADR-030): creates a MANUAL row (`batchId`/`externalId`/`moneyLoverCategoryId: null`), revalidates `/expenses`, `/overview`, `/trends`; `deleteTransaction(id)` for undo. Since ADR-036/037, this is the **choke point** for `walletId` resolution — every caller (agent's `propose_add_transaction`, counterparty auto-record) gets it for free via `resolveWalletId()` (`src/lib/resolve-wallet.ts`). `updateTransaction()` also re-resolves `walletId` whenever the caller changes the `wallet` label. `createWalletTransfer({ amount, date, fromWalletId, toWalletId, note? })` (ADR-046, `AddTransactionRow`'s Transfer tab): creates a paired negative/positive MANUAL row (seeded "Outgoing Transfer"/"Incoming Transfer" categories, `isTransfer: true` on both) sharing a `transferPairId`. `deleteTransaction(id)` now checks `transferPairId` first and `deleteMany`s the whole pair when set, instead of a single-row delete.
 - `counterparty-rules.ts` — `createCounterpartyRule()`, `updateCounterpartyRule(id, data)`, `deleteCounterpartyRule(id)` (ADR-032): CRUD over `CounterpartyRule`; create/update always normalize `matchValue` via `normalizeMatchValue()` before writing; revalidates `/settings/rules`
 - `chat.ts` — `saveMessage()`: persist a single ChatMessage row
+- `income.ts` — `createIncomeSchedule`, `updateIncomeSchedule`, `deleteIncomeSchedule`, `skipIncome`, `stopIncome`, `approveIncome` (receipt + split moves, ADR-069/070).
+- `recurring.ts` — recurring expense CRUD, `payRecurringExpense`, `moveRecurringPriority`, `skipRecurringCycle` (ADR-070).
+- `installments.ts` (addition) — `makeInstallmentFromPayments()` (ADR-068): creates an installment from repeating card payments, takes `totalPayments` + `paymentsLeft`, links the logged payments as the latest paid slots and backfills earlier slots as paid on their due dates.
+- `wallets.ts` — wallet CRUD for Settings › Wallets (ADR-066), incl. `isSpending`.
 - `vaults.ts` — `createVault()`, `updateVault()`, `archiveVault()` (sets archivedAt), `addVaultEntry(vaultId, amount, opts?)` (opts: `{ date?, notes?, sourceAccountId?, walletId?, appCategoryId? }` — rejects withdrawal driving balance < 0; since ADR-036/037, also resolves `sourceWalletId` to the source account's `savingsWalletId` when `sourceAccountId` is set; since ADR-045, when `opts.walletId` + `opts.appCategoryId` are both given for a positive amount, creates a real categorized `Transaction` alongside the `VaultEntry`, linked via the new `transactionId` FK — the "sourced via real transaction" path, as opposed to the legacy `sourceAccountId`-only earmark path), `deleteVaultEntry()` (since ADR-045, cascades to delete the linked `Transaction` when `transactionId` is set); all revalidate `/vaults`, `/overview`, and `/loans` (the last because sourced contributions change account balances) — a `transactionId`-linked entry also revalidates `/expenses`
 
 ---

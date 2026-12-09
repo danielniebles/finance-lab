@@ -62,7 +62,8 @@ Everything below is either a Plan input, an Actuals reading, or a reconciliation
 | Overview + Agent | Health Score + propose-then-confirm agent | shipped |
 | **Recurring expenses** | Plan: calendar of non-monthly costs | **shipped (Phase A)** |
 | **Sinking-fund vaults** | Money for the recurring calendar | **shipped (Phase A)** |
-| **Income plan** | Plan: expected salary + primas + allocation rules | **planned (Phase B)** |
+| **Income plan** | Plan: expected salary + primas + allocation rules | **shipped (Phase B, ADR-069/070)** |
+| **Safe to spend** | Reconciliation: spendable until payday after commitments | **shipped (ADR-067/068)** |
 | **Forecasting** | Reconciliation: projected landing + early warning | **shipped (Phase C)** |
 | **Liquidity-aware advice** | Reconciliation: loan exposure + emergency buffer | **planned (Phase D)** |
 
@@ -98,7 +99,10 @@ expenses**, instead of a single goal. You fund it monthly; when an item is due y
 
 Solves **pain #5** (annual/semiannual paid from savings).
 
-### 4.3 Income event + allocation rule (the primas) — Phase B
+### 4.3 Income event + allocation rule (the primas) — Phase B *(shipped as ADR-069; see note)*
+
+> **As built (2026-12):** `IncomeSchedule` (derived occurrences, not stored events) + `IncomeAllocationRule` + `IncomeReceipt` + `IncomeAllocation`. Receipt is matched against wallet transactions **and** `AccountEntry` rows, as a suggestion; the split runs from the /income screen on approval, not through an agent card. Split vault moves are categorized expenses (ADR-070), not account-sourced earmarks. The text below is the original plan.
+
 
 - `IncomeEvent`: `label`, `expectedMonth`/`expectedDate`, `expectedAmount`, `kind`
   (SALARY | PRIMA | OTHER), `received` flag.
@@ -193,7 +197,7 @@ shipped foundation.
   (reuses vault infra). Detailed handoff: `.handoff/recurring-sinking-funds/HANDOFF.md`. *(shipped)*
 - **Vault-funding revision** — optional account-sourced contributions (4.6). Prerequisite for
   Phase B. Handoff: `.handoff/vault-funding-revision/HANDOFF.md`. *(shipped)*
-- **Phase B — Income events + allocation rules** (#4). Handoff: `.handoff/income-allocation/HANDOFF.md`.
+- **Phase B — Income events + allocation rules** (#4). Handoff: `.handoff/income-allocation/HANDOFF.md`. *(shipped, ADR-069/070; agent tools still to do)*
 - **Phase C — Forecasting + projection** (#2). *(shipped)*
 - **Phase D — Liquidity-aware advice + Emergency vault integration** (lending/emergencies).
 
@@ -222,7 +226,7 @@ A separate, later track from the Phase A–D roadmap above — the bot-captured-
 - **ADR-016** — Plan layer beside Actuals (this document's core model). *(recorded)*
 - **ADR-017** — Recurring expense registry feeds a `RECURRING` vault shape. *(recorded)*
 - **ADR-018** — Income events + percentage allocation rules; receipt reconciled against Savings
-  entries (not MoneyLover); account-sourced allocations. *(Phase B)*
+  entries (not MoneyLover); account-sourced allocations. *(Phase B — superseded in practice by ADR-069/070)*
 - **ADR-019** — Forecasting from trend history (likely-landing range). *(recorded)*
 - **ADR-020** — Soft inflows: loans recoverable-but-illiquid; Emergency vault as buffer. *(Phase D)*
 - **ADR-021** — Vault funding: optional `sourceAccountId`; sourced money leaves *available* and is

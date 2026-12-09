@@ -45,11 +45,12 @@ src/
 │   ├── page.tsx                  # Redirects to /overview
 │   ├── globals.css               # Theme tokens: :root, .dark, .signal, .dark.signal
 │   └── (app)/                    # Sidebar shell
-│       ├── overview/             # Home: balance, month snapshot, wallets, vaults, obligations, insights
+│       ├── overview/             # Home: balance, Safe to spend, month snapshot, wallets, vaults, obligations, insights
 │       ├── expenses/             # Ledger + Analysis views (?view=ledger|analysis)
 │       ├── installments/         # Credit-card installments
 │       ├── loans/                # Savings & Loans: net worth, accounts, debtors
-│       ├── vaults/               # Sinking funds + recurring expenses
+│       ├── vaults/               # Sinking funds + recurring expenses (per-expense coverage, ADR-070)
+│       ├── income/               # Declared income schedules + split on approval (ADR-069)
 │       ├── trends/               # Pace (default: this period vs same days last period) + Months (health score, income vs spending, category trends)
 │       ├── chat/                 # Advisor (agent)
 │       └── settings/             # categories, rules, tags, wallets, mappings (legacy), design-system (dev only)
@@ -59,7 +60,7 @@ src/
 │   └── <module>/                 # One folder per screen; big screens split into subfolders (overview/home, expenses/analysis, loans/debtors)
 └── lib/
     ├── status.ts                 # Domain state → Tone → classes (TONE_CLASSES)
-    ├── *-display.ts / *-utils.ts # Pure, tested display rules per module (vault-display, installment-display, loan-display, trend-utils, health-score-utils, category-status, home-insights …)
+    ├── *-display.ts / *-utils.ts # Pure, tested display rules per module (vault-display, installment-display, loan-display, trend-utils, health-score-utils, category-status, home-insights, safe-to-spend-display, income-display, vault-allocation …)
     ├── financial-period-utils.ts # financialMonthYear, getFinancialPeriodBounds
     ├── queries/                  # Server reads (Prisma)
     ├── actions/                  # Server Actions
@@ -109,6 +110,11 @@ Read `DESIGN.md` before building UI; §7 maps it to code. `/settings/design-syst
 **Module 2 — Installments**
 - `Installment` — description, totalAmount, numInstallments, monthlyAmount, optional interest rate (German amortization)
 - `InstallmentPayment` — records each paid slot; remaining is 0 once every slot is paid (ADR-065)
+
+**Module 2b — Vaults + Income**
+- `Vault`, `VaultEntry`, `RecurringExpense` (`vaultPriority` = coverage order, ADR-070), `Vault.fundingCategoryId` — a sinking fund's balance covers its expenses in order; nothing stored per expense
+- `IncomeSchedule` (occurrences derived, never stored), `IncomeAllocationRule` (vault/wallet + %), `IncomeReceipt` (RECEIVED/SKIPPED), `IncomeAllocation` (ADR-069). Split vault moves are categorized expenses, not transfers (ADR-070)
+- `Wallet.isSpending` — base of Safe to spend on Home (ADR-067/068); `InstallmentSuggestionDismissal`
 
 **Module 3 — Loans**
 - `SavingsAccount`, `Wallet`, `AccountEntry`, `Transfer`, `Debtor`, `Loan`, `LoanPayment`

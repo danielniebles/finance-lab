@@ -1,6 +1,6 @@
 # Decisions
 
-> Last updated: 2026-12-08
+> Last updated: 2026-12-09
 
 ## ADR-001 — Next.js 15 App Router with async Server Components
 

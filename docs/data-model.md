@@ -1,6 +1,6 @@
 # Data Model
 
-> Last updated: 2026-10-07
+> Last updated: 2026-12-09
 
 ## Entities
 
@@ -247,6 +247,7 @@ itself.
 | sortOrder | Int | Display order within the account (default 0) |
 | isSavings | Boolean | Flag 1 — is this wallet part of the savings/Loans surface at all? Set at C1 migration time as `debit/daily` = false, every other wallet = true; since amended in data for `investments` (also flipped to false — Daniel wants it entirely off the Loans/savings surface, not just excluded from the liquidity KPI). No per-wallet settings UI exists yet to change this outside a direct DB write (deferred to C2, see `docs/backlog.md`). |
 | includeInAvailable | Boolean | Flag 2 — moved down from `SavingsAccount` (ADR-036). Within savings, does it count toward the liquid `available` KPI? (Protección, investments = false) |
+| isSpending | Boolean | Flag 3 (ADR-067, default false) — day-to-day money; the base of Safe to spend. Edited as the "Spending" role in Settings › Wallets. Not derived from `isSavings`. |
 | openingBalance | Float | Reconciliation anchor — the wallet's real balance as of `openingDate` (ADR-037) |
 | openingDate | DateTime | The balance "epoch" — only flows dated on/after this date move the balance forward |
 
@@ -267,7 +268,7 @@ isSavings` (`getLoansOverview()`'s per-account `balance`). Liquidity KPI = `avai
 WHERE isSavings && includeInAvailable` (`getLoansOverview()`'s `available`, unchanged formula/shape,
 ADR-021).
 
-**Relations:** belongs to `SavingsAccount`; has many `Transaction`; has many `Loan` (as source wallet); has many `VaultEntry` via "VaultFundingWallet" (as source wallet); is pointed to by `SavingsAccount.savingsWalletId` / `.defaultWalletId`
+**Relations:** belongs to `SavingsAccount`; has many `Transaction`; has many `Loan` (as source wallet); has many `VaultEntry` via "VaultFundingWallet" (as source wallet); has many `IncomeSchedule` (landing wallet, `Restrict` on delete) and `IncomeAllocationRule` via "IncomeRuleWallet"; is pointed to by `SavingsAccount.savingsWalletId` / `.defaultWalletId`
 
 ---
 
@@ -361,8 +362,9 @@ A named goal-based savings pocket. Isolated from the SavingsAccount/liquidity mo
 | notes | String? | Optional notes |
 | archivedAt | DateTime? | Set when goal met or abandoned; record is kept for history |
 | createdAt | DateTime | Record creation time |
+| fundingCategoryId | String? | (ADR-070) FK → AppCategory via "VaultFundingCategory" (SetNull). Category for funding money not covered by any expense's own category (income split moves); preselected in the Fund dialog. Backfilled from the vault's most-used funding category, else its soonest expense's category. |
 
-**Relations:** has many `VaultEntry`; has many `RecurringExpense` (via `"VaultRecurring"` relation name)
+**Relations:** has many `VaultEntry`; has many `RecurringExpense` (via `"VaultRecurring"` relation name); has many `IncomeAllocationRule`; belongs to optional `AppCategory` (funding category)
 
 ---
 
@@ -379,6 +381,7 @@ A non-monthly cost the user expects to pay on a recurring cadence. Source of tru
 | category | String? | LEGACY free-text label, kept for history (ADR-050) |
 | appCategoryId | String? | FK → AppCategory (SetNull) — real category link for new/edited expenses (ADR-050) |
 | fundingVaultId | String? | FK → Vault (optional; the RECURRING vault that holds the money) |
+| vaultPriority | Int? | (ADR-070) Coverage order inside its vault — lower is covered first; null falls back to soonest due. Set by "Cover first" / move down; cleared when the expense moves to another vault. |
 | active | Boolean | Default true; set false to deactivate without deleting |
 | notes | String? | Optional notes |
 | createdAt | DateTime | Record creation time |
@@ -421,6 +424,81 @@ Ledger entry for a vault. Positive = contribution, negative = withdrawal.
 
 ---
 
+### InstallmentSuggestionDismissal
+(ADR-068) Remembers a "Not an installment" answer on Safe to spend's make-installment suggestion.
+
+| Field | Type | Description |
+|---|---|---|
+| key | String (PK) | Normalised card-payment note key (the part before " - ") |
+| createdAt | DateTime | When it was dismissed |
+
+---
+
+### IncomeSchedule
+(ADR-069) Declared income. Occurrences are derived (`firstDate + k × cadenceMonths` until `endedOn`), never stored.
+
+| Field | Type | Description |
+|---|---|---|
+| id | String (cuid) | Primary key |
+| name | String | e.g. "Salary", "Prima junio" |
+| kind | IncomeKind | SALARY, PRIMA, BONUS, OTHER (default OTHER) |
+| amount | Float | Expected amount, positive |
+| firstDate | DateTime | First expected date |
+| cadenceMonths | Int? | Months between occurrences; null = once |
+| walletId | String | FK → Wallet the money lands in (`Restrict`) |
+| endedOn | DateTime? | "I don't get it anymore" — no occurrences after it; history kept |
+| createdAt | DateTime | Record creation time |
+
+**Relations:** belongs to `Wallet`; has many `IncomeAllocationRule`, `IncomeReceipt`
+
+---
+
+### IncomeAllocationRule
+One line of a schedule's split: a vault **or** a wallet and a percentage (total ≤ 100%; the rest stays free in the landing wallet).
+
+| Field | Type | Description |
+|---|---|---|
+| id | String (cuid) | Primary key |
+| scheduleId | String | FK → IncomeSchedule (cascade) |
+| vaultId | String? | FK → Vault (cascade) |
+| walletId | String? | FK → Wallet via "IncomeRuleWallet" (cascade) |
+| percent | Float | Share of the amount that actually landed |
+| sortOrder | Int | Display order (default 0) |
+
+---
+
+### IncomeReceipt
+What happened to one occurrence. Stored only when something happens. Unique on `(scheduleId, dueOn)`.
+
+| Field | Type | Description |
+|---|---|---|
+| id | String (cuid) | Primary key |
+| scheduleId | String | FK → IncomeSchedule (cascade) |
+| dueOn | DateTime | The occurrence's derived date |
+| status | IncomeReceiptStatus | RECEIVED or SKIPPED |
+| amount | Float? | Actual amount received |
+| receivedOn | DateTime? | Actual date |
+| transactionId | String? | Matched incoming transaction (plain id, no FK) |
+| accountEntryId | String? | Matched `AccountEntry` (plain id, no FK) |
+| createdAt | DateTime | Record creation time |
+
+**Relations:** belongs to `IncomeSchedule`; has many `IncomeAllocation`
+
+---
+
+### IncomeAllocation
+A move made when a split was approved — links what came from which income.
+
+| Field | Type | Description |
+|---|---|---|
+| id | String (cuid) | Primary key |
+| receiptId | String | FK → IncomeReceipt (cascade) |
+| amount | Float | Amount moved |
+| vaultEntryId | String? @unique | FK → VaultEntry (SetNull) — vault funding move; since ADR-070 a categorized expense (one per covered category) |
+| transferPairId | String? | The paired wallet transfer's `transferPairId` (ADR-046) for a wallet line |
+
+---
+
 ### ChatMessage
 Persisted conversation history for the AI advisor. Up to 20 recent messages are sent to Claude on each request. History is shared across channels (web + Telegram + Shortcut ingest) for continuity.
 
@@ -460,3 +538,5 @@ A persisted record of every proposal the agent has emitted, across all channels.
 | VaultGoalType | FIXED_DEADLINE, OPEN_ENDED, RECURRING |
 | RuleMatchType | ACCOUNT, MERCHANT, SENDER, KEYWORD |
 | RuleDirection | EXPENSE, INCOME, ANY |
+| IncomeKind | SALARY, PRIMA, BONUS, OTHER |
+| IncomeReceiptStatus | RECEIVED, SKIPPED |
