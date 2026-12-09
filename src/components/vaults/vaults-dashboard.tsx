@@ -24,6 +24,7 @@ type EntryState = {
   vaultId: string;
   vaultName: string;
   currentBalance: number;
+  defaultCategoryId: string | null;
 };
 
 type LedgerState = {
@@ -45,7 +46,8 @@ type Props = {
 
 // ─── Component ────────────────────────────────────────────────────────────────
 
-export function VaultsDashboard({ vaults, obligations, recurringData, recurringVaults, month, year, walletAccounts, categories, startDay = 1 }: Props) {
+/** Which vault dialog is open, and for which vault. */
+function useVaultDialogs(vaults: VaultWithMetrics[]) {
   // Vault form dialog
   const [vaultFormOpen, setVaultFormOpen] = useState(false);
   const [vaultFormMode, setVaultFormMode] = useState<"create" | "edit">("create");
@@ -58,6 +60,7 @@ export function VaultsDashboard({ vaults, obligations, recurringData, recurringV
     vaultId: "",
     vaultName: "",
     currentBalance: 0,
+    defaultCategoryId: null,
   });
 
   // Ledger sheet
@@ -65,8 +68,6 @@ export function VaultsDashboard({ vaults, obligations, recurringData, recurringV
     open: false,
     vault: null,
   });
-
-  const nextDue = nextDueByVault(recurringData.items);
 
   function openAddDialog() {
     setVaultFormMode("create");
@@ -94,6 +95,7 @@ export function VaultsDashboard({ vaults, obligations, recurringData, recurringV
       vaultId,
       vaultName: vault.name,
       currentBalance: vault.balance,
+      defaultCategoryId: vault.fundingCategoryId,
     });
   }
 
@@ -102,6 +104,39 @@ export function VaultsDashboard({ vaults, obligations, recurringData, recurringV
     if (!vault) return;
     setLedgerState({ open: true, vault });
   }
+
+  return {
+    vaultFormOpen,
+    setVaultFormOpen,
+    vaultFormMode,
+    editingVault,
+    entryState,
+    setEntryState,
+    ledgerState,
+    setLedgerState,
+    openAddDialog,
+    openEditDialog,
+    openEntryDialog,
+    openLedger,
+  };
+}
+
+export function VaultsDashboard({ vaults, obligations, recurringData, recurringVaults, month, year, walletAccounts, categories, startDay = 1 }: Props) {
+  const {
+    vaultFormOpen,
+    setVaultFormOpen,
+    vaultFormMode,
+    editingVault,
+    entryState,
+    setEntryState,
+    ledgerState,
+    setLedgerState,
+    openAddDialog,
+    openEditDialog,
+    openEntryDialog,
+    openLedger,
+  } = useVaultDialogs(vaults);
+  const nextDue = nextDueByVault(recurringData.items);
 
   return (
     <div className="space-y-8">
@@ -157,6 +192,7 @@ export function VaultsDashboard({ vaults, obligations, recurringData, recurringV
         vault={editingVault}
         onClose={() => setVaultFormOpen(false)}
         period={{ month, year, startDay }}
+        categories={categories}
       />
 
       {/* Entry form dialog */}
@@ -166,6 +202,7 @@ export function VaultsDashboard({ vaults, obligations, recurringData, recurringV
         vaultId={entryState.vaultId}
         vaultName={entryState.vaultName}
         currentBalance={entryState.currentBalance}
+        defaultCategoryId={entryState.defaultCategoryId}
         onClose={() =>
           setEntryState((prev) => ({ ...prev, open: false }))
         }

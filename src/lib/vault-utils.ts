@@ -86,15 +86,13 @@ export function computeVaultMetrics(
   }
 
   if (vault.goalType === "RECURRING") {
-    // Same "remaining = target − balance" idea as FIXED_DEADLINE, applied to
-    // the pooled total across linked recurring expenses — dollars in the
-    // vault are fungible, so existing balance offsets the smoothed ask
-    // regardless of which linked expense it was originally saved for.
+    // The caller already netted the balance per expense (vaultCoverage in
+    // vault-allocation.ts, ADR-070): what's still needed this month.
     return {
       balance,
       remaining: 0,
       monthsLeft: 0,
-      requiredThisMonth: Math.max(0, (recurringRequired ?? 0) - balance),
+      requiredThisMonth: Math.max(0, recurringRequired ?? 0),
       progressPct: null,
     };
   }
@@ -144,7 +142,7 @@ export function sourcedMoneyInVaults(
  *   Behind       — contributedThisMonth < requiredThisMonth and targetDate not past
  *   On track     — otherwise (FIXED_DEADLINE)
  *   Open         — OPEN_ENDED
- *   Underfunded  — RECURRING: contributedThisMonth < requiredThisMonth
+ *   Underfunded  — RECURRING: something is still needed this month
  *
  * For RECURRING vaults, pass requiredThisMonth computed from linked expenses.
  */
@@ -158,8 +156,8 @@ export function classifyVault(
   if (vault.goalType === "OPEN_ENDED") return "Open";
 
   if (vault.goalType === "RECURRING") {
-    const required = requiredThisMonth ?? 0;
-    return contributedThisMonth < required ? "Underfunded" : "On track";
+    // requiredThisMonth is already what's still missing after this month's deposits.
+    return (requiredThisMonth ?? 0) > 0.5 ? "Underfunded" : "On track";
   }
 
   const target = vault.targetAmount ?? 0;

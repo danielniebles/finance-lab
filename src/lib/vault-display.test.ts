@@ -1,7 +1,16 @@
 import { describe, expect, it } from "vitest";
 import type { VaultWithMetrics } from "@/lib/queries/vaults";
 import type { RecurringExpenseRow } from "@/lib/queries/recurring";
-import { deadlinePlan, daysUntil, needsMoney, nextDueByVault, sortVaultsByUrgency, stillNeededThisMonth } from "./vault-display";
+import {
+  coveragePlace,
+  deadlinePlan,
+  daysUntil,
+  needsMoney,
+  nextDueByVault,
+  showsCoverage,
+  sortVaultsByUrgency,
+  stillNeededThisMonth,
+} from "./vault-display";
 
 function vault(o: Partial<VaultWithMetrics>): VaultWithMetrics {
   return {
@@ -90,5 +99,31 @@ describe("deadlinePlan", () => {
   it("never goes negative and never divides by zero", () => {
     expect(deadlinePlan(100, 500, new Date(2026, 9, 20), period)).toEqual({ remaining: 0, months: 1, perMonth: 0 });
     expect(deadlinePlan(300, 0, new Date(2025, 0, 1), period).months).toBe(1);
+  });
+});
+
+describe("showsCoverage", () => {
+  const line = { id: "a", name: "A", estimatedAmount: 1, nextDueDate: new Date(), vaultPriority: null, covered: 0, setAside: 0 };
+  it("only for sinking funds shared by 2+ expenses", () => {
+    expect(showsCoverage(vault({ coverage: [line, { ...line, id: "b" }] }))).toBe(true);
+    expect(showsCoverage(vault({ coverage: [line] }))).toBe(false);
+    expect(showsCoverage(vault({ goalType: "OPEN_ENDED", coverage: [line, { ...line, id: "b" }] }))).toBe(false);
+  });
+});
+
+describe("coveragePlace", () => {
+  const row = (o: Partial<RecurringExpenseRow>) =>
+    ({ id: "x", name: "X", estimatedAmount: 1, nextDueDate: new Date(2026, 11, 1), vaultPriority: null, fundingVaultId: "v", ...o }) as RecurringExpenseRow;
+  const skin = row({ id: "skin", nextDueDate: new Date(2026, 11, 19) });
+  const botox = row({ id: "botox", nextDueDate: new Date(2026, 11, 30) });
+  const other = row({ id: "soat", fundingVaultId: "car" });
+
+  it("counts only the expenses of the same vault, in coverage order", () => {
+    expect(coveragePlace([skin, botox, other], botox)).toEqual({ place: 2, of: 2 });
+    expect(coveragePlace([skin, { ...botox, vaultPriority: 0 }, other], { ...botox, vaultPriority: 0 })).toEqual({ place: 1, of: 2 });
+  });
+
+  it("is 0 of 0 without a vault", () => {
+    expect(coveragePlace([skin], { ...skin, fundingVaultId: null })).toEqual({ place: 0, of: 0 });
   });
 });

@@ -3,8 +3,8 @@
 import { ArrowLeftRight, History, Pencil, PiggyBank, ShieldCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Meter, Money, StatusChip } from "@/components/ds";
-import { TONE_CLASSES, toneForVaultStatus } from "@/lib/status";
-import { stillNeededThisMonth, type NextDue } from "@/lib/vault-display";
+import { TONE_CLASSES, toneForCoverage, toneForVaultStatus } from "@/lib/status";
+import { showsCoverage, stillNeededThisMonth, type NextDue } from "@/lib/vault-display";
 import { cn } from "@/lib/utils";
 import type { VaultWithMetrics } from "@/lib/queries/vaults";
 
@@ -36,6 +36,39 @@ function SetAsideBody({ vault }: { vault: VaultWithMetrics }) {
         tone={needed <= 0 ? "positive" : toneForVaultStatus(vault.status)}
         className="text-2xl font-semibold"
       />
+    </div>
+  );
+}
+
+/** Shared sinking fund: what the balance covers, expense by expense, in coverage order. */
+function CoverageBreakdown({ vault }: { vault: VaultWithMetrics }) {
+  return (
+    <div className="flex flex-col gap-2.5 border-t border-border/60 pt-3">
+      <span className="text-xs text-muted-foreground">
+        Balance <Money value={vault.balance} className="text-foreground" /> covers, in order
+      </span>
+      <ol className="flex flex-col gap-2.5">
+        {vault.coverage.map((line, index) => {
+          const tone = toneForCoverage(line.covered, line.estimatedAmount);
+          return (
+            <li key={line.id} className="flex flex-col gap-1.5">
+              <span className="flex items-baseline justify-between gap-2 text-xs">
+                <span className="min-w-0 truncate">
+                  {index + 1} · {line.name} <span className="text-muted-foreground">· {shortDate(new Date(line.nextDueDate))}</span>
+                </span>
+                <span className="shrink-0">
+                  <Money value={line.covered} tone={tone} compact />
+                  <span className="text-muted-foreground">
+                    {" "}
+                    / <Money value={line.estimatedAmount} compact />
+                  </span>
+                </span>
+              </span>
+              <Meter label={`${line.name} covered`} value={line.covered} max={line.estimatedAmount} tone={tone} size="sm" />
+            </li>
+          );
+        })}
+      </ol>
     </div>
   );
 }
@@ -149,7 +182,7 @@ export function VaultTile({ vault, nextDue, onContribute, onEdit, onHistory }: P
 
       <div className="flex-1">{goalType === "RECURRING" ? <SetAsideBody vault={vault} /> : <GoalBody vault={vault} />}</div>
 
-      <FactsRow vault={vault} nextDue={nextDue} />
+      {showsCoverage(vault) ? <CoverageBreakdown vault={vault} /> : <FactsRow vault={vault} nextDue={nextDue} />}
 
       <div className="flex items-center gap-2">
         <Button className="h-9 flex-1" onClick={onContribute} aria-label={`Fund or withdraw from ${name}`}>

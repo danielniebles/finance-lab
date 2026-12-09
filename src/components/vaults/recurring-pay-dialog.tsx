@@ -6,6 +6,8 @@ import { Field, FormDialog, FormFooter, Money, MoneyInput, OptionSelect } from "
 import { payRecurringExpense } from "@/lib/actions/recurring";
 import { amountToDigits } from "@/lib/form-format";
 import { TONE_CLASSES } from "@/lib/status";
+import { cn } from "@/lib/utils";
+import { shortfallsAfterPaying, type Shortfall } from "@/lib/vault-allocation";
 import type { RecurringExpenseRow } from "@/lib/queries/recurring";
 import type { VaultWithMetrics } from "@/lib/queries/vaults";
 
@@ -46,26 +48,46 @@ function usePayForm(expense: RecurringExpenseRow | null, onClose: () => void) {
       }
     });
   };
-  return { amount, setAmount, fromVaultId, setFromVaultId, pending, error, canSubmit: value > 0, submit };
+  return { amount, value, setAmount, fromVaultId, setFromVaultId, pending, error, canSubmit: value > 0, submit };
+}
+
+function payTitle(expense: RecurringExpenseRow | null): string {
+  return expense ? `Pay ${expense.name}` : "Pay";
+}
+
+/** Expenses sharing the chosen vault that would end short after this payment (ADR-070). */
+function payShortfalls(
+  expense: RecurringExpenseRow | null,
+  items: RecurringExpenseRow[],
+  vault: VaultWithMetrics | undefined,
+  value: number,
+): Shortfall[] {
+  if (!expense || !vault || !(value > 0)) return [];
+  const siblings = items.filter((i) => i.fundingVaultId === vault.id);
+  return shortfallsAfterPaying(vault.balance, siblings, expense.id, value);
 }
 
 export function RecurringPayDialog({
   expense,
+  items,
   recurringVaults,
   onClose,
 }: {
   expense: RecurringExpenseRow | null;
+  /** Every active recurring expense, to warn when a payment eats another's share. */
+  items: RecurringExpenseRow[];
   recurringVaults: VaultWithMetrics[];
   onClose: () => void;
 }) {
-  const { amount, setAmount, fromVaultId, setFromVaultId, pending, error, canSubmit, submit } = usePayForm(expense, onClose);
+  const { amount, value, setAmount, fromVaultId, setFromVaultId, pending, error, canSubmit, submit } = usePayForm(expense, onClose);
   const showVault = Boolean(expense?.fundingVaultId) && recurringVaults.length > 0;
+  const shortfalls = payShortfalls(expense, items, recurringVaults.find((v) => v.id === fromVaultId), value);
 
   return (
     <FormDialog
       open={expense !== null}
       onOpenChange={(o) => !o && onClose()}
-      title={`Pay ${expense?.name ?? ""}`}
+      title={payTitle(expense)}
       onSubmit={submit}
       footer={
         <FormFooter hint={error ? <span className={TONE_CLASSES.danger.text}>{error}</span> : undefined}>
@@ -88,6 +110,7 @@ export function RecurringPayDialog({
       {showVault && (
         <PayFromVault value={fromVaultId} onChange={setFromVaultId} vaults={recurringVaults} disabled={pending} />
       )}
+      {expense && <ShortfallWarning expense={expense} shortfalls={shortfalls} />}
     </FormDialog>
   );
 }
@@ -119,5 +142,26 @@ function PayFromVault({
         disabled={disabled}
       />
     </Field>
+  );
+}
+
+/** A caution, not a block: the vault balance stays the only hard limit. */
+function ShortfallWarning({ expense, shortfalls }: { expense: RecurringExpenseRow; shortfalls: Shortfall[] }) {
+  if (shortfalls.length === 0) return null;
+  return (
+    <div role="status" className={cn("rounded-xl px-4 py-3 text-sm", TONE_CLASSES.caution.soft)}>
+      <p>
+        {expense.name} has <Money value={expense.covered} /> covered in the vault, so this payment leaves:
+      </p>
+      <ul className="mt-1.5 flex flex-col gap-0.5">
+        {shortfalls.map((s) => (
+          <li key={s.id}>
+            <span className="font-semibold">{s.name}</span> (
+            {new Date(s.dueDate).toLocaleDateString("en-US", { month: "short", day: "numeric" })}){" "}
+            <Money value={s.lost} className="font-semibold" /> short
+          </li>
+        ))}
+      </ul>
+    </div>
   );
 }

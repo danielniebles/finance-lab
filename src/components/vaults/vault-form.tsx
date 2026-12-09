@@ -12,8 +12,10 @@ import {
   FormReadout,
   Money,
   MoneyInput,
+  OptionSelect,
   SegmentedControl,
 } from "@/components/ds";
+import { categorySelectOptions } from "@/components/shared/category-option";
 import { createVault, updateVault, archiveVault } from "@/lib/actions/vaults";
 import { dateInputValue } from "@/lib/format";
 import { amountToDigits, parseISODate } from "@/lib/form-format";
@@ -22,6 +24,7 @@ import { deadlinePlan } from "@/lib/vault-display";
 import type { VaultKind, VaultGoalType } from "@/generated/prisma";
 import type { VaultWithMetrics } from "@/lib/queries/vaults";
 import type { VaultPeriod } from "@/lib/vault-utils";
+import type { CategoryOption } from "@/lib/queries/expenses";
 
 type FormState = {
   name: string;
@@ -31,6 +34,7 @@ type FormState = {
   targetDate: string; // YYYY-MM-DD
   color: string | null;
   notes: string;
+  fundingCategoryId: string | null;
 };
 
 const EMPTY_FORM: FormState = {
@@ -41,6 +45,7 @@ const EMPTY_FORM: FormState = {
   targetDate: "",
   color: null,
   notes: "",
+  fundingCategoryId: null,
 };
 
 function toFormState(vault: VaultWithMetrics): FormState {
@@ -53,6 +58,7 @@ function toFormState(vault: VaultWithMetrics): FormState {
     targetDate: vault.targetDate ? dateInputValue(new Date(vault.targetDate)) : "",
     color: vault.color,
     notes: vault.notes ?? "",
+    fundingCategoryId: vault.fundingCategoryId,
   };
 }
 
@@ -80,9 +86,10 @@ type Props = {
   onClose: () => void;
   /** Current financial month, for the "per month" preview. */
   period: VaultPeriod;
+  categories: CategoryOption[];
 };
 
-export function VaultForm({ open, mode, vault, onClose, period }: Props) {
+export function VaultForm({ open, mode, vault, onClose, period, categories }: Props) {
   const [form, setForm] = useState<FormState>(() => (mode === "edit" && vault ? toFormState(vault) : EMPTY_FORM));
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
@@ -121,6 +128,7 @@ export function VaultForm({ open, mode, vault, onClose, period }: Props) {
       targetDate: deadline ? parseISODate(form.targetDate) : null,
       color: form.color,
       notes: form.notes.trim() || null,
+      fundingCategoryId: form.fundingCategoryId,
     };
     if (!data.name) return;
     run(() => (mode === "edit" && vault ? updateVault(vault.id, data) : createVault(data)));
@@ -193,6 +201,12 @@ export function VaultForm({ open, mode, vault, onClose, period }: Props) {
       {form.goalType === "FIXED_DEADLINE" && (
         <DeadlineFields form={form} setField={setField} balance={vault?.balance ?? 0} period={period} disabled={pending} />
       )}
+      <FundingCategoryField
+        value={form.fundingCategoryId}
+        onChange={(v) => setField("fundingCategoryId", v)}
+        categories={categories}
+        disabled={pending}
+      />
       <Field label="Colour" optional>
         <ColorPicker value={form.color} onChange={(c) => setField("color", c)} allowNone disabled={pending} />
       </Field>
@@ -237,5 +251,35 @@ function DeadlineFields({
         </FormReadout>
       )}
     </>
+  );
+}
+
+/** Category a contribution is recorded under when no linked expense gives one (ADR-070). */
+function FundingCategoryField({
+  value,
+  onChange,
+  categories,
+  disabled,
+}: {
+  value: string | null;
+  onChange: (v: string | null) => void;
+  categories: CategoryOption[];
+  disabled: boolean;
+}) {
+  return (
+    <Field
+      label="Funding category"
+      optional
+      hint="Money set aside here counts as spending in this category, unless a linked recurring expense has its own."
+    >
+      <OptionSelect
+        ariaLabel="Funding category"
+        value={value}
+        onChange={onChange}
+        options={categorySelectOptions(categories.filter((c) => !c.isTransfer))}
+        noneLabel="None"
+        disabled={disabled}
+      />
+    </Field>
   );
 }

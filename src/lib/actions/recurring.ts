@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { db } from "@/lib/db";
 import { rollCycle } from "@/lib/recurring-utils";
+import { reprioritize } from "@/lib/vault-allocation";
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -95,7 +96,50 @@ export async function createRecurringExpense(data: {
 
 export async function updateRecurringExpense(id: string, data: RecurringUpdate) {
   validateRecurringUpdate(data);
-  await db.recurringExpense.update({ where: { id }, data: recurringUpdateData(data) });
+  const current = await db.recurringExpense.findUniqueOrThrow({ where: { id }, select: { fundingVaultId: true } });
+  // A manual place belongs to one vault's order; moving vaults starts over by due date.
+  const movedVault = data.fundingVaultId !== undefined && data.fundingVaultId !== current.fundingVaultId;
+  await db.recurringExpense.update({
+    where: { id },
+    data: { ...recurringUpdateData(data), ...(movedVault ? { vaultPriority: null } : {}) },
+  });
+  revalidatePaths();
+}
+
+// ─── Coverage order + skip (ADR-070) ──────────────────────────────────────────
+
+/** Moves an expense one place up or down its funding vault's coverage order. */
+export async function moveRecurringPriority(id: string, direction: "up" | "down") {
+  const expense = await db.recurringExpense.findUniqueOrThrow({ where: { id }, select: { fundingVaultId: true } });
+  if (!expense.fundingVaultId) throw new Error("This expense has no funding vault.");
+  const siblings = await db.recurringExpense.findMany({
+    where: { fundingVaultId: expense.fundingVaultId, active: true },
+    select: { id: true, name: true, estimatedAmount: true, nextDueDate: true, vaultPriority: true },
+  });
+  const order = reprioritize(siblings, id, direction);
+  await db.$transaction(
+    [...order.entries()].map(([siblingId, vaultPriority]) =>
+      db.recurringExpense.update({ where: { id: siblingId }, data: { vaultPriority } }),
+    ),
+  );
+  revalidatePaths();
+}
+
+/**
+ * "Not this time": rolls the expense to its next cycle without paying, so
+ * its share of the vault frees up for the others. Logged as a 0 payment.
+ */
+export async function skipRecurringCycle(id: string) {
+  await db.$transaction(async (tx) => {
+    const expense = await tx.recurringExpense.findUniqueOrThrow({ where: { id } });
+    await tx.recurringExpensePayment.create({
+      data: { recurringExpenseId: id, amount: 0, dueDate: expense.nextDueDate, notes: "Skipped" },
+    });
+    await tx.recurringExpense.update({
+      where: { id },
+      data: { nextDueDate: rollCycle(expense.nextDueDate, expense.cadenceMonths) },
+    });
+  });
   revalidatePaths();
 }
 

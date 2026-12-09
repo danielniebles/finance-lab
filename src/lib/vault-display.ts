@@ -4,6 +4,7 @@
 import type { VaultWithMetrics } from "@/lib/queries/vaults";
 import type { RecurringExpenseRow } from "@/lib/queries/recurring";
 import { monthsLeft, type VaultPeriod, type VaultStatus } from "@/lib/vault-utils";
+import { compareCoverage } from "@/lib/vault-allocation";
 
 /**
  * What's still missing for this month. RECURRING's requiredThisMonth is
@@ -98,4 +99,20 @@ export function deadlinePlan(
   const remaining = Math.max(0, target - balance);
   const months = monthsLeft(deadline, period);
   return { remaining, months, perMonth: remaining / months };
+}
+
+/** True when a vault funds two or more expenses, so its coverage split is worth showing. */
+export function showsCoverage(v: Pick<VaultWithMetrics, "goalType" | "coverage">): boolean {
+  return v.goalType === "RECURRING" && v.coverage.length > 1;
+}
+
+/** Expenses that share a vault with `item`, `item` included (empty without a vault). */
+export function vaultSiblings(items: RecurringExpenseRow[], item: RecurringExpenseRow): RecurringExpenseRow[] {
+  return item.fundingVaultId ? items.filter((i) => i.fundingVaultId === item.fundingVaultId) : [];
+}
+
+/** 1-based place in the vault's coverage order and how many share it. */
+export function coveragePlace(items: RecurringExpenseRow[], item: RecurringExpenseRow): { place: number; of: number } {
+  const siblings = [...vaultSiblings(items, item)].sort(compareCoverage);
+  return { place: siblings.findIndex((i) => i.id === item.id) + 1, of: siblings.length };
 }

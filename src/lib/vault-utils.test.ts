@@ -63,13 +63,13 @@ describe("computeVaultMetrics — RECURRING", () => {
   const vault = { goalType: "RECURRING" as const };
   const period: VaultPeriod = { month: 7, year: 2026 };
 
-  it("nets the pooled set-aside against the existing balance (Car expenses case)", () => {
-    const metrics = computeVaultMetrics(vault, 272_350, period, 544_700);
+  it("takes the still-needed amount from the caller (already netted per expense)", () => {
+    const metrics = computeVaultMetrics(vault, 272_350, period, 272_350);
     expect(metrics.requiredThisMonth).toBe(272_350);
   });
 
-  it("floors at 0 once the balance covers the pooled set-aside", () => {
-    const metrics = computeVaultMetrics(vault, 600_000, period, 544_700);
+  it("floors at 0", () => {
+    const metrics = computeVaultMetrics(vault, 600_000, period, -5);
     expect(metrics.requiredThisMonth).toBe(0);
   });
 });
@@ -78,12 +78,12 @@ describe("classifyVault — RECURRING", () => {
   const vault = { goalType: "RECURRING" as const };
   const period: VaultPeriod = { month: 7, year: 2026 };
 
-  it("is Underfunded when contributions are under the required set-aside", () => {
-    expect(classifyVault(vault, 100_000, 100_000, period, 272_350)).toBe("Underfunded");
+  it("is Underfunded while something is still needed this month", () => {
+    expect(classifyVault(vault, 100_000, 100_000, period, 172_350)).toBe("Underfunded");
   });
 
-  it("is On track once contributions meet the required set-aside", () => {
-    expect(classifyVault(vault, 300_000, 272_350, period, 272_350)).toBe("On track");
+  it("is On track once nothing is still needed", () => {
+    expect(classifyVault(vault, 300_000, 272_350, period, 0)).toBe("On track");
   });
 });
 

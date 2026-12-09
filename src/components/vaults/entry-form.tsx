@@ -30,6 +30,8 @@ type Props = {
   vaultId: string;
   vaultName: string;
   currentBalance: number;
+  /** The vault's funding category, preselected for a wallet contribution. */
+  defaultCategoryId?: string | null;
   onClose: () => void;
   walletAccounts: AccountWithWallets[];
   categories: CategoryOption[];
@@ -43,12 +45,12 @@ type FormState = {
   appCategoryId: string | null;
 };
 
-const emptyForm = (): FormState => ({
+const emptyForm = (appCategoryId: string | null = null): FormState => ({
   amount: "",
   date: localISODate(new Date()),
   notes: "",
   walletId: null,
-  appCategoryId: null,
+  appCategoryId,
 });
 
 const DIRECTION_OPTIONS = [
@@ -74,16 +76,13 @@ export function entryMissingHint(form: FormState, direction: Direction): string 
   return "";
 }
 
-export function EntryForm({
-  open,
-  direction: initialDirection,
-  vaultId,
-  vaultName,
-  currentBalance,
-  onClose,
-  walletAccounts,
-  categories,
-}: Props) {
+type EntrySetup = Pick<Props, "open" | "vaultId" | "currentBalance" | "onClose"> & {
+  initialDirection: Direction;
+  defaultCategoryId: string | null;
+};
+
+/** State, reset-on-open and submit for the entry dialog. */
+function useEntryForm({ open, initialDirection, defaultCategoryId, vaultId, currentBalance, onClose }: EntrySetup) {
   const [direction, setDirection] = useState<Direction>(initialDirection);
   const [form, setForm] = useState<FormState>(emptyForm);
   const [pending, startTransition] = useTransition();
@@ -96,7 +95,7 @@ export function EntryForm({
     setLastOpen(open);
     if (open) {
       setDirection(initialDirection);
-      setForm(emptyForm());
+      setForm(emptyForm(defaultCategoryId));
       setError(null);
     }
   }
@@ -127,22 +126,61 @@ export function EntryForm({
     });
   }
 
+  return { direction, setDirection, form, setField, pending, error, wouldOverdraw, missing, handleSubmit };
+}
+
+function EntryFooter({
+  error,
+  pending,
+  missing,
+  direction,
+  onClose,
+}: {
+  error: string | null;
+  pending: boolean;
+  missing: string;
+  direction: Direction;
+  onClose: () => void;
+}) {
+  return (
+    <FormFooter hint={error ? <span className={TONE_CLASSES.danger.text}>{error}</span> : pending ? "" : missing}>
+      <Button type="button" variant="outline" onClick={onClose} disabled={pending}>
+        Cancel
+      </Button>
+      <Button type="submit" disabled={pending || !!missing}>
+        {pending ? "Saving…" : direction === "contribute" ? "Record contribution" : "Record withdrawal"}
+      </Button>
+    </FormFooter>
+  );
+}
+
+export function EntryForm({
+  open,
+  direction: initialDirection,
+  vaultId,
+  vaultName,
+  currentBalance,
+  defaultCategoryId = null,
+  onClose,
+  walletAccounts,
+  categories,
+}: Props) {
+  const { direction, setDirection, form, setField, pending, error, wouldOverdraw, missing, handleSubmit } = useEntryForm({
+    open,
+    initialDirection,
+    defaultCategoryId,
+    vaultId,
+    currentBalance,
+    onClose,
+  });
+
   return (
     <FormDialog
       open={open}
       onOpenChange={(o) => !o && onClose()}
       title={`${direction === "contribute" ? "Contribute to" : "Withdraw from"} ${vaultName}`}
       onSubmit={handleSubmit}
-      footer={
-        <FormFooter hint={error ? <span className={TONE_CLASSES.danger.text}>{error}</span> : pending ? "" : missing}>
-          <Button type="button" variant="outline" onClick={onClose} disabled={pending}>
-            Cancel
-          </Button>
-          <Button type="submit" disabled={pending || !!missing}>
-            {pending ? "Saving…" : direction === "contribute" ? "Record contribution" : "Record withdrawal"}
-          </Button>
-        </FormFooter>
-      }
+      footer={<EntryFooter error={error} pending={pending} missing={missing} direction={direction} onClose={onClose} />}
     >
       <SegmentedControl ariaLabel="Entry type" value={direction} onChange={setDirection} options={DIRECTION_OPTIONS} />
       <Field

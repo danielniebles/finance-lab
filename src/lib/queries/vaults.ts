@@ -6,7 +6,7 @@ import {
   VaultStatus,
   type VaultPeriod,
 } from "@/lib/vault-utils";
-import { monthlySetAside } from "@/lib/recurring-utils";
+import { vaultCoverage, type CoverageLine } from "@/lib/vault-allocation";
 import { financialMonthYear } from "@/lib/financial-period-utils";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
@@ -20,6 +20,15 @@ export type VaultEntryRow = {
   sourceAccountId: string | null;
   sourceAccountName: string | null;
 };
+
+/** One recurring expense's share of its funding vault (ADR-070). */
+export type VaultCoverageRow = CoverageLine<{
+  id: string;
+  name: string;
+  estimatedAmount: number;
+  nextDueDate: Date;
+  vaultPriority: number | null;
+}>;
 
 export type VaultWithMetrics = {
   id: string;
@@ -41,6 +50,10 @@ export type VaultWithMetrics = {
   progressPct: number | null;
   status: VaultStatus;
   contributedThisMonth: number;
+  /** Category its contributions are recorded under when no expense gives one. */
+  fundingCategoryId: string | null;
+  /** RECURRING: its active expenses in coverage order, with their share of the balance. */
+  coverage: VaultCoverageRow[];
 };
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
@@ -68,15 +81,36 @@ function sumEntriesInMonth(
     .reduce((acc, e) => acc + e.amount, 0);
 }
 
-function recurringRequiredFor(
-  recurringExpenses: { estimatedAmount: number; nextDueDate: Date }[],
-  period: VaultPeriod,
-): number {
-  const { month, year, startDay = 1 } = period;
-  return recurringExpenses.reduce(
-    (sum, item) => sum + monthlySetAside(item.estimatedAmount, item.nextDueDate, month, year, startDay),
-    0,
+/** Money put in this (financial) month: deposits only, withdrawals left out. */
+export function depositedInPeriod(entries: { amount: number; date: Date }[], period: VaultPeriod): number {
+  return sumEntriesInMonth(
+    entries.filter((e) => e.amount > 0),
+    period,
   );
+}
+
+type RecurringShape = {
+  id: string;
+  name: string;
+  estimatedAmount: number;
+  nextDueDate: Date;
+  vaultPriority: number | null;
+};
+
+/** RECURRING: per-expense coverage + what's still needed this month. */
+function recurringCoverage(
+  entries: { amount: number; date: Date }[],
+  recurringExpenses: RecurringShape[],
+  period: VaultPeriod,
+) {
+  const items = recurringExpenses.map((r) => ({
+    id: r.id,
+    name: r.name,
+    estimatedAmount: r.estimatedAmount,
+    nextDueDate: r.nextDueDate,
+    vaultPriority: r.vaultPriority,
+  }));
+  return vaultCoverage(sumEntries(entries), depositedInPeriod(entries, period), items, period);
 }
 
 // ─── Queries ──────────────────────────────────────────────────────────────────
@@ -113,9 +147,9 @@ export async function getVaults(
       targetDate: r.targetDate,
     };
 
-    // For RECURRING vaults, requiredThisMonth = sum of set-asides from linked active expenses
-    const recurringRequired =
-      r.goalType === "RECURRING" ? recurringRequiredFor(r.recurringExpenses, period) : undefined;
+    // RECURRING: still needed this month, netted per linked expense (ADR-070).
+    const coverage = r.goalType === "RECURRING" ? recurringCoverage(r.entries, r.recurringExpenses, period) : null;
+    const recurringRequired = coverage?.stillNeeded;
 
     const metrics = computeVaultMetrics(vaultShape, balance, period, recurringRequired);
     const status = classifyVault(vaultShape, balance, contributedThisMonth, period, metrics.requiredThisMonth);
@@ -147,6 +181,8 @@ export async function getVaults(
       progressPct: metrics.progressPct,
       status,
       contributedThisMonth,
+      fundingCategoryId: r.fundingCategoryId,
+      coverage: coverage?.lines ?? [],
     };
   });
 }
@@ -207,14 +243,13 @@ export async function getVaultObligations(
     };
 
     const recurringRequired =
-      r.goalType === "RECURRING" ? recurringRequiredFor(r.recurringExpenses, period) : undefined;
+      r.goalType === "RECURRING" ? recurringCoverage(r.entries, r.recurringExpenses, period).stillNeeded : undefined;
 
     const metrics = computeVaultMetrics(vaultShape, balance, period, recurringRequired);
     const status = classifyVault(vaultShape, balance, contributedThisMonth, period, metrics.requiredThisMonth);
 
-    // RECURRING's requiredThisMonth is already netted against the vault's
-    // current balance (which includes contributedThisMonth), so subtracting
-    // contributedThisMonth again here would double-count it.
+    // RECURRING's requiredThisMonth is already what's left after this
+    // month's deposits, so subtracting contributedThisMonth would double-count.
     const stillNeeded =
       r.goalType === "RECURRING"
         ? metrics.requiredThisMonth

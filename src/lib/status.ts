@@ -122,6 +122,11 @@ export function toneForRecurringStatus(status: RecurringExpenseRow["status"]): T
   }
 }
 
+/** A recurring expense's share of its vault: fully covered, partly, or nothing yet. */
+export function toneForCoverage(covered: number, total: number): Tone {
+  return total > 0 && covered >= total - 0.5 ? "positive" : "caution";
+}
+
 /** Percent of a budget used: ≥100 over, ≥80 close, else fine. */
 export function toneForBudgetUsed(percentUsed: number): Tone {
   if (percentUsed >= 100) return "danger";

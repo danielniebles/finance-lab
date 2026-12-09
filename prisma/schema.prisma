@@ -56,6 +56,7 @@ model AppCategory {
   budgetItems       BudgetItem[]
   transactions      Transaction[]
   recurringExpenses RecurringExpense[]
+  fundedVaults      Vault[]            @relation("VaultFundingCategory")
   counterpartyRules CounterpartyRule[]
   // Tags that hint at this category (Tag.defaultAppCategoryId) — lets the bot
   // map a hashtag like "#uber" straight to a category guess.
@@ -69,27 +70,27 @@ model AppCategory {
 // category guess, mirroring CounterpartyRule's confident-match short-circuit
 // (ADR-033) — the ledger filter itself ignores it.
 model Tag {
-  id                  String       @id @default(cuid())
-  name                String       @unique // normalized: trimmed + lowercased on write
-  color               String?
+  id                   String             @id @default(cuid())
+  name                 String             @unique // normalized: trimmed + lowercased on write
+  color                String?
   defaultAppCategoryId String?
-  defaultAppCategory  AppCategory? @relation(fields: [defaultAppCategoryId], references: [id], onDelete: SetNull)
-  transactions        Transaction[]
-  counterpartyRules   CounterpartyRule[]
-  createdAt           DateTime     @default(now())
+  defaultAppCategory   AppCategory?       @relation(fields: [defaultAppCategoryId], references: [id], onDelete: SetNull)
+  transactions         Transaction[]
+  counterpartyRules    CounterpartyRule[]
+  createdAt            DateTime           @default(now())
 }
 
 model BudgetItem {
-  id            String      @id @default(cuid())
+  id            String        @id @default(cuid())
   appCategoryId String
-  appCategory   AppCategory @relation(fields: [appCategoryId], references: [id], onDelete: Cascade)
+  appCategory   AppCategory   @relation(fields: [appCategoryId], references: [id], onDelete: Cascade)
   name          String
   amount        Float
   budgetType    BudgetType
   // Paid once a month (gym, phone, electricity) — listed in Pay bills and
   // tracked as paid/not paid per financial month (ADR-052). Backfilled true
   // for FIXED items; independent of budgetType so a variable bill can opt in.
-  isBill        Boolean     @default(false)
+  isBill        Boolean       @default(false)
   // Expenses that paid this bill (Pay bills). SetNull on delete — removing a
   // budget item never deletes history.
   transactions  Transaction[]
@@ -109,23 +110,23 @@ enum TransactionSource {
 }
 
 model Transaction {
-  id                   String              @id @default(cuid())
+  id                   String               @id @default(cuid())
   externalId           Int?
   date                 DateTime
   amount               Float
   wallet               String
   note                 String?
   batchId              String?
-  batch                ImportBatch?        @relation(fields: [batchId], references: [id], onDelete: Cascade)
+  batch                ImportBatch?         @relation(fields: [batchId], references: [id], onDelete: Cascade)
   moneyLoverCategoryId String?
-  moneyLoverCategory   MoneyLoverCategory? @relation(fields: [moneyLoverCategoryId], references: [id])
+  moneyLoverCategory   MoneyLoverCategory?  @relation(fields: [moneyLoverCategoryId], references: [id])
   appCategoryId        String?
-  appCategory          AppCategory?        @relation(fields: [appCategoryId], references: [id])
-  source               TransactionSource   @default(MONEYLOVER)
+  appCategory          AppCategory?         @relation(fields: [appCategoryId], references: [id])
+  source               TransactionSource    @default(MONEYLOVER)
   // Wallet partition this transaction belongs to (ADR-036/037). Nullable during
   // migration; `wallet` (the legacy string label) is kept as a fallback + audit trail.
   walletId             String?
-  walletRef            Wallet?             @relation(fields: [walletId], references: [id])
+  walletRef            Wallet?              @relation(fields: [walletId], references: [id])
   // Back-relation for a VaultEntry this transaction was created for (wallet
   // + category vault funding) — see VaultEntry.transactionId.
   vaultEntry           VaultEntry?
@@ -141,7 +142,7 @@ model Transaction {
   // computed (getMonthlyAnalysis, the ledger's monthTotal*, trends). Kept on
   // Transaction itself (not derived from appCategoryId) so exclusion survives
   // a category rename/reassignment.
-  isTransfer           Boolean             @default(false)
+  isTransfer           Boolean              @default(false)
   // Shared correlation id written to both legs at creation (not a relation —
   // just a plain string) — lets deleteTransaction find and remove the paired
   // leg together, so a transfer can never be left half-applied.
@@ -149,7 +150,7 @@ model Transaction {
   // The bill this expense paid (Pay bills, ADR-052). Only counts while the
   // row stays in the bill's category; see lib/bill-display.ts.
   budgetItemId         String?
-  budgetItem           BudgetItem?         @relation(fields: [budgetItemId], references: [id], onDelete: SetNull)
+  budgetItem           BudgetItem?          @relation(fields: [budgetItemId], references: [id], onDelete: SetNull)
 
   @@index([transferPairId])
   @@index([budgetItemId])
@@ -233,16 +234,16 @@ model Installment {
 }
 
 model InstallmentPayment {
-  id             String      @id @default(cuid())
+  id             String       @id @default(cuid())
   installmentId  String
-  installment    Installment @relation(fields: [installmentId], references: [id], onDelete: Cascade)
+  installment    Installment  @relation(fields: [installmentId], references: [id], onDelete: Cascade)
   installmentNum Int // 1-based, which payment in the sequence
   paidAt         DateTime
   // Loan this slot was paid on a debtor's behalf under (ADR-060) — unmarking
   // the slot takes its share of the loan back out. Several slots can share
   // one loan ("Pay all").
   loanId         String?
-  loan           Loan?       @relation(fields: [loanId], references: [id], onDelete: SetNull)
+  loan           Loan?        @relation(fields: [loanId], references: [id], onDelete: SetNull)
   // Transaction an own-installment "Pay all" paid this slot through (ADR-060)
   // — deleting it can unmark the slot, unmarking the slot shrinks it.
   // (A debtor's slot goes through its loan instead.)
@@ -253,19 +254,19 @@ model InstallmentPayment {
 // ─── Module 3: Loan / Debt Tracker ────────────────────────────────────────────
 
 model SavingsAccount {
-  id                 String         @id @default(cuid())
-  name               String         @unique
-  accountType        AccountType
-  color              String? // hex color for UI dot
+  id                     String         @id @default(cuid())
+  name                   String         @unique
+  accountType            AccountType
+  color                  String? // hex color for UI dot
   // Gates membership in the Overview "Total balance" grand total (getWalletBalances).
   // Separate from Wallet.includeInAvailable, which gates the Loans liquidity KPI.
-  includeInOverviewTotal Boolean    @default(true)
-  entries            AccountEntry[]
-  loansGiven         Loan[]
-  transfersFrom      Transfer[]     @relation("TransferFrom")
-  transfersTo        Transfer[]     @relation("TransferTo")
-  fundedInstallments Installment[]  @relation("InstallmentFunding")
-  vaultEntriesFunded VaultEntry[]   @relation("VaultFundingSource")
+  includeInOverviewTotal Boolean        @default(true)
+  entries                AccountEntry[]
+  loansGiven             Loan[]
+  transfersFrom          Transfer[]     @relation("TransferFrom")
+  transfersTo            Transfer[]     @relation("TransferTo")
+  fundedInstallments     Installment[]  @relation("InstallmentFunding")
+  vaultEntriesFunded     VaultEntry[]   @relation("VaultFundingSource")
 
   // ─── Wallets (ADR-036/037, Milestone C1) ─────────────────────────────────
   wallets         Wallet[] @relation("AccountWallets")
@@ -283,26 +284,26 @@ model SavingsAccount {
 /// savings (Protección/investments = false). A wallet counts toward the
 /// liquidity KPI iff isSavings && includeInAvailable.
 model Wallet {
-  id                 String   @id @default(cuid())
+  id                 String         @id @default(cuid())
   accountId          String
   account            SavingsAccount @relation("AccountWallets", fields: [accountId], references: [id], onDelete: Cascade)
   name               String
   color              String?
-  sortOrder          Int      @default(0)
-  isSavings          Boolean  @default(true)
-  includeInAvailable Boolean  @default(true)
+  sortOrder          Int            @default(0)
+  isSavings          Boolean        @default(true)
+  includeInAvailable Boolean        @default(true)
   // Day-to-day money: the base of Safe to spend (ADR-067). Explicit, not
   // derived from isSavings, since e.g. investments is neither.
-  isSpending         Boolean  @default(false)
-  openingBalance     Float    @default(0) // reconciliation anchor (ADR-037)
+  isSpending         Boolean        @default(false)
+  openingBalance     Float          @default(0) // reconciliation anchor (ADR-037)
   openingDate        DateTime // the balance "epoch" — only flows on/after this date move the balance
 
   transactions       Transaction[]
   counterpartyRules  CounterpartyRule[]
   loans              Loan[]
-  vaultEntriesFunded VaultEntry[]     @relation("VaultFundingWallet")
-  savingsWalletFor   SavingsAccount[] @relation("AccountSavingsWallet")
-  defaultWalletFor   SavingsAccount[] @relation("AccountDefaultWallet")
+  vaultEntriesFunded VaultEntry[]           @relation("VaultFundingWallet")
+  savingsWalletFor   SavingsAccount[]       @relation("AccountSavingsWallet")
+  defaultWalletFor   SavingsAccount[]       @relation("AccountDefaultWallet")
   incomeSchedules    IncomeSchedule[]
   incomeRules        IncomeAllocationRule[] @relation("IncomeRuleWallet")
 
@@ -350,37 +351,37 @@ model Debtor {
 }
 
 model Loan {
-  id         String         @id @default(cuid())
-  debtorId   String
-  debtor     Debtor         @relation(fields: [debtorId], references: [id])
-  accountId  String
-  account    SavingsAccount @relation(fields: [accountId], references: [id])
-  amount     Float
-  date       DateTime
-  expectedBy DateTime?
-  notes      String?
-  payments   LoanPayment[]
-  createdAt  DateTime       @default(now())
+  id                  String               @id @default(cuid())
+  debtorId            String
+  debtor              Debtor               @relation(fields: [debtorId], references: [id])
+  accountId           String
+  account             SavingsAccount       @relation(fields: [accountId], references: [id])
+  amount              Float
+  date                DateTime
+  expectedBy          DateTime?
+  notes               String?
+  payments            LoanPayment[]
+  createdAt           DateTime             @default(now())
   // Source wallet (ADR-036/037). C1 defaults it to the account's savingsWalletId;
   // per-transaction selection is a C2 follow-up.
-  walletId   String?
-  wallet     Wallet?        @relation(fields: [walletId], references: [id])
+  walletId            String?
+  wallet              Wallet?              @relation(fields: [walletId], references: [id])
   // The Transaction the lent money left through (ADR-060). When set, the
   // wallet balance is reduced by that transaction, NOT by the loan itself
   // (same rule as VaultEntry.transactionId). Null = legacy loan that still
   // subtracts from its walletId directly.
-  transactionId String?      @unique
-  transaction   Transaction? @relation(fields: [transactionId], references: [id], onDelete: SetNull)
+  transactionId       String?              @unique
+  transaction         Transaction?         @relation(fields: [transactionId], references: [id], onDelete: SetNull)
   installmentPayments InstallmentPayment[]
 }
 
 model LoanPayment {
-  id     String   @id @default(cuid())
-  loanId String
-  loan   Loan     @relation(fields: [loanId], references: [id], onDelete: Cascade)
-  amount Float
-  date   DateTime
-  notes  String?
+  id            String       @id @default(cuid())
+  loanId        String
+  loan          Loan         @relation(fields: [loanId], references: [id], onDelete: Cascade)
+  amount        Float
+  date          DateTime
+  notes         String?
   // The incoming Transaction this repayment arrived through (ADR-060). One
   // repayment split across several loans shares one transaction. When set,
   // the wallet balance gains it via that transaction, not via the payment.
@@ -402,43 +403,47 @@ enum VaultGoalType {
 }
 
 model Vault {
-  id                String             @id @default(cuid())
-  name              String             @unique
-  kind              VaultKind          @default(LEISURE)
-  goalType          VaultGoalType      @default(FIXED_DEADLINE)
+  id                String                 @id @default(cuid())
+  name              String                 @unique
+  kind              VaultKind              @default(LEISURE)
+  goalType          VaultGoalType          @default(FIXED_DEADLINE)
   targetAmount      Float? // required when goalType = FIXED_DEADLINE
   targetDate        DateTime? // required when goalType = FIXED_DEADLINE
   color             String?
   notes             String?
   archivedAt        DateTime? // set when goal met/abandoned; keeps history
-  createdAt         DateTime           @default(now())
+  createdAt         DateTime               @default(now())
   entries           VaultEntry[]
-  recurringExpenses RecurringExpense[] @relation("VaultRecurring")
+  recurringExpenses RecurringExpense[]     @relation("VaultRecurring")
   incomeRules       IncomeAllocationRule[]
+  // Category a contribution is recorded under when no linked recurring
+  // expense gives one (income split, Fund dialog default). ADR-070.
+  fundingCategoryId String?
+  fundingCategory   AppCategory?           @relation("VaultFundingCategory", fields: [fundingCategoryId], references: [id], onDelete: SetNull)
 }
 
 model VaultEntry {
-  id              String          @id @default(cuid())
-  vaultId         String
-  vault           Vault           @relation(fields: [vaultId], references: [id], onDelete: Cascade)
-  amount          Float // positive = contribution, negative = withdrawal
-  date            DateTime        @default(now())
-  notes           String?
-  createdAt       DateTime        @default(now())
-  sourceAccountId String?
-  sourceAccount   SavingsAccount? @relation("VaultFundingSource", fields: [sourceAccountId], references: [id], onDelete: SetNull)
+  id               String            @id @default(cuid())
+  vaultId          String
+  vault            Vault             @relation(fields: [vaultId], references: [id], onDelete: Cascade)
+  amount           Float // positive = contribution, negative = withdrawal
+  date             DateTime          @default(now())
+  notes            String?
+  createdAt        DateTime          @default(now())
+  sourceAccountId  String?
+  sourceAccount    SavingsAccount?   @relation("VaultFundingSource", fields: [sourceAccountId], references: [id], onDelete: SetNull)
   // Source wallet (ADR-036/037), alongside the existing sourceAccountId (kept for
   // backward-compat — derivable from the wallet). C1 defaults it to the account's
   // savingsWalletId.
-  sourceWalletId  String?
-  sourceWallet    Wallet?         @relation("VaultFundingWallet", fields: [sourceWalletId], references: [id], onDelete: SetNull)
+  sourceWalletId   String?
+  sourceWallet     Wallet?           @relation("VaultFundingWallet", fields: [sourceWalletId], references: [id], onDelete: SetNull)
   // When set, this contribution created a real, categorized Transaction
   // (money genuinely left sourceWallet) — the wallet's balance is reduced
   // via the normal transaction sum, NOT the sourceWalletId earmark rule
   // (see wallet-balance-utils.ts). Null means either a notional entry (no
   // sourceWalletId) or a legacy earmark-only entry predating this field.
-  transactionId   String?         @unique
-  transaction     Transaction?    @relation(fields: [transactionId], references: [id], onDelete: SetNull)
+  transactionId    String?           @unique
+  transaction      Transaction?      @relation(fields: [transactionId], references: [id], onDelete: SetNull)
   incomeAllocation IncomeAllocation?
 }
 
@@ -457,6 +462,9 @@ model RecurringExpense {
   appCategory     AppCategory?              @relation(fields: [appCategoryId], references: [id], onDelete: SetNull)
   fundingVaultId  String?
   fundingVault    Vault?                    @relation("VaultRecurring", fields: [fundingVaultId], references: [id], onDelete: SetNull)
+  // Order in which the funding vault's balance covers its expenses (lower
+  // first). Null = no manual order: falls back to soonest due (ADR-070).
+  vaultPriority   Int?
   active          Boolean                   @default(true)
   notes           String?
   createdAt       DateTime                  @default(now())

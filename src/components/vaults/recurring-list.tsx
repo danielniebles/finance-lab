@@ -1,14 +1,16 @@
 "use client";
 
 import { useState } from "react";
-import { Plus, Pencil } from "lucide-react";
+import { ChevronRight, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Money, SectionHeader, StatusChip } from "@/components/ds";
 import { TONE_CLASSES, toneForRecurringStatus } from "@/lib/status";
-import { cadenceLabel, daysUntil } from "@/lib/vault-display";
+import { cadenceLabel } from "@/lib/vault-display";
 import { cn } from "@/lib/utils";
 import { RecurringExpenseForm, type RecurringFormContext } from "./recurring-expense-form";
 import { RecurringPayDialog } from "./recurring-pay-dialog";
+import { RecurringDetailDialog } from "./recurring-detail-dialog";
+import { CoverageCell, statusLabel } from "./recurring-coverage";
 import type { RecurringExpenseRow } from "@/lib/queries/recurring";
 import type { VaultWithMetrics } from "@/lib/queries/vaults";
 
@@ -25,17 +27,13 @@ type Props = {
   formContext: RecurringFormContext;
 };
 
-// ─── Row ──────────────────────────────────────────────────────────────────────
+// date · expense · status · total · covered · set aside · chevron. Phones: two
+// columns, the rest wraps under the name.
+const ROW_GRID =
+  "grid grid-cols-[3.5rem_minmax(0,1fr)] items-center gap-x-4 gap-y-2 px-4 py-3 sm:grid-cols-[3.5rem_minmax(0,1.4fr)_minmax(7rem,auto)_minmax(7rem,0.8fr)_minmax(9rem,1.2fr)_minmax(7rem,0.8fr)_1rem] sm:px-5";
+const HEAD = "font-heading text-xs font-semibold uppercase tracking-wider text-muted-foreground";
 
-function statusLabel(item: RecurringExpenseRow): string {
-  if (item.status === "DueSoon") {
-    const days = daysUntil(new Date(item.nextDueDate));
-    if (days === 0) return "Due today";
-    if (days > 0) return `Due in ${days} ${days === 1 ? "day" : "days"}`;
-    return "Due soon";
-  }
-  return item.status;
-}
+// ─── Row ──────────────────────────────────────────────────────────────────────
 
 /** Calendar-style date tile; tinted when the expense needs attention. */
 function DateTile({ item }: { item: RecurringExpenseRow }) {
@@ -60,43 +58,37 @@ function DateTile({ item }: { item: RecurringExpenseRow }) {
   );
 }
 
-// One row per recurring expense, soonest first: date tile · name/cadence ·
-// status · set-aside · actions. Replaces the 7-column table + separate mobile
-// rows; on narrow screens the status and amount wrap under the name.
-function RecurringRow({
-  item,
-  onPay,
-  onEdit,
-}: {
-  item: RecurringExpenseRow;
-  onPay: () => void;
-  onEdit: () => void;
-}) {
+// The whole row opens the expense (pay / skip / edit live in its dialog).
+function RecurringRow({ item, onOpen }: { item: RecurringExpenseRow; onOpen: () => void }) {
+  const meta = [cadenceLabel(item.cadenceMonths), item.fundingVaultName ?? "no funding vault", item.categoryName].filter(Boolean);
   return (
-    <li className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3 sm:flex-nowrap sm:px-5">
-      <DateTile item={item} />
-      <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-        <span className="truncate text-sm font-semibold">{item.name}</span>
-        <span className="truncate text-xs text-muted-foreground">
-          {cadenceLabel(item.cadenceMonths)}
-          {item.fundingVaultName ? ` · from ${item.fundingVaultName}` : " · no funding vault"}
+    <li className="border-t border-border/60 first:border-t-0">
+      <button
+        type="button"
+        onClick={onOpen}
+        className={cn(ROW_GRID, "w-full text-left text-sm transition-colors hover:bg-muted/30")}
+      >
+        <DateTile item={item} />
+        <span className="flex min-w-0 flex-col gap-0.5">
+          <span className="flex items-baseline justify-between gap-3">
+            <span className="truncate font-semibold">{item.name}</span>
+            <Money value={item.estimatedAmount} className="shrink-0 sm:hidden" />
+          </span>
+          <span className="truncate text-xs text-muted-foreground">{meta.join(" · ")}</span>
         </span>
-      </span>
-      <span className="flex items-center gap-3 max-sm:w-full max-sm:justify-between max-sm:pl-18">
-        <StatusChip tone={toneForRecurringStatus(item.status)}>{statusLabel(item)}</StatusChip>
-        <span className="w-28 text-right text-sm">
+        <span className="max-sm:col-start-2">
+          <StatusChip tone={toneForRecurringStatus(item.status)}>{statusLabel(item)}</StatusChip>
+        </span>
+        <Money value={item.estimatedAmount} className="text-right max-sm:hidden" />
+        <span className="max-sm:col-start-2">
+          <CoverageCell item={item} />
+        </span>
+        <span className="text-right max-sm:col-start-2 max-sm:text-left">
           <Money value={item.setAsideThisMonth} />
           <span className="text-xs text-muted-foreground">/mo</span>
         </span>
-      </span>
-      <span className="flex shrink-0 items-center gap-1 max-sm:ml-auto">
-        <Button variant="outline" size="sm" className="h-8 px-3" onClick={onPay} aria-label={`Pay ${item.name}`}>
-          Pay
-        </Button>
-        <Button variant="ghost" size="icon" className="size-8" aria-label={`Edit ${item.name}`} onClick={onEdit}>
-          <Pencil className="size-4" aria-hidden="true" />
-        </Button>
-      </span>
+        <ChevronRight className="size-4 text-muted-foreground max-sm:hidden" aria-hidden="true" />
+      </button>
     </li>
   );
 }
@@ -106,11 +98,13 @@ function RecurringRow({
 export function RecurringList({ recurringData, recurringVaults, formContext }: Props) {
   const { items } = recurringData;
 
-  // Create / edit form
   const [formOpen, setFormOpen] = useState(false);
   const [editingExpense, setEditingExpense] = useState<RecurringExpenseRow | undefined>(undefined);
-
+  const [openId, setOpenId] = useState<string | null>(null);
   const [paying, setPaying] = useState<RecurringExpenseRow | null>(null);
+
+  // Read from the latest data, so the dialog follows reorders and skips.
+  const opened = items.find((i) => i.id === openId) ?? null;
 
   function openCreate() {
     setEditingExpense(undefined);
@@ -118,8 +112,14 @@ export function RecurringList({ recurringData, recurringVaults, formContext }: P
   }
 
   function openEdit(expense: RecurringExpenseRow) {
+    setOpenId(null);
     setEditingExpense(expense);
     setFormOpen(true);
+  }
+
+  function openPay(expense: RecurringExpenseRow) {
+    setOpenId(null);
+    setPaying(expense);
   }
 
   return (
@@ -135,24 +135,41 @@ export function RecurringList({ recurringData, recurringVaults, formContext }: P
         className="mb-3"
       />
 
-      {/* Empty state */}
       {items.length === 0 ? (
         <div className="rounded-md border border-dashed p-10 text-center text-muted-foreground">
           <p className="text-sm">No recurring expenses yet — add your first to start tracking upcoming bills.</p>
         </div>
       ) : (
-        <ul className="divide-y divide-border/60 overflow-hidden rounded-2xl border border-border/60 bg-card">
-          {[...items]
-            .sort((x, y) => new Date(x.nextDueDate).getTime() - new Date(y.nextDueDate).getTime())
-            .map((item) => (
-              <RecurringRow key={item.id} item={item} onPay={() => setPaying(item)} onEdit={() => openEdit(item)} />
-            ))}
-        </ul>
+        <div className="overflow-hidden rounded-2xl border border-border/60 bg-card">
+          <div className={cn(ROW_GRID, "bg-muted/40 py-2.5 max-sm:hidden")} aria-hidden="true">
+            <span />
+            <span className={HEAD}>Expense</span>
+            <span className={HEAD}>Status</span>
+            <span className={cn(HEAD, "text-right")}>Total</span>
+            <span className={HEAD}>Covered in vault</span>
+            <span className={cn(HEAD, "text-right")}>Set aside</span>
+            <span />
+          </div>
+          <ul>
+            {[...items]
+              .sort((x, y) => new Date(x.nextDueDate).getTime() - new Date(y.nextDueDate).getTime())
+              .map((item) => (
+                <RecurringRow key={item.id} item={item} onOpen={() => setOpenId(item.id)} />
+              ))}
+          </ul>
+        </div>
       )}
 
-      {/* Create / edit form dialog — key forces remount on every open so useState
-          initializer always sees the current expense (base-nova doesn't call
-          onOpenChange on external open) */}
+      <RecurringDetailDialog
+        expense={opened}
+        items={items}
+        onClose={() => setOpenId(null)}
+        onPay={openPay}
+        onEdit={openEdit}
+      />
+
+      {/* key forces remount on every open so the useState initializer sees the
+          current expense (base-nova doesn't call onOpenChange on external open) */}
       <RecurringExpenseForm
         key={`${formOpen ? "open" : "closed"}-${editingExpense?.id ?? "create"}`}
         open={formOpen}
@@ -162,7 +179,12 @@ export function RecurringList({ recurringData, recurringVaults, formContext }: P
         context={formContext}
       />
 
-      <RecurringPayDialog expense={paying} recurringVaults={recurringVaults} onClose={() => setPaying(null)} />
+      <RecurringPayDialog
+        expense={paying}
+        items={items}
+        recurringVaults={recurringVaults}
+        onClose={() => setPaying(null)}
+      />
     </section>
   );
 }

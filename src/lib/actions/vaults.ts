@@ -35,6 +35,7 @@ export async function createVault(data: {
   targetDate?: Date | null;
   color?: string | null;
   notes?: string | null;
+  fundingCategoryId?: string | null;
 }) {
   if (data.goalType === "FIXED_DEADLINE") {
     if (!data.targetAmount || data.targetAmount <= 0) {
@@ -61,57 +62,47 @@ export async function createVault(data: {
       targetDate: data.targetDate ?? null,
       color: data.color ?? null,
       notes: data.notes ?? null,
+      fundingCategoryId: data.fundingCategoryId ?? null,
     },
   });
 
   revalidateVaultPaths();
 }
 
-export async function updateVault(
-  id: string,
-  data: {
-    name?: string;
-    kind?: VaultKind;
-    goalType?: VaultGoalType;
-    targetAmount?: number | null;
-    targetDate?: Date | null;
-    color?: string | null;
-    notes?: string | null;
-  },
+type VaultUpdate = {
+  name?: string;
+  kind?: VaultKind;
+  goalType?: VaultGoalType;
+  targetAmount?: number | null;
+  targetDate?: Date | null;
+  color?: string | null;
+  notes?: string | null;
+  fundingCategoryId?: string | null;
+};
+
+/** A deadline vault, as it will be after the update, needs a target and a date. */
+function assertDeadlineFields(
+  data: VaultUpdate,
+  existing: { goalType: VaultGoalType; targetAmount: number | null; targetDate: Date | null },
 ) {
-  // If goalType is being set/kept as FIXED_DEADLINE, validate target fields
-  const existing = await db.vault.findUniqueOrThrow({ where: { id } });
-  const effectiveGoalType = data.goalType ?? existing.goalType;
-
-  if (effectiveGoalType === "FIXED_DEADLINE") {
-    const effectiveTarget =
-      "targetAmount" in data ? data.targetAmount : existing.targetAmount;
-    const effectiveDate =
-      "targetDate" in data ? data.targetDate : existing.targetDate;
-
-    if (!effectiveTarget || effectiveTarget <= 0) {
-      throw new Error(
-        "FIXED_DEADLINE vaults require a targetAmount greater than 0.",
-      );
-    }
-    if (!effectiveDate) {
-      throw new Error("FIXED_DEADLINE vaults require a targetDate.");
-    }
+  if ((data.goalType ?? existing.goalType) !== "FIXED_DEADLINE") return;
+  const target = "targetAmount" in data ? data.targetAmount : existing.targetAmount;
+  const date = "targetDate" in data ? data.targetDate : existing.targetDate;
+  if (!target || target <= 0) {
+    throw new Error("FIXED_DEADLINE vaults require a targetAmount greater than 0.");
   }
+  if (!date) throw new Error("FIXED_DEADLINE vaults require a targetDate.");
+}
 
-  await db.vault.update({
-    where: { id },
-    data: {
-      ...(data.name !== undefined && { name: data.name }),
-      ...(data.kind !== undefined && { kind: data.kind }),
-      ...(data.goalType !== undefined && { goalType: data.goalType }),
-      ...("targetAmount" in data && { targetAmount: data.targetAmount }),
-      ...("targetDate" in data && { targetDate: data.targetDate }),
-      ...("color" in data && { color: data.color }),
-      ...("notes" in data && { notes: data.notes }),
-    },
-  });
+/** Only the keys the caller passed (`undefined` keeps the stored value). */
+function vaultUpdateData(data: VaultUpdate): VaultUpdate {
+  return Object.fromEntries(Object.entries(data).filter(([, value]) => value !== undefined)) as VaultUpdate;
+}
 
+export async function updateVault(id: string, data: VaultUpdate) {
+  const existing = await db.vault.findUniqueOrThrow({ where: { id } });
+  assertDeadlineFields(data, existing);
+  await db.vault.update({ where: { id }, data: vaultUpdateData(data) });
   revalidateVaultPaths();
 }
 
