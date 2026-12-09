@@ -6,7 +6,9 @@ import {
   type IncomeOccurrence,
   type IncomeSignal,
   type ScheduleLike,
+  vaultNeed,
 } from "@/lib/income-display";
+import { getVaults } from "@/lib/queries/vaults";
 import type { ExpectedFlow } from "@/lib/safe-to-spend-flows";
 
 // Declared income (ADR-069): schedules, their split rules, and the signals
@@ -36,7 +38,14 @@ export type IncomeScheduleRow = ScheduleLike & {
   rules: IncomeRuleRow[];
 };
 
-export type IncomeTargetOption = { value: string; label: string; color: string | null; kind: "vault" | "wallet" };
+export type IncomeTargetOption = {
+  value: string;
+  label: string;
+  color: string | null;
+  kind: "vault" | "wallet";
+  /** Vaults only: what it still needs (gap to target, or this month's set-aside); null without a goal. */
+  need?: number | null;
+};
 
 export type IncomePlan = {
   schedules: IncomeScheduleRow[];
@@ -140,14 +149,16 @@ async function occurrencesFor(schedules: ScheduleLike[], from: number, to: numbe
 
 async function targetOptions(): Promise<{ wallets: IncomePlan["wallets"]; targets: IncomeTargetOption[] }> {
   const [vaults, wallets] = await Promise.all([
-    db.vault.findMany({ where: { archivedAt: null }, orderBy: { name: "asc" }, select: { id: true, name: true, color: true } }),
+    getVaults(),
     db.wallet.findMany({ orderBy: [{ account: { name: "asc" } }, { sortOrder: "asc" }], select: walletSelect }),
   ]);
   const walletRows = wallets.map((w) => ({ id: w.id, label: walletLabel(w), color: w.color ?? w.account.color }));
   return {
     wallets: walletRows,
     targets: [
-      ...vaults.map((v) => ({ value: `vault:${v.id}`, label: v.name, color: v.color, kind: "vault" as const })),
+        ...[...vaults]
+        .sort((a, b) => a.name.localeCompare(b.name))
+        .map((v) => ({ value: `vault:${v.id}`, label: v.name, color: v.color, kind: "vault" as const, need: vaultNeed(v) })),
       ...walletRows.map((w) => ({ value: `wallet:${w.id}`, label: w.label, color: w.color, kind: "wallet" as const })),
     ],
   };

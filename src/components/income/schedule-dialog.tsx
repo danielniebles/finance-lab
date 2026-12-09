@@ -25,7 +25,7 @@ import {
 } from "@/lib/actions/income";
 import { localISODate } from "@/lib/form-format";
 import { dateInputValue } from "@/lib/format";
-import { KIND_LABELS, rulesError, rulesTotal, splitAmounts, type IncomeKindValue } from "@/lib/income-display";
+import { KIND_LABELS, percentToCover, rulesError, rulesTotal, splitAmounts, type IncomeKindValue } from "@/lib/income-display";
 import type { IncomePlan, IncomeScheduleRow } from "@/lib/queries/income";
 import { TONE_CLASSES } from "@/lib/status";
 import { cn } from "@/lib/utils";
@@ -84,10 +84,31 @@ function toInput(f: FormState): IncomeScheduleInput {
   };
 }
 
+type TargetOption = { value: string; label: string; leading?: React.ReactNode; need?: number | null };
+
+/** What the chosen vault still needs, and a one-tap percentage that covers it. */
+function NeedNote({ need, percent, fill, onFill }: { need: number; percent: number; fill: number | null; onFill: (p: number) => void }) {
+  if (need === 0) return <span className={TONE_CLASSES.positive.text}>Goal met</span>;
+  return (
+    <>
+      <span>
+        needs <Money value={need} />
+      </span>
+      {fill !== null && percent > fill && <span className={TONE_CLASSES.caution.text}>more than it needs</span>}
+      {fill !== null && percent !== fill && (
+        <button type="button" className="font-medium text-primary underline-offset-2 hover:underline" onClick={() => onFill(fill)}>
+          Use {fill}%
+        </button>
+      )}
+    </>
+  );
+}
+
 function RuleRow({
   rule,
   index,
   amount,
+  othersPercent,
   options,
   onChange,
   onRemove,
@@ -95,14 +116,16 @@ function RuleRow({
   rule: RuleState;
   index: number;
   amount: number;
-  options: { value: string; label: string; leading?: React.ReactNode }[];
+  othersPercent: number;
+  options: TargetOption[];
   onChange: (r: RuleState) => void;
   onRemove: () => void;
 }) {
   const share = Math.round((amount * Number(rule.percent || 0)) / 100);
+  const need = options.find((o) => o.value === rule.target)?.need;
   return (
-    <div className="grid grid-cols-[0.625rem_minmax(0,1fr)_5rem_2.75rem] items-center gap-2 border-t border-border/60 py-2 first:border-t-0">
-      <span aria-hidden className={cn("size-2.5 rounded-sm", seriesClass(index))} />
+    <div className="grid grid-cols-[0.625rem_minmax(0,1fr)_5rem_2.75rem] items-start gap-2 border-t border-border/60 py-2 first:border-t-0">
+      <span aria-hidden className={cn("mt-3.75 size-2.5 rounded-sm", seriesClass(index))} />
       <div className="flex min-w-0 flex-col gap-1">
         <OptionSelect
           value={rule.target}
@@ -111,7 +134,17 @@ function RuleRow({
           placeholder="Vault or wallet"
           ariaLabel={`Split line ${index + 1}`}
         />
-        <Money value={share} className="text-xs text-muted-foreground" />
+        <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5 text-xs text-muted-foreground">
+          <Money value={share} />
+          {need != null && (
+            <NeedNote
+              need={need}
+              percent={Number(rule.percent || 0)}
+              fill={percentToCover(need, amount, othersPercent)}
+              onFill={(p) => onChange({ ...rule, percent: String(p) })}
+            />
+          )}
+        </div>
       </div>
       <div className="relative">
         <Input
@@ -119,13 +152,13 @@ function RuleRow({
           aria-label={`Percent for line ${index + 1}`}
           value={rule.percent}
           onChange={(e) => onChange({ ...rule, percent: e.target.value.replace(/[^\d.]/g, "") })}
-          className="min-h-10 pr-6 text-right font-mono tabular-nums"
+          className="h-10 pr-6 text-right font-mono tabular-nums"
         />
         <span aria-hidden className="pointer-events-none absolute top-1/2 right-2.5 -translate-y-1/2 text-xs text-muted-foreground">
           %
         </span>
       </div>
-      <Button type="button" variant="ghost" size="icon" className="size-11" aria-label={`Remove line ${index + 1}`} onClick={onRemove}>
+      <Button type="button" variant="ghost" size="icon" className="-my-0.5 size-11" aria-label={`Remove line ${index + 1}`} onClick={onRemove}>
         <X aria-hidden />
       </Button>
     </div>
@@ -152,6 +185,7 @@ function SplitFields({
       value: t.value,
       label: t.kind === "vault" ? t.label : `${t.label} · wallet`,
       leading: <ColorDot color={t.color} />,
+      need: t.need,
     }));
   const update = (i: number, r: RuleState) => setForm({ ...form, rules: form.rules.map((x, j) => (j === i ? r : x)) });
   return (
@@ -169,6 +203,7 @@ function SplitFields({
             rule={r}
             index={i}
             amount={amount}
+            othersPercent={total - Number(r.percent || 0)}
             options={options}
             onChange={(next) => update(i, next)}
             onRemove={() => setForm({ ...form, rules: form.rules.filter((_, j) => j !== i) })}

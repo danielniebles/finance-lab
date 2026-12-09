@@ -9,6 +9,8 @@ import {
   occurrenceLabel,
   rulesError,
   splitAmounts,
+  percentToCover,
+  vaultNeed,
   type IncomeSignal,
   type ScheduleLike,
 } from "./income-display";
@@ -150,5 +152,22 @@ describe("comingInRows", () => {
       "prima:2026-12-20",
       "prima:2027-06-20",
     ]);
+  });
+});
+
+describe("vault need and fill", () => {
+  const base = { targetAmount: null, balance: 0, remaining: 0, requiredThisMonth: 0 };
+  it("measures each goal type", () => {
+    expect(vaultNeed({ ...base, goalType: "FIXED_DEADLINE", remaining: 2_400_000.4 })).toBe(2_400_000);
+    expect(vaultNeed({ ...base, goalType: "RECURRING", requiredThisMonth: 150_000 })).toBe(150_000);
+    expect(vaultNeed({ ...base, goalType: "OPEN_ENDED", targetAmount: 1_000_000, balance: 1_200_000 })).toBe(0);
+    expect(vaultNeed({ ...base, goalType: "OPEN_ENDED" })).toBeNull();
+  });
+  it("rounds the fill up and caps it at the free room", () => {
+    expect(percentToCover(1_000_000, 6_500_000, 20)).toBe(15.4);
+    expect(percentToCover(6_000_000, 6_500_000, 20)).toBe(80);
+    expect(percentToCover(0, 6_500_000, 0)).toBeNull();
+    expect(percentToCover(500_000, 0, 0)).toBeNull();
+    expect(percentToCover(500_000, 6_500_000, 100)).toBeNull();
   });
 });

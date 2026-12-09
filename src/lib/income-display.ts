@@ -184,6 +184,35 @@ export function splitAmounts(amount: number, rules: RuleLike[]): { amounts: numb
   return { amounts, free: amount - amounts.reduce((s, a) => s + a, 0) };
 }
 
+export type VaultNeedLike = {
+  goalType: "FIXED_DEADLINE" | "OPEN_ENDED" | "RECURRING";
+  targetAmount: number | null;
+  balance: number;
+  remaining: number;
+  requiredThisMonth: number;
+};
+
+/**
+ * What a vault still needs, for sizing a split line: the gap to its target
+ * (deadline or open-ended with a target), this month's set-aside for
+ * recurring vaults; null when it has no goal to measure against.
+ */
+export function vaultNeed(v: VaultNeedLike): number | null {
+  if (v.goalType === "RECURRING") return Math.round(v.requiredThisMonth);
+  if (v.goalType === "FIXED_DEADLINE") return Math.round(v.remaining);
+  return v.targetAmount ? Math.max(0, Math.round(v.targetAmount - v.balance)) : null;
+}
+
+/**
+ * The percentage of `amount` that covers `need`, rounded up to one decimal
+ * and capped by what the other lines leave free. null when it can't help.
+ */
+export function percentToCover(need: number, amount: number, othersPercent: number): number | null {
+  const room = Math.max(0, 100 - othersPercent);
+  if (!(need > 0) || !(amount > 0) || room === 0) return null;
+  return Math.min(room, Math.ceil((need / amount) * 1000) / 10);
+}
+
 // ─── Display ─────────────────────────────────────────────────────────────────
 
 /** Needs the user: landed with a split to approve, or late. */
