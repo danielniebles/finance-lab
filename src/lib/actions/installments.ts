@@ -5,6 +5,7 @@ import { db } from "@/lib/db";
 import { TransactionSource } from "@/generated/prisma";
 import { computeInstallmentDue, computeMonthlyAmount } from "@/lib/installment-utils";
 import { installmentLoanNote, payAllGroup } from "@/lib/installment-display";
+import { paymentDate } from "@/lib/queries/installments";
 import {
   createLoanWithTransaction,
   loanSourceWallet,
@@ -347,6 +348,7 @@ export async function deleteCard(id: string) {
 export async function makeInstallmentFromPayments(data: {
   description: string;
   monthlyAmount: number;
+  totalPayments: number;
   paymentsLeft: number;
   transactionIds: string[];
   cardId?: string | null;
@@ -356,6 +358,7 @@ export async function makeInstallmentFromPayments(data: {
   if (!description) throw new Error("Description is required");
   if (!(data.monthlyAmount > 0)) throw new Error("Monthly amount must be positive");
   if (!Number.isInteger(data.paymentsLeft) || data.paymentsLeft < 0) throw new Error("Payments left must be 0 or more");
+  if (!Number.isInteger(data.totalPayments) || data.totalPayments < 1) throw new Error("Total payments must be 1 or more");
 
   const payments = await db.transaction.findMany({
     where: { id: { in: data.transactionIds }, amount: { lt: 0 }, installmentPayments: { none: {} } },
@@ -364,7 +367,18 @@ export async function makeInstallmentFromPayments(data: {
   });
   if (payments.length === 0) throw new Error("Those payments are already linked to an installment");
 
-  const numInstallments = payments.length + data.paymentsLeft;
+  // The logged payments are the latest paid slots; slots before them were paid
+  // before they were logged here, so they're marked paid on their due dates.
+  const numInstallments = data.totalPayments;
+  const paidSlots = numInstallments - data.paymentsLeft;
+  if (paidSlots < payments.length) {
+    throw new Error(`At least ${payments.length} ${payments.length === 1 ? "payment is" : "payments are"} already paid`);
+  }
+  const firstLogged = paidSlots - payments.length + 1;
+  const startDate = new Date(payments[0].date);
+  startDate.setMonth(startDate.getMonth() - (firstLogged - 1));
+  const earlier = Array.from({ length: firstLogged - 1 }, (_, i) => ({ installmentNum: i + 1, paidAt: paymentDate(startDate, i + 1), transactionId: null }));
+  const logged = payments.map((p, i) => ({ installmentNum: firstLogged + i, paidAt: p.date, transactionId: p.id }));
   await db.$transaction(async (tx) => {
     const created = await tx.installment.create({
       data: {
@@ -372,18 +386,13 @@ export async function makeInstallmentFromPayments(data: {
         totalAmount: data.monthlyAmount * numInstallments,
         numInstallments,
         monthlyAmount: data.monthlyAmount,
-        startDate: payments[0].date,
+        startDate,
         cardId: data.cardId ?? null,
         debtorId: data.debtorId ?? null,
       },
     });
     await tx.installmentPayment.createMany({
-      data: payments.map((p, i) => ({
-        installmentId: created.id,
-        installmentNum: i + 1,
-        paidAt: p.date,
-        transactionId: p.id,
-      })),
+      data: [...earlier, ...logged].map((slot) => ({ installmentId: created.id, ...slot })),
     });
   });
   revalidateMoneyViews();

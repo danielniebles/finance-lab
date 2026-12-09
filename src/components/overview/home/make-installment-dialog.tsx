@@ -15,6 +15,15 @@ function paymentsLine(s: InstallmentSuggestionWithCard): string {
   return `From ${n} card ${n === 1 ? "payment" : "payments"} · ${s.payments.map((p) => shortDayLabel(p.date)).join(", ")}`;
 }
 
+/** Total and left as typed → paid so far; the logged payments are the latest paid ones. */
+function slotCounts(total: string, left: string, logged: number) {
+  const totalNum = total === "" ? null : Number(total);
+  const leftNum = left === "" ? null : Number(left);
+  const paid = totalNum !== null && leftNum !== null ? totalNum - leftNum : null;
+  const tooFew = paid !== null && paid < logged;
+  return { totalNum, leftNum, paid, tooFew, ready: paid !== null && !tooFew };
+}
+
 type DialogProps = {
   suggestion: InstallmentSuggestionWithCard;
   context: InstallmentSuggestions;
@@ -29,14 +38,15 @@ type DialogProps = {
 function SuggestionDialog({ suggestion, context, open, onOpenChange, onDone, switcher }: DialogProps) {
   const [description, setDescription] = useState(suggestion.name);
   const [monthly, setMonthly] = useState(String(Math.round(suggestion.amount)));
+  const [total, setTotal] = useState("");
   const [left, setLeft] = useState("");
   const [cardId, setCardId] = useState<string | null>(suggestion.cardId);
   const [debtorId, setDebtorId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
 
-  const paid = suggestion.payments.length;
-  const leftNum = left === "" ? null : Number(left);
+  const logged = suggestion.payments.length;
+  const { totalNum, leftNum, paid, tooFew, ready } = slotCounts(total, left, logged);
   const monthlyNum = Number(monthly) || 0;
   const perMonth = context.installmentsPerMonth + (debtorId ? 0 : monthlyNum);
 
@@ -55,12 +65,13 @@ function SuggestionDialog({ suggestion, context, open, onOpenChange, onDone, swi
 
   function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    if (leftNum === null) return;
+    if (!ready || totalNum === null || leftNum === null) return;
     run(
       () =>
         makeInstallmentFromPayments({
           description,
           monthlyAmount: monthlyNum,
+          totalPayments: totalNum,
           paymentsLeft: leftNum,
           transactionIds: suggestion.payments.map((p) => p.id),
           cardId,
@@ -70,7 +81,8 @@ function SuggestionDialog({ suggestion, context, open, onOpenChange, onDone, swi
     );
   }
 
-  const hint = error ? <span className={TONE_CLASSES.danger.text}>{error}</span> : leftNum === null ? "Add how many payments are left." : "";
+  const problem = error ?? (tooFew ? `${logged} already logged, so at least ${logged} paid.` : null);
+  const hint = problem ? <span className={TONE_CLASSES.danger.text}>{problem}</span> : undefined;
 
   return (
     <FormDialog
@@ -89,34 +101,25 @@ function SuggestionDialog({ suggestion, context, open, onOpenChange, onDone, swi
           >
             Not an installment
           </Button>
-          <Button type="submit" disabled={pending || leftNum === null || monthlyNum <= 0}>
+          <Button type="submit" disabled={pending || !ready || monthlyNum <= 0}>
             Make installment
           </Button>
         </FormFooter>
       }
     >
       {switcher}
-      <Field label="Description" htmlFor="mi-description">
-        <Input id="mi-description" value={description} onChange={(e) => setDescription(e.target.value)} />
-      </Field>
       <div className="grid gap-4 sm:grid-cols-2">
+        <Field label="Description" htmlFor="mi-description">
+          <Input id="mi-description" value={description} onChange={(e) => setDescription(e.target.value)} />
+        </Field>
         <Field label="Monthly amount" htmlFor="mi-monthly">
           <MoneyInput id="mi-monthly" value={monthly} onValueChange={setMonthly} />
         </Field>
-        <Field
-          label="Payments left"
-          htmlFor="mi-left"
-          aside={leftNum !== null ? `of ${paid + leftNum} · ${paid} paid` : `${paid} paid`}
-        >
-          <Input
-            id="mi-left"
-            type="number"
-            inputMode="numeric"
-            min={0}
-            step={1}
-            value={left}
-            onChange={(e) => setLeft(e.target.value)}
-          />
+        <Field label="Total payments" htmlFor="mi-total">
+          <Input id="mi-total" type="number" inputMode="numeric" min={1} step={1} value={total} onChange={(e) => setTotal(e.target.value)} />
+        </Field>
+        <Field label="Payments left" htmlFor="mi-left" aside={ready ? `${paid} paid` : undefined}>
+          <Input id="mi-left" type="number" inputMode="numeric" min={0} step={1} value={left} onChange={(e) => setLeft(e.target.value)} />
         </Field>
         <Field label="Card" htmlFor="mi-card" optional>
           <OptionSelect
