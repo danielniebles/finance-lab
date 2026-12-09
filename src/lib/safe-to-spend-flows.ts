@@ -27,6 +27,8 @@ export type ExpectedFlow = {
   dayInPeriod: number;
   expectedOn: Date;
   status: "expected" | "late";
+  /** "declared" when it comes from an income schedule (ADR-069); inferred otherwise. */
+  source?: "declared" | "inferred";
 };
 
 export type InstallmentSuggestion = {

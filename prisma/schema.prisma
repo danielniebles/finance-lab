@@ -303,6 +303,8 @@ model Wallet {
   vaultEntriesFunded VaultEntry[]     @relation("VaultFundingWallet")
   savingsWalletFor   SavingsAccount[] @relation("AccountSavingsWallet")
   defaultWalletFor   SavingsAccount[] @relation("AccountDefaultWallet")
+  incomeSchedules    IncomeSchedule[]
+  incomeRules        IncomeAllocationRule[] @relation("IncomeRuleWallet")
 
   @@unique([accountId, name])
 }
@@ -412,6 +414,7 @@ model Vault {
   createdAt         DateTime           @default(now())
   entries           VaultEntry[]
   recurringExpenses RecurringExpense[] @relation("VaultRecurring")
+  incomeRules       IncomeAllocationRule[]
 }
 
 model VaultEntry {
@@ -436,6 +439,7 @@ model VaultEntry {
   // sourceWalletId) or a legacy earmark-only entry predating this field.
   transactionId   String?         @unique
   transaction     Transaction?    @relation(fields: [transactionId], references: [id], onDelete: SetNull)
+  incomeAllocation IncomeAllocation?
 }
 
 // ─── Module 5: Recurring Expenses ────────────────────────────────────────────
@@ -497,4 +501,76 @@ model PendingProposal {
 model InstallmentSuggestionDismissal {
   key       String   @id
   createdAt DateTime @default(now())
+}
+
+// ─── Income schedules (ADR-069) ──────────────────────────────────────────────
+
+enum IncomeKind {
+  SALARY
+  PRIMA
+  BONUS
+  OTHER
+}
+
+enum IncomeReceiptStatus {
+  RECEIVED
+  SKIPPED
+}
+
+/// Declared income. Occurrences are derived: firstDate + k × cadenceMonths
+/// (null = once), until endedOn. See lib/income-display.ts.
+model IncomeSchedule {
+  id            String                 @id @default(cuid())
+  name          String
+  kind          IncomeKind             @default(OTHER)
+  amount        Float // expected, positive
+  firstDate     DateTime
+  cadenceMonths Int?
+  walletId      String
+  wallet        Wallet                 @relation(fields: [walletId], references: [id], onDelete: Restrict)
+  endedOn       DateTime?
+  createdAt     DateTime               @default(now())
+  rules         IncomeAllocationRule[]
+  receipts      IncomeReceipt[]
+}
+
+/// One line of a schedule's split: a vault OR a wallet, and a percentage.
+model IncomeAllocationRule {
+  id         String         @id @default(cuid())
+  scheduleId String
+  schedule   IncomeSchedule @relation(fields: [scheduleId], references: [id], onDelete: Cascade)
+  vaultId    String?
+  vault      Vault?         @relation(fields: [vaultId], references: [id], onDelete: Cascade)
+  walletId   String?
+  wallet     Wallet?        @relation("IncomeRuleWallet", fields: [walletId], references: [id], onDelete: Cascade)
+  percent    Float
+  sortOrder  Int            @default(0)
+}
+
+/// What happened to one occurrence (schedule + dueOn).
+model IncomeReceipt {
+  id             String              @id @default(cuid())
+  scheduleId     String
+  schedule       IncomeSchedule      @relation(fields: [scheduleId], references: [id], onDelete: Cascade)
+  dueOn          DateTime
+  status         IncomeReceiptStatus
+  amount         Float?
+  receivedOn     DateTime?
+  transactionId  String?
+  accountEntryId String?
+  createdAt      DateTime            @default(now())
+  allocations    IncomeAllocation[]
+
+  @@unique([scheduleId, dueOn])
+}
+
+/// A move made when a split was approved: a vault entry or a wallet transfer.
+model IncomeAllocation {
+  id             String        @id @default(cuid())
+  receiptId      String
+  receipt        IncomeReceipt @relation(fields: [receiptId], references: [id], onDelete: Cascade)
+  amount         Float
+  vaultEntryId   String?       @unique
+  vaultEntry     VaultEntry?   @relation(fields: [vaultEntryId], references: [id], onDelete: SetNull)
+  transferPairId String?
 }

@@ -16,7 +16,7 @@ const items = [
 ];
 
 // Routes surfaced via the sidebar sheet rather than a dedicated tab.
-const moreRoutes = ["/trends", "/vaults", "/chat", "/settings"];
+const moreRoutes = ["/trends", "/vaults", "/income", "/chat", "/settings"];
 
 function readCookie(name: string): string | undefined {
   return document.cookie

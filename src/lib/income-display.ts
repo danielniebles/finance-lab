@@ -1,0 +1,259 @@
+// Declared income (ADR-069): derived occurrences, landing matches, the split
+// of what landed, and the flows Safe to spend counts. Pure and client-safe.
+//
+// Calendar days: stored dates (firstDate, dueOn, transaction dates) are read
+// as UTC calendar days (ADR-055); "today" is the caller's local day. Every
+// day is compared as a UTC-midnight timestamp from dayValue / todayValue.
+
+import type { ExpectedFlow } from "./safe-to-spend-flows";
+
+export type IncomeKindValue = "SALARY" | "PRIMA" | "BONUS" | "OTHER";
+
+export type ScheduleLike = {
+  id: string;
+  name: string;
+  kind: IncomeKindValue;
+  amount: number;
+  firstDate: Date;
+  cadenceMonths: number | null;
+  endedOn: Date | null;
+  walletId: string;
+  /** The landing wallet's account: account entries there count as landings. */
+  accountId: string;
+};
+
+export type ReceiptLike = {
+  scheduleId: string;
+  dueOn: Date;
+  status: "RECEIVED" | "SKIPPED";
+  amount: number | null;
+};
+
+/** A positive transaction into a wallet, or a positive account entry. */
+export type IncomeSignal = {
+  id: string;
+  source: "transaction" | "entry";
+  date: Date;
+  amount: number;
+  walletId: string | null;
+  accountId: string | null;
+};
+
+export type OccurrenceStatus = "received" | "skipped" | "landed" | "expected" | "late";
+
+export type IncomeOccurrence = {
+  scheduleId: string;
+  name: string;
+  kind: IncomeKindValue;
+  walletId: string;
+  dueOn: Date;
+  expected: number;
+  status: OccurrenceStatus;
+  /** What landed: the receipt's amount, or the match's while it's a suggestion. */
+  actual: number | null;
+  match: IncomeSignal | null;
+  /** Days from today to dueOn (negative once past). */
+  daysAway: number;
+};
+
+const DAY_MS = 86_400_000;
+export const MATCH_DAYS_BEFORE = 5;
+export const MATCH_DAYS_AFTER = 10;
+export const MATCH_MIN_SHARE = 0.5;
+export const LATE_AFTER_DAYS = 3;
+
+/** UTC calendar day of a stored date, as a UTC-midnight timestamp. */
+export function dayValue(d: Date): number {
+  return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate());
+}
+
+/** The caller's local calendar day, as a UTC-midnight timestamp. */
+export function todayValue(now: Date): number {
+  return Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
+}
+
+/** Stored form of a calendar day: UTC noon (same day on server and browser). */
+export function storedDay(value: number): Date {
+  return new Date(value + DAY_MS / 2);
+}
+
+/** firstDate + n months, keeping the day and clamping to the month's last day. */
+export function addMonthsClamped(first: Date, months: number): Date {
+  const y = first.getUTCFullYear();
+  const m = first.getUTCMonth() + months;
+  const lastDay = new Date(Date.UTC(y, m + 1, 0)).getUTCDate();
+  return storedDay(Date.UTC(y, m, Math.min(first.getUTCDate(), lastDay)));
+}
+
+/** Occurrence days in [from, to) — UTC-midnight values — before endedOn. */
+export function occurrenceDates(s: ScheduleLike, from: number, to: number): Date[] {
+  const end = s.endedOn ? Math.min(to, dayValue(s.endedOn)) : to;
+  const out: Date[] = [];
+  if (!s.cadenceMonths || s.cadenceMonths < 1) {
+    const v = dayValue(s.firstDate);
+    return v >= from && v < end ? [storedDay(v)] : [];
+  }
+  for (let k = 0; ; k++) {
+    const d = addMonthsClamped(s.firstDate, k * s.cadenceMonths);
+    const v = dayValue(d);
+    if (v >= end) break;
+    if (v >= from) out.push(d);
+  }
+  return out;
+}
+
+function signalFits(s: ScheduleLike, due: number, sig: IncomeSignal): boolean {
+  const v = dayValue(sig.date);
+  if (v < due - MATCH_DAYS_BEFORE * DAY_MS || v > due + MATCH_DAYS_AFTER * DAY_MS) return false;
+  if (sig.amount < s.amount * MATCH_MIN_SHARE) return false;
+  return sig.source === "transaction" ? sig.walletId === s.walletId : sig.accountId === s.accountId;
+}
+
+/** The closest unused signal that could be this occurrence landing. */
+export function findMatch(s: ScheduleLike, dueOn: Date, signals: IncomeSignal[], used: Set<string>): IncomeSignal | null {
+  const due = dayValue(dueOn);
+  let best: IncomeSignal | null = null;
+  for (const sig of signals) {
+    if (used.has(sig.id) || !signalFits(s, due, sig)) continue;
+    if (!best || Math.abs(dayValue(sig.date) - due) < Math.abs(dayValue(best.date) - due)) best = sig;
+  }
+  return best;
+}
+
+function receiptKey(scheduleId: string, dueOn: Date): string {
+  return `${scheduleId}:${dayValue(dueOn)}`;
+}
+
+function pendingStatus(match: IncomeSignal | null, daysAway: number): OccurrenceStatus {
+  if (match) return "landed";
+  return daysAway < -LATE_AFTER_DAYS ? "late" : "expected";
+}
+
+/**
+ * Every occurrence in [from, to) with its status. A receipt decides it;
+ * otherwise a matching signal makes it "landed" (a suggestion), else it is
+ * expected, or late 3+ days after its day. A signal matches one occurrence.
+ */
+export function buildOccurrences(input: {
+  schedules: ScheduleLike[];
+  receipts: ReceiptLike[];
+  signals: IncomeSignal[];
+  from: number;
+  to: number;
+  today: number;
+}): IncomeOccurrence[] {
+  const receipts = new Map(input.receipts.map((r) => [receiptKey(r.scheduleId, r.dueOn), r]));
+  const used = new Set<string>();
+  const all = input.schedules
+    .flatMap((s) => occurrenceDates(s, input.from, input.to).map((dueOn) => ({ s, dueOn })))
+    .sort((a, b) => a.dueOn.getTime() - b.dueOn.getTime());
+  return all.map(({ s, dueOn }) => {
+    const daysAway = Math.round((dayValue(dueOn) - input.today) / DAY_MS);
+    const base = { scheduleId: s.id, name: s.name, kind: s.kind, walletId: s.walletId, dueOn, expected: s.amount, daysAway };
+    const receipt = receipts.get(receiptKey(s.id, dueOn));
+    if (receipt) {
+      const status = receipt.status === "RECEIVED" ? "received" : "skipped";
+      return { ...base, status, actual: receipt.amount, match: null };
+    }
+    const match = findMatch(s, dueOn, input.signals, used);
+    if (match) used.add(match.id);
+    return { ...base, status: pendingStatus(match, daysAway), actual: match?.amount ?? null, match };
+  });
+}
+
+// ─── Split ───────────────────────────────────────────────────────────────────
+
+export type RuleLike = { percent: number };
+
+export function rulesTotal(rules: RuleLike[]): number {
+  return rules.reduce((s, r) => s + r.percent, 0);
+}
+
+/** null when the rules are valid; otherwise why not. */
+export function rulesError(rules: { percent: number; target: string | null }[]): string | null {
+  if (rules.some((r) => !r.target)) return "Pick a vault or wallet for every line.";
+  if (rules.some((r) => !(r.percent > 0))) return "Every line needs a percentage above 0.";
+  if (new Set(rules.map((r) => r.target)).size !== rules.length) return "Each vault or wallet can appear once.";
+  if (rulesTotal(rules) > 100) return "The split can't go over 100%.";
+  return null;
+}
+
+/** Each rule's share of `amount`, rounded to whole pesos; the free rest stays in the wallet. */
+export function splitAmounts(amount: number, rules: RuleLike[]): { amounts: number[]; free: number } {
+  const amounts = rules.map((r) => Math.round((amount * r.percent) / 100));
+  return { amounts, free: amount - amounts.reduce((s, a) => s + a, 0) };
+}
+
+// ─── Display ─────────────────────────────────────────────────────────────────
+
+/** Needs the user: landed with a split to approve, or late. */
+export function needsAction(o: IncomeOccurrence, hasRules: boolean): boolean {
+  return (o.status === "landed" && hasRules) || o.status === "late";
+}
+
+export function occurrenceLabel(o: IncomeOccurrence): string {
+  switch (o.status) {
+    case "received":
+      return "Received";
+    case "skipped":
+      return "Skipped";
+    case "landed":
+      return "Landed";
+    case "late":
+      return `Late · ${-o.daysAway} ${-o.daysAway === 1 ? "day" : "days"}`;
+    default:
+      if (o.daysAway === 0) return "Today";
+      return o.daysAway === 1 ? "Tomorrow" : `In ${o.daysAway} days`;
+  }
+}
+
+export function cadenceLabel(months: number | null): string {
+  if (!months) return "Once";
+  if (months === 1) return "Every month";
+  if (months === 12) return "Every year";
+  return `Every ${months} months`;
+}
+
+export const KIND_LABELS: Record<IncomeKindValue, string> = {
+  SALARY: "Salary",
+  PRIMA: "Prima",
+  BONUS: "Bonus",
+  OTHER: "Other",
+};
+
+/** The next occurrence worth a Home reminder: a non-salary one within 21 days, or any needing action. */
+export function homeReminder(
+  occurrences: IncomeOccurrence[],
+  hasRules: (scheduleId: string) => boolean,
+): IncomeOccurrence | null {
+  const action = occurrences.find((o) => needsAction(o, hasRules(o.scheduleId)));
+  if (action) return action;
+  return occurrences.find((o) => o.status === "expected" && o.kind !== "SALARY" && o.daysAway <= 21) ?? null;
+}
+
+/**
+ * Safe to spend's expected income from declared occurrences (ADR-069): the
+ * ones landing in a spending wallet, due this period, not received, skipped
+ * or already landed. Late ones are returned as late (not counted).
+ */
+export function declaredExpectedIncome(occurrences: IncomeOccurrence[], spendingWalletIds: Set<string>, periodStart: Date): ExpectedFlow[] {
+  return occurrences
+    .filter((o) => spendingWalletIds.has(o.walletId) && (o.status === "expected" || o.status === "late"))
+    .map((o) => {
+      const expectedOn = new Date(o.dueOn.getUTCFullYear(), o.dueOn.getUTCMonth(), o.dueOn.getUTCDate());
+      return {
+        key: `${o.scheduleId}:${dayValue(o.dueOn)}`,
+        name: o.name,
+        amount: o.expected,
+        dayInPeriod: Math.round((expectedOn.getTime() - periodStart.getTime()) / DAY_MS),
+        expectedOn,
+        status: o.status === "late" ? ("late" as const) : ("expected" as const),
+        source: "declared" as const,
+      };
+    });
+}
+
+/** "Coming in" rows: everything in the next month, and beyond it only income that doesn't repeat monthly. */
+export function comingInRows(occurrences: IncomeOccurrence[], cadenceOf: (scheduleId: string) => number | null): IncomeOccurrence[] {
+  return occurrences.filter((o) => o.daysAway <= 31 || o.status !== "expected" || cadenceOf(o.scheduleId) !== 1);
+}

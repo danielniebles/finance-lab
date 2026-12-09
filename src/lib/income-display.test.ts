@@ -1,0 +1,154 @@
+import { describe, expect, it } from "vitest";
+import {
+  addMonthsClamped,
+  comingInRows,
+  buildOccurrences,
+  declaredExpectedIncome,
+  homeReminder,
+  occurrenceDates,
+  occurrenceLabel,
+  rulesError,
+  splitAmounts,
+  type IncomeSignal,
+  type ScheduleLike,
+} from "./income-display";
+
+const utc = (y: number, m: number, d: number) => Date.UTC(y, m - 1, d);
+const stored = (y: number, m: number, d: number) => new Date(Date.UTC(y, m - 1, d, 12));
+
+const prima: ScheduleLike = {
+  id: "prima",
+  name: "Prima",
+  kind: "PRIMA",
+  amount: 6_550_000,
+  firstDate: stored(2026, 12, 20),
+  cadenceMonths: 6,
+  endedOn: null,
+  walletId: "savings",
+  accountId: "bancolombia",
+};
+
+const nomina: ScheduleLike = {
+  id: "nomina",
+  name: "Nómina",
+  kind: "SALARY",
+  amount: 6_262_480,
+  firstDate: stored(2026, 11, 10),
+  cadenceMonths: 1,
+  endedOn: null,
+  walletId: "daily",
+  accountId: "bancolombia",
+};
+
+function tx(id: string, date: Date, amount: number, walletId: string): IncomeSignal {
+  return { id, source: "transaction", date, amount, walletId, accountId: "bancolombia" };
+}
+
+describe("occurrenceDates", () => {
+  it("repeats by cadence and clamps short months", () => {
+    expect(addMonthsClamped(stored(2026, 1, 31), 1).toISOString().slice(0, 10)).toBe("2026-02-28");
+    const dates = occurrenceDates(prima, utc(2026, 12, 1), utc(2028, 1, 1)).map((d) => d.toISOString().slice(0, 10));
+    expect(dates).toEqual(["2026-12-20", "2027-06-20", "2027-12-20"]);
+  });
+
+  it("stops at endedOn and handles one-off income", () => {
+    const ended = { ...prima, endedOn: stored(2027, 6, 1) };
+    expect(occurrenceDates(ended, utc(2026, 1, 1), utc(2030, 1, 1))).toHaveLength(1);
+    const once = { ...prima, cadenceMonths: null };
+    expect(occurrenceDates(once, utc(2027, 1, 1), utc(2030, 1, 1))).toHaveLength(0);
+  });
+});
+
+describe("buildOccurrences", () => {
+  const base = { receipts: [], from: utc(2026, 12, 1), to: utc(2027, 1, 1) };
+
+  it("is expected before its day and late 3+ days after", () => {
+    const [early] = buildOccurrences({ ...base, schedules: [prima], signals: [], today: utc(2026, 12, 8) });
+    expect(early.status).toBe("expected");
+    expect(occurrenceLabel(early)).toBe("In 12 days");
+    const [late] = buildOccurrences({ ...base, schedules: [prima], signals: [], today: utc(2026, 12, 24) });
+    expect(late.status).toBe("late");
+    expect(occurrenceLabel(late)).toBe("Late · 4 days");
+  });
+
+  it("suggests a landing from a transaction in the wallet within the window", () => {
+    const signals = [tx("t1", stored(2026, 12, 19), 6_545_394, "savings")];
+    const [o] = buildOccurrences({ ...base, schedules: [prima], signals, today: utc(2026, 12, 19) });
+    expect(o.status).toBe("landed");
+    expect(o.actual).toBe(6_545_394);
+  });
+
+  it("matches an account entry on the wallet's account, not a small or far one", () => {
+    const entry: IncomeSignal = { id: "e1", source: "entry", date: stored(2026, 12, 22), amount: 6_500_000, walletId: null, accountId: "bancolombia" };
+    const small = tx("t2", stored(2026, 12, 20), 100_000, "savings");
+    const far = tx("t3", stored(2026, 12, 31), 6_550_000, "savings");
+    const [o] = buildOccurrences({ ...base, schedules: [prima], signals: [small, far, entry], today: utc(2026, 12, 22) });
+    expect(o.match?.id).toBe("e1");
+  });
+
+  it("uses each signal once and lets a receipt decide", () => {
+    const signals = [tx("t1", stored(2026, 12, 10), 6_262_480, "daily")];
+    const receipts = [{ scheduleId: "prima", dueOn: stored(2026, 12, 20), status: "SKIPPED" as const, amount: null }];
+    const occ = buildOccurrences({ ...base, receipts, schedules: [prima, nomina], signals, today: utc(2026, 12, 21) });
+    expect(occ.map((o) => o.status)).toEqual(["landed", "skipped"]);
+  });
+});
+
+describe("split", () => {
+  it("splits what landed by percent and leaves the rest free", () => {
+    const { amounts, free } = splitAmounts(6_545_394, [{ percent: 20 }, { percent: 10 }, { percent: 10 }, { percent: 30 }]);
+    expect(amounts).toEqual([1_309_079, 654_539, 654_539, 1_963_618]);
+    expect(free).toBe(1_963_619);
+  });
+
+  it("validates the rules", () => {
+    expect(rulesError([{ percent: 60, target: "a" }, { percent: 50, target: "b" }])).toMatch(/100%/);
+    expect(rulesError([{ percent: 10, target: null }])).toMatch(/Pick/);
+    expect(rulesError([{ percent: 10, target: "a" }, { percent: 10, target: "a" }])).toMatch(/once/);
+    expect(rulesError([{ percent: 0, target: "a" }])).toMatch(/above 0/);
+    expect(rulesError([{ percent: 100, target: "a" }])).toBeNull();
+  });
+});
+
+describe("declaredExpectedIncome and reminders", () => {
+  it("counts only pending occurrences landing in spending wallets", () => {
+    const occ = buildOccurrences({
+      schedules: [prima, nomina],
+      receipts: [],
+      signals: [],
+      from: utc(2026, 11, 25),
+      to: utc(2026, 12, 25),
+      today: utc(2026, 12, 8),
+    });
+    const flows = declaredExpectedIncome(occ, new Set(["daily"]), new Date(2026, 10, 25));
+    expect(flows).toHaveLength(1);
+    expect(flows[0]).toMatchObject({ name: "Nómina", amount: 6_262_480, status: "expected", source: "declared", dayInPeriod: 15 });
+    expect(flows[0].expectedOn.getDate()).toBe(10);
+  });
+
+  it("reminds about a coming prima, and first about one that needs action", () => {
+    const occ = buildOccurrences({
+      schedules: [prima, nomina],
+      receipts: [],
+      signals: [],
+      from: utc(2026, 12, 1),
+      to: utc(2027, 1, 1),
+      today: utc(2026, 12, 8),
+    });
+    expect(homeReminder(occ, () => true)?.scheduleId).toBe("prima");
+    const late = buildOccurrences({ schedules: [nomina], receipts: [], signals: [], from: utc(2026, 12, 1), to: utc(2027, 1, 1), today: utc(2026, 12, 20) });
+    expect(homeReminder(late, () => false)?.status).toBe("late");
+  });
+});
+
+describe("comingInRows", () => {
+  it("keeps monthly salaries to the next month but primas further out", () => {
+    const occ = buildOccurrences({ schedules: [prima, nomina], receipts: [], signals: [], from: utc(2026, 12, 1), to: utc(2027, 7, 1), today: utc(2026, 12, 8) });
+    const rows = comingInRows(occ, (id) => (id === "nomina" ? 1 : 6));
+    expect(rows.map((o) => `${o.scheduleId}:${o.dueOn.toISOString().slice(0, 10)}`)).toEqual([
+      "nomina:2026-12-10",
+      "prima:2026-12-20",
+      "prima:2027-06-20",
+    ]);
+  });
+});

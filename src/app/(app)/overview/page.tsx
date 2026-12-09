@@ -10,6 +10,7 @@ import { ObligationsPanel } from "@/components/overview/home/obligations-panel";
 import { SpendingPanel } from "@/components/overview/home/spending-panel";
 import { InsightsPanel } from "@/components/overview/home/insights-panel";
 import { SafeToSpendPanel } from "@/components/overview/home/safe-to-spend-panel";
+import { IncomeReminder } from "@/components/overview/home/income-reminder";
 import { getWalletBalances } from "@/lib/queries/wallets";
 import { getLoansOverview } from "@/lib/queries/loans";
 import { getVaultObligations } from "@/lib/queries/vaults";
@@ -18,6 +19,8 @@ import { getMonthSummary } from "@/lib/queries/installments";
 import { getForecast } from "@/lib/queries/forecast";
 import { getBills } from "@/lib/queries/bills";
 import { getSafeToSpend } from "@/lib/queries/safe-to-spend";
+import { getIncomePlan } from "@/lib/queries/income";
+import { homeReminder } from "@/lib/income-display";
 import { unpaidBills } from "@/lib/bill-display";
 import { financialMonthYear, getFinancialPeriodBounds } from "@/lib/financial-period-utils";
 import { periodProgress } from "@/lib/forecast-utils";
@@ -26,7 +29,7 @@ import { MONTH_NAMES } from "@/lib/format";
 
 // Home: quick access to wallets, vaults and insights for the CURRENT
 // financial month (never "last imported month" — import is deprecated).
-// Layout: balance + month snapshot → safe to spend (ADR-067) → wallets → vaults + obligations →
+// Layout: balance + month snapshot → safe to spend (ADR-067) → income reminder (ADR-069) → wallets → vaults + obligations →
 // spending + insights. See the "Home — refreshed" design artboard.
 export default async function OverviewPage() {
   const startDay = parseInt(process.env.FINANCIAL_MONTH_START_DAY ?? "1", 10);
@@ -35,7 +38,7 @@ export default async function OverviewPage() {
   const progress = periodProgress(new Date(), start, end);
   const monthLabel = MONTH_NAMES[month - 1];
 
-  const [wallets, loans, obligations, analysis, installments, forecast, bills, safeToSpend] = await Promise.all([
+  const [wallets, loans, obligations, analysis, installments, forecast, bills, safeToSpend, income] = await Promise.all([
     getWalletBalances(),
     getLoansOverview(),
     getVaultObligations(month, year),
@@ -44,10 +47,14 @@ export default async function OverviewPage() {
     getForecast(month, year),
     getBills(month, year),
     getSafeToSpend(),
+    getIncomePlan(),
   ]);
 
   const walletOptions = wallets.accounts.flatMap((a) => a.wallets.map((w) => ({ id: w.id, name: w.name })));
   const activeDebtors = loans.debtors.filter((d) => d.totalOwed > 0).length;
+  const schedules = new Map(income.schedules.map((s) => [s.id, s]));
+  const reminder = homeReminder(income.occurrences, (id) => (schedules.get(id)?.rules.length ?? 0) > 0);
+  const reminderSchedule = reminder ? schedules.get(reminder.scheduleId) : undefined;
 
   return (
     <div className="mx-auto flex max-w-6xl flex-col gap-6">
@@ -81,6 +88,7 @@ export default async function OverviewPage() {
       </div>
 
       <SafeToSpendPanel data={safeToSpend} payBills={{ bills, walletOptions }} />
+      {reminder && reminderSchedule && <IncomeReminder occurrence={reminder} schedule={reminderSchedule} />}
 
       <WalletsStrip accounts={wallets.accounts} />
 

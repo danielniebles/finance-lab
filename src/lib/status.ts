@@ -170,3 +170,11 @@ export function toneForSafeToSpend(state: "short" | "tight" | "comfortable" | "i
   if (state === "tight") return { tone: "caution", label: "Tight" };
   return { tone: "positive", label: "Comfortable" };
 }
+
+/** Declared income occurrence (ADR-069): landed/received read positive, late is caution, upcoming is info. */
+export function toneForIncome(status: "received" | "skipped" | "landed" | "expected" | "late"): Tone {
+  if (status === "received" || status === "landed") return "positive";
+  if (status === "late") return "caution";
+  if (status === "expected") return "info";
+  return "neutral";
+}

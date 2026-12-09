@@ -1,6 +1,6 @@
 # Decisions
 
-> Last updated: 2026-10-07
+> Last updated: 2026-12-08
 
 ## ADR-001 — Next.js 15 App Router with async Server Components
 
@@ -658,3 +658,16 @@ Two supporting changes. `tool_choice: {type:"any"}` on the **first** model call 
 - **Make installment suggestion.** A card-payment key with the same amount (±2%) in 2 periods, or with "cuota" in its note, is suggested as an installment. The dialog pre-fills description, monthly amount and card, and asks only for the payments left (plus an optional debtor). Accepting creates the installment and links the past payments as paid slots, so they move from "Card payments" to "Installments still due". "Not an installment" records an `InstallmentSuggestionDismissal`, keyed by the note key.
 
 **Why:** On real data the ADR-067 number said "safe" while the mid-month payroll, the card bills paid around the 10th and fixed budgets such as Pets weren't in it. Inferring them from history keeps the card honest without new forms. Leisure vaults are choices, not obligations, so treating them as committed made the number too pessimistic. Turning repeating card payments into installments gives the full monthly installment total. This is a stopgap until a proper income schedule exists.
+
+---
+
+## ADR-069 — Declared income schedules with a split rule; moves only on approval
+
+**Decision:** Income can be declared as an `IncomeSchedule`: name, kind (SALARY, PRIMA, BONUS, OTHER), expected amount, first expected date, the wallet it lands in, and `cadenceMonths` (null = once). Occurrences are **derived**, not stored: `firstDate + k × cadence`, until `endedOn`. An `IncomeReceipt` is stored only when something happens to one occurrence (keyed by schedule + due date): it was RECEIVED (actual amount, date, optional matched transaction/account entry) or SKIPPED. Pure rules live in `lib/income-display.ts`.
+- **Split rule.** `IncomeAllocationRule` rows on the schedule: a vault **or** a wallet and a percentage, total ≤ 100%. The rest stays free in the landing wallet. Percentages apply to the amount that actually landed, so a bigger or smaller prima scales every line.
+- **Landing.** An occurrence shows as *landed?* when a positive non-transfer transaction into its wallet, or a positive `AccountEntry` on its wallet's account, falls between 5 days before and 10 days after its date with at least half the expected amount. A match is only a suggestion. Until it is confirmed the occurrence is *expected*, then *late* 3 days after its date.
+- **Approve split.** Nothing moves by itself. Approving records the receipt and, per ticked line, a vault entry funded from the landing wallet with a linked outgoing transaction there (`VaultEntry.transactionId`, like ADR-045, but in the transfer category with `isTransfer` so it never counts as spending), or a paired wallet transfer (ADR-046). Either way the move shows in the landing wallet's ledger. Each move is linked through `IncomeAllocation` so the history shows what came from which income. The user can untick lines or change amounts, and can opt to expect the new amount from then on (updates the schedule's amount).
+- **Skip / stop.** "Not this time" records a SKIPPED receipt; later occurrences stay planned. "I don't get it anymore" sets `endedOn`; past receipts and their moves are kept.
+- **Safe to spend (ADR-067/068).** Declared schedules landing in a spending wallet replace inference: when at least one exists, expected income comes only from declared occurrences due in this period that have no receipt and no landed match; otherwise `inferExpectedIncome` stays as the fallback. Income into a non-spending wallet (the prima into savings) is never counted.
+
+**Why:** Primas and bonuses aren't monthly, so inference can't see them, and the split Daniel does by hand every June and December was invisible to the app. Deriving occurrences keeps one place to change the amount or stop a schedule. Moving money only on approval keeps the user in control and keeps every move a normal, undoable vault entry or transfer. Supersedes the "stopgap" note in ADR-068 for anyone who declares their income; the June handoff's ADR-018 number is stale.

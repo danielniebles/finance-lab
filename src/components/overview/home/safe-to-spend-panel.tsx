@@ -89,8 +89,8 @@ function IncomeNotes({ data }: { data: SafeToSpendResult }) {
         <p className="text-sm leading-relaxed text-muted-foreground">
           {late.name} was expected around {shortDayLabel(late.expectedOn)} and isn&apos;t in yet, so it&apos;s no longer
           counted.{" "}
-          <Link href="/expenses" className="font-semibold text-primary hover:underline">
-            Log the income →
+          <Link href={late.source === "declared" ? "/income" : "/expenses"} className="font-semibold text-primary hover:underline">
+            {late.source === "declared" ? "Check Income →" : "Log the income →"}
           </Link>
         </p>
       )}
@@ -198,7 +198,8 @@ function kindInfo(kind: CommitmentKind, data: SafeToSpendResult): React.ReactNod
 
 function IncomingRow({ data }: { data: SafeToSpendResult }) {
   if (data.incoming.length === 0) return null;
-  const sub = `${namesSummary(data.incoming.map((f) => f.name), 2)} ~${shortDayLabel(data.incoming[0].expectedOn)}`;
+  const declared = data.incoming.every((f) => f.source === "declared");
+  const sub = `${namesSummary(data.incoming.map((f) => f.name), 2)}${declared ? " · declared" : ""} ~${shortDayLabel(data.incoming[0].expectedOn)}`;
   return (
     <Row
       swatch="border border-dashed border-muted-foreground"
@@ -206,8 +207,20 @@ function IncomingRow({ data }: { data: SafeToSpendResult }) {
       sub={sub}
       info={
         <InfoPopover title="Coming in">
-          Income that arrived around the same day in each of the last 3 periods; this is the median. It stops counting
-          once it&apos;s 3 days late.
+          {declared ? (
+            <>
+              Income you declared in{" "}
+              <Link href="/income" className="font-semibold text-primary hover:underline">
+                Income
+              </Link>{" "}
+              that lands in a spending wallet before payday. It stops counting once it&apos;s 3 days late.
+            </>
+          ) : (
+            <>
+              Income that arrived around the same day in each of the last 3 periods; this is the median. It stops
+              counting once it&apos;s 3 days late. Declare it in Income to set it yourself.
+            </>
+          )}
         </InfoPopover>
       }
     >

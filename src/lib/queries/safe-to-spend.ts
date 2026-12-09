@@ -1,6 +1,7 @@
 import { db } from "@/lib/db";
 import { financialMonthYear, getFinancialPeriodBounds } from "@/lib/financial-period-utils";
 import { getBills } from "@/lib/queries/bills";
+import { getDeclaredIncome } from "@/lib/queries/income";
 import { getMonthSummary } from "@/lib/queries/installments";
 import { getVaultObligations } from "@/lib/queries/vaults";
 import { getWalletBalances } from "@/lib/queries/wallets";
@@ -297,7 +298,7 @@ export async function getSafeToSpend(now: Date = new Date()): Promise<SafeToSpen
   ]);
   const walletIds = spendingWallets.map((w) => w.id);
 
-  const [bills, installments, vaults, recurring, fixed, income, cards] = await Promise.all([
+  const [bills, installments, vaults, recurring, fixed, income, cards, declared] = await Promise.all([
     billCommitments(month, year),
     installmentCommitments(month, year),
     vaultCommitments(month, year),
@@ -305,6 +306,7 @@ export async function getSafeToSpend(now: Date = new Date()): Promise<SafeToSpen
     fixedBudgets(current),
     incomeOccurrences(walletIds, periods),
     cardOccurrences(walletIds, periods, cardCategory?.id ?? null),
+    getDeclaredIncome(walletIds, current, now),
   ]);
   const excluded = [...fixed.categoryIds, ...(cardCategory ? [cardCategory.id] : [])];
   const [usual, suggestions] = await Promise.all([
@@ -326,7 +328,8 @@ export async function getSafeToSpend(now: Date = new Date()): Promise<SafeToSpen
     today: now,
     periodEnd: current.end,
     usualDailySpend: usual,
-    expectedIncome: inferExpectedIncome(income, dayIndex(now, current.start), current.start),
+    // Declared schedules win; inference is the fallback (ADR-069).
+    expectedIncome: declared ?? inferExpectedIncome(income, dayIndex(now, current.start), current.start),
     optional: vaults.optional,
   });
   return { ...result, periodEnd: current.end, spendingWalletNames: spendingWallets.map((w) => w.name), suggestions };
