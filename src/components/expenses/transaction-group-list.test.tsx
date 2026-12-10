@@ -44,6 +44,7 @@ const GROUPS: LedgerGroup[] = [
         isTransfer: false,
         loanLink: null,
         paidSlots: 0,
+        vaultLink: null,
       },
     ],
   },

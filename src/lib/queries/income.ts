@@ -8,6 +8,9 @@ import {
   type ScheduleLike,
   type VaultNeedLike,
   dayValue,
+  groupMoves,
+  type IncomeMove,
+  type MoveLike,
 } from "@/lib/income-display";
 import { getVaults } from "@/lib/queries/vaults";
 import type { ExpectedFlow } from "@/lib/safe-to-spend-flows";
@@ -19,6 +22,7 @@ import type { ExpectedFlow } from "@/lib/safe-to-spend-flows";
 const DAY_MS = 86_400_000;
 const LOOKBACK_DAYS = 45;
 const HORIZON_MONTHS = 7;
+const HISTORY_MONTHS = 6;
 /** Signals are read a little wider than the occurrences they could match. */
 const SIGNAL_MARGIN_DAYS = 10;
 
@@ -48,10 +52,23 @@ export type IncomeTargetOption = {
   vault?: VaultNeedLike;
 };
 
+/** A received or skipped occurrence and what its split moved (ADR-074). */
+export type IncomeHistoryRow = {
+  receiptId: string;
+  scheduleId: string;
+  dueOn: Date;
+  status: "received" | "skipped";
+  amount: number | null;
+  receivedOn: Date | null;
+  moves: IncomeMove[];
+};
+
 export type IncomePlan = {
   schedules: IncomeScheduleRow[];
   /** From LOOKBACK_DAYS ago to HORIZON_MONTHS ahead, by date. */
   occurrences: IncomeOccurrence[];
+  /** Receipts due in the last HISTORY_MONTHS (or later), newest first. */
+  history: IncomeHistoryRow[];
   wallets: { id: string; label: string; color: string | null }[];
   targets: IncomeTargetOption[];
 };
@@ -183,13 +200,53 @@ async function targetOptions(): Promise<{ wallets: IncomePlan["wallets"]; target
   };
 }
 
+/** Where each transfer pair's incoming leg landed: the split's wallet moves. */
+async function transferTargets(pairIds: string[]): Promise<Map<string, { id: string; name: string; color: string | null }>> {
+  if (pairIds.length === 0) return new Map();
+  const legs = await db.transaction.findMany({
+    where: { transferPairId: { in: pairIds }, amount: { gt: 0 } },
+    select: { transferPairId: true, walletRef: { select: walletSelect } },
+  });
+  return new Map(
+    legs.flatMap((l) =>
+      l.transferPairId && l.walletRef ? [[l.transferPairId, { id: l.walletRef.id, name: walletLabel(l.walletRef), color: l.walletRef.color ?? l.walletRef.account.color }]] : [],
+    ),
+  );
+}
+
+async function loadHistory(now: Date): Promise<IncomeHistoryRow[]> {
+  const receipts = await db.incomeReceipt.findMany({
+    where: { dueOn: { gte: new Date(now.getFullYear(), now.getMonth() - HISTORY_MONTHS, now.getDate()) } },
+    orderBy: [{ dueOn: "desc" }],
+    include: { allocations: { include: { vaultEntry: { select: { vault: { select: { id: true, name: true, color: true } } } } } } },
+  });
+  const wallets = await transferTargets(receipts.flatMap((r) => r.allocations.flatMap((a) => (a.transferPairId ? [a.transferPairId] : []))));
+  return receipts.map((r) => {
+    const moves: MoveLike[] = r.allocations.flatMap((a): MoveLike[] => {
+      const vault = a.vaultEntry?.vault;
+      if (vault) return [{ kind: "vault", targetId: vault.id, name: vault.name, color: vault.color, amount: a.amount }];
+      const wallet = a.transferPairId ? wallets.get(a.transferPairId) : undefined;
+      return wallet ? [{ kind: "wallet", targetId: wallet.id, name: wallet.name, color: wallet.color, amount: a.amount }] : [];
+    });
+    return {
+      receiptId: r.id,
+      scheduleId: r.scheduleId,
+      dueOn: r.dueOn,
+      status: r.status === "RECEIVED" ? "received" : "skipped",
+      amount: r.amount,
+      receivedOn: r.receivedOn,
+      moves: groupMoves(moves),
+    };
+  });
+}
+
 export async function getIncomePlan(now: Date = new Date()): Promise<IncomePlan> {
   const today = todayValue(now);
   const from = today - LOOKBACK_DAYS * DAY_MS;
   const to = Date.UTC(now.getFullYear(), now.getMonth() + HORIZON_MONTHS, now.getDate());
-  const [schedules, options] = await Promise.all([loadSchedules(), targetOptions()]);
+  const [schedules, options, history] = await Promise.all([loadSchedules(), targetOptions(), loadHistory(now)]);
   const occurrences = await occurrencesFor(schedules, from, to, now);
-  return { schedules, occurrences, ...options };
+  return { schedules, occurrences, history, ...options };
 }
 
 /**

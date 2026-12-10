@@ -365,6 +365,23 @@ function TransactionDialog({
   );
 }
 
+/** A vault move's transaction takes its vault entry with it (ADR-074); a split's can be undone whole in Income. */
+function VaultLinkNote({ item, link }: { item: LedgerItem; link: NonNullable<LedgerItem["vaultLink"]> }) {
+  return (
+    <div className="flex flex-col gap-2 text-sm">
+      <p className="text-foreground">
+        {link.incomeName ? `It's part of the ${link.incomeName} split, so deleting` : "Deleting"} it also takes {formatCOP(Math.abs(item.amount))} out of
+        the {link.vaultName} vault.
+      </p>
+      {link.incomeName && (
+        <Link href="/income" className="self-start font-semibold text-primary underline-offset-4 hover:underline">
+          Undo the whole split in Income instead
+        </Link>
+      )}
+    </div>
+  );
+}
+
 /** Delete confirm; an own "Pay all" transaction can take its installment slots back to unpaid. */
 function DeleteTransactionDialog({
   open,
@@ -404,6 +421,7 @@ function DeleteTransactionDialog({
           ? "Both the outgoing and the incoming leg will be removed."
           : `${item.note?.trim() || item.categoryName || "This transaction"} · ${formatCOP(Math.abs(item.amount))} will be removed.`}
       </p>
+      {item.vaultLink && <VaultLinkNote item={item} link={item.vaultLink} />}
       {item.paidSlots > 0 && (
         <CheckField
           id={`unmark-slots-${item.id}`}

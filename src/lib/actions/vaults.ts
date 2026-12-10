@@ -262,6 +262,8 @@ export async function deleteVaultEntry(id: string) {
   });
 
   await db.$transaction(async (tx) => {
+    // An income split's record of this move goes with it (ADR-074).
+    await tx.incomeAllocation.deleteMany({ where: { vaultEntryId: id } });
     await tx.vaultEntry.delete({ where: { id } });
     if (entry.transactionId) {
       await tx.transaction.delete({ where: { id: entry.transactionId } });

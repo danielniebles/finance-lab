@@ -7,7 +7,7 @@ import { CheckField, DateField, Field, FormDialog, FormFooter, FormReadout, Mone
 import { approveIncome } from "@/lib/actions/income";
 import { localISODate } from "@/lib/form-format";
 import { dateInputValue, formatStoredDate } from "@/lib/format";
-import { splitAmounts, type IncomeOccurrence } from "@/lib/income-display";
+import { ledgerEffect, splitAmounts, type IncomeOccurrence } from "@/lib/income-display";
 import type { IncomeScheduleRow } from "@/lib/queries/income";
 import { TONE_CLASSES } from "@/lib/status";
 import { cn } from "@/lib/utils";
@@ -75,6 +75,25 @@ function DifferenceNote({ landed, expected }: { landed: number; expected: number
     <p className={cn("rounded-lg px-3 py-2.5 text-sm leading-relaxed", TONE_CLASSES.info.soft)}>
       <Money value={Math.abs(diff)} /> {diff > 0 ? "more" : "less"} than expected. The split is in percentages, so every line
       follows what actually landed.
+    </p>
+  );
+}
+
+/** What Approve does to the income transaction, said before it happens. */
+function LedgerNote({ occurrence, landed, walletName }: { occurrence: IncomeOccurrence; landed: number; walletName: string }) {
+  const effect = ledgerEffect(occurrence.match, landed);
+  if (effect.kind === "keep" || !(landed > 0)) return null;
+  return (
+    <p className="text-sm leading-relaxed text-muted-foreground">
+      {effect.kind === "create" ? (
+        <>
+          No income transaction found. Approving logs <Money value={landed} className="text-foreground" /> as Income in {walletName}.
+        </>
+      ) : (
+        <>
+          Approving updates the matched transaction from <Money value={effect.from} /> to <Money value={landed} className="text-foreground" />.
+        </>
+      )}
     </p>
   );
 }
@@ -211,6 +230,7 @@ export function ApproveDialog({
           <DateField id="income-on" value={form.receivedOn} onChange={(v) => setForm({ ...form, receivedOn: v })} />
         </Field>
       </div>
+      <LedgerNote occurrence={occurrence} landed={landed} walletName={schedule.walletName} />
       <DifferenceNote landed={landed} expected={schedule.amount} />
       {hasRules && <SplitLines schedule={schedule} form={form} setForm={setForm} amounts={amounts} free={landed - moved} moved={moved} />}
       {changed && schedule.cadenceMonths !== null && (

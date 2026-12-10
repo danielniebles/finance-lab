@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { db } from "@/lib/db";
 import { IncomeKind, IncomeReceiptStatus, TransactionSource, type Prisma } from "@/generated/prisma";
 import { parseISODate } from "@/lib/form-format";
-import { rulesError } from "@/lib/income-display";
+import { ledgerEffect, rulesError } from "@/lib/income-display";
 import { fundingChunks } from "@/lib/vault-allocation";
 import { loadVaultEnvelopes } from "@/lib/queries/vault-envelopes";
 
@@ -23,6 +23,8 @@ function revalidateAll() {
 /** Same seeded categories as createWalletTransfer (actions/transactions.ts). */
 const TRANSFER_OUT_CATEGORY = "Outgoing Transfer";
 const TRANSFER_IN_CATEGORY = "Incoming Transfer";
+/** Category of income logged from /income (the one manual income uses). */
+const INCOME_CATEGORY = "Income";
 
 /** "YYYY-MM-DD" → the stored form of that calendar day (UTC noon, see income-display). */
 function storedDayFromISO(iso: string): Date | null {
@@ -128,6 +130,29 @@ export async function stopIncome(scheduleId: string, dueOn: string | null, today
         ]
       : []),
   ]);
+  revalidateAll();
+  return {};
+}
+
+/**
+ * Undo a received or skipped occurrence (ADR-074): the split's vault entries
+ * and their transactions, its transfers and the receipt go; the occurrence is
+ * pending again (Landed while its income transaction still matches). The
+ * income transaction itself stays: that money did land.
+ */
+export async function reopenIncome(receiptId: string): Promise<Result> {
+  await db.$transaction(async (tx) => {
+    const allocations = await tx.incomeAllocation.findMany({
+      where: { receiptId },
+      select: { vaultEntryId: true, transferPairId: true, vaultEntry: { select: { transactionId: true } } },
+    });
+    const entryIds = allocations.flatMap((a) => (a.vaultEntryId ? [a.vaultEntryId] : []));
+    const movedTxIds = allocations.flatMap((a) => (a.vaultEntry?.transactionId ? [a.vaultEntry.transactionId] : []));
+    const pairIds = allocations.flatMap((a) => (a.transferPairId ? [a.transferPairId] : []));
+    await tx.vaultEntry.deleteMany({ where: { id: { in: entryIds } } });
+    await tx.transaction.deleteMany({ where: { OR: [{ id: { in: movedTxIds } }, { transferPairId: { in: pairIds } }] } });
+    await tx.incomeReceipt.delete({ where: { id: receiptId } });
+  });
   revalidateAll();
   return {};
 }
@@ -247,21 +272,44 @@ type ApproveContext = {
   rules: Map<string, { vaultId: string | null; walletId: string | null }>;
 };
 
-/** The receipt and every approved move, in one transaction: all or nothing. */
+/**
+ * The income itself in the ledger (ADR-073): log it in the landing wallet
+ * when nothing was matched, or bring the matched transaction to the amount
+ * that landed. Account entries are left as they are.
+ */
+async function recordLanding(tx: Tx, input: ApproveIncomeInput, receivedOn: Date, from: Landing) {
+  const signal = input.signal;
+  if (signal?.source === "entry") return { transactionId: null, accountEntryId: signal.id };
+  const matched = signal ? await tx.transaction.findUniqueOrThrow({ where: { id: signal.id }, select: { id: true, amount: true } }) : null;
+  const effect = ledgerEffect(matched && { source: "transaction", amount: matched.amount }, input.amount);
+  if (matched) {
+    if (effect.kind === "update") await tx.transaction.update({ where: { id: matched.id }, data: { amount: input.amount } });
+    return { transactionId: matched.id, accountEntryId: null };
+  }
+  const category = await tx.appCategory.findUnique({ where: { name: INCOME_CATEGORY }, select: { id: true } });
+  if (!category) throw new SplitError(`Add an "${INCOME_CATEGORY}" category (Settings › Categories) so the income can be logged.`);
+  const created = await tx.transaction.create({
+    data: {
+      amount: input.amount,
+      date: receivedOn,
+      appCategoryId: category.id,
+      wallet: from.name,
+      walletId: from.id,
+      note: from.scheduleName,
+      source: TransactionSource.MANUAL,
+    },
+  });
+  return { transactionId: created.id, accountEntryId: null };
+}
+
+/** The receipt, the income in the ledger and every approved move, in one transaction: all or nothing. */
 async function approveMoves(input: ApproveIncomeInput, { dueOn, receivedOn, schedule, from, rules }: ApproveContext) {
   await db.$transaction(async (tx) => {
+    const ledger = await recordLanding(tx, input, receivedOn, from);
     const receipt = await tx.incomeReceipt.upsert({
       where: { scheduleId_dueOn: { scheduleId: schedule.id, dueOn } },
-      create: {
-        scheduleId: schedule.id,
-        dueOn,
-        status: IncomeReceiptStatus.RECEIVED,
-        amount: input.amount,
-        receivedOn,
-        transactionId: input.signal?.source === "transaction" ? input.signal.id : null,
-        accountEntryId: input.signal?.source === "entry" ? input.signal.id : null,
-      },
-      update: { status: IncomeReceiptStatus.RECEIVED, amount: input.amount, receivedOn },
+      create: { scheduleId: schedule.id, dueOn, status: IncomeReceiptStatus.RECEIVED, amount: input.amount, receivedOn, ...ledger },
+      update: { status: IncomeReceiptStatus.RECEIVED, amount: input.amount, receivedOn, ...ledger },
     });
     for (const line of input.lines) {
       const rule = rules.get(line.ruleId);

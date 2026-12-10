@@ -57,8 +57,11 @@ export type IncomeOccurrence = {
 };
 
 const DAY_MS = 86_400_000;
-export const MATCH_DAYS_BEFORE = 5;
+/** Days before its date a landing still matches: salaries land on time, primas and bonuses often early. */
+export const MATCH_DAYS_BEFORE: Record<IncomeKindValue, number> = { SALARY: 5, PRIMA: 20, BONUS: 20, OTHER: 20 };
 export const MATCH_DAYS_AFTER = 10;
+/** "Mark received" is offered for expected occurrences up to this many days ahead. */
+export const RECEIVE_AHEAD_DAYS = 31;
 export const MATCH_MIN_SHARE = 0.5;
 export const LATE_AFTER_DAYS = 3;
 
@@ -104,7 +107,7 @@ export function occurrenceDates(s: ScheduleLike, from: number, to: number): Date
 
 function signalFits(s: ScheduleLike, due: number, sig: IncomeSignal): boolean {
   const v = dayValue(sig.date);
-  if (v < due - MATCH_DAYS_BEFORE * DAY_MS || v > due + MATCH_DAYS_AFTER * DAY_MS) return false;
+  if (v < due - MATCH_DAYS_BEFORE[s.kind] * DAY_MS || v > due + MATCH_DAYS_AFTER * DAY_MS) return false;
   if (sig.amount < s.amount * MATCH_MIN_SHARE) return false;
   return sig.source === "transaction" ? sig.walletId === s.walletId : sig.accountId === s.accountId;
 }
@@ -261,6 +264,24 @@ export function percentToCover(need: number, amount: number, othersPercent: numb
 // ─── Display ─────────────────────────────────────────────────────────────────
 
 /** Needs the user: landed with a split to approve, or late. */
+/** An expected occurrence close enough that it may have landed without being detected. */
+export function canMarkReceived(o: IncomeOccurrence): boolean {
+  return o.status === "expected" && o.daysAway <= RECEIVE_AHEAD_DAYS;
+}
+
+/**
+ * What approving does to the income transaction (ADR-073): log one when
+ * nothing was matched; update the matched one when the amount changed;
+ * otherwise keep it. Account entries are never rewritten.
+ */
+export type LedgerEffect = { kind: "create" } | { kind: "update"; from: number } | { kind: "keep" };
+
+export function ledgerEffect(match: Pick<IncomeSignal, "source" | "amount"> | null, landed: number): LedgerEffect {
+  if (!match) return { kind: "create" };
+  if (match.source === "transaction" && Math.round(match.amount) !== Math.round(landed)) return { kind: "update", from: match.amount };
+  return { kind: "keep" };
+}
+
 export function needsAction(o: IncomeOccurrence, hasRules: boolean): boolean {
   return (o.status === "landed" && hasRules) || o.status === "late";
 }
@@ -327,7 +348,39 @@ export function declaredExpectedIncome(occurrences: IncomeOccurrence[], spending
     });
 }
 
-/** "Coming in" rows: everything in the next month, and beyond it only income that doesn't repeat monthly. */
+/**
+ * "Coming in" rows: what is still pending — everything in the next month, and
+ * beyond it only income that doesn't repeat monthly. Received and skipped
+ * ones are in History (ADR-074).
+ */
 export function comingInRows(occurrences: IncomeOccurrence[], cadenceOf: (scheduleId: string) => number | null): IncomeOccurrence[] {
-  return occurrences.filter((o) => o.daysAway <= 31 || o.status !== "expected" || cadenceOf(o.scheduleId) !== 1);
+  return occurrences.filter(
+    (o) => o.status !== "received" && o.status !== "skipped" && (o.daysAway <= 31 || o.status !== "expected" || cadenceOf(o.scheduleId) !== 1),
+  );
+}
+
+// ─── History (ADR-074) ───────────────────────────────────────────────────────
+
+export type MoveLike = { kind: "vault" | "wallet"; targetId: string; name: string; color: string | null; amount: number };
+/** One line of what a received split moved; `parts` counts the entries it took (one per expense category). */
+export type IncomeMove = MoveLike & { parts: number };
+
+/** A split's moves, one line per vault or wallet, in the order first moved. */
+export function groupMoves(moves: MoveLike[]): IncomeMove[] {
+  const byTarget = new Map<string, IncomeMove>();
+  for (const m of moves) {
+    const key = `${m.kind}:${m.targetId}`;
+    const line = byTarget.get(key);
+    if (line) {
+      line.amount += m.amount;
+      line.parts += 1;
+    } else byTarget.set(key, { ...m, parts: 1 });
+  }
+  return [...byTarget.values()];
+}
+
+/** What undoing a history row is called: its split, or just the receipt or skip. */
+export function reopenLabel(status: "received" | "skipped", moves: number): string {
+  if (status === "skipped") return "Undo skip";
+  return moves > 0 ? "Undo split" : "Undo received";
 }

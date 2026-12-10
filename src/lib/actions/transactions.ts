@@ -5,7 +5,7 @@ import { db } from "@/lib/db";
 import { TransactionSource } from "@/generated/prisma";
 import { resolveWalletId, resolveWalletFields } from "@/lib/resolve-wallet";
 
-const PATHS = ["/expenses", "/overview", "/trends", "/installments"] as const;
+const PATHS = ["/expenses", "/overview", "/trends", "/installments", "/vaults", "/income", "/loans"] as const;
 
 function revalidateAll() {
   for (const path of PATHS) revalidatePath(path);
@@ -65,11 +65,25 @@ export async function createTransaction(data: {
 /**
  * `unmarkSlots`: an own-installment "Pay all" transaction (ADR-060) — its
  * slots go back to unpaid with it. Otherwise they stay paid, unlinked.
+ *
+ * A vault move's transaction takes its vault entry with it (ADR-074): the
+ * money goes back to the wallet and out of the vault, as deleting the entry
+ * from Vaults does. An income split's record of either move goes too.
  */
 export async function deleteTransaction(id: string, opts: { unmarkSlots?: boolean } = {}) {
-  const existing = await db.transaction.findUnique({ where: { id }, select: { transferPairId: true } });
+  const existing = await db.transaction.findUnique({ where: { id }, select: { transferPairId: true, vaultEntry: { select: { id: true } } } });
+  const vaultEntryId = existing?.vaultEntry?.id;
   if (existing?.transferPairId) {
-    await db.transaction.deleteMany({ where: { transferPairId: existing.transferPairId } });
+    await db.$transaction([
+      db.incomeAllocation.deleteMany({ where: { transferPairId: existing.transferPairId } }),
+      db.transaction.deleteMany({ where: { transferPairId: existing.transferPairId } }),
+    ]);
+  } else if (vaultEntryId) {
+    await db.$transaction([
+      db.incomeAllocation.deleteMany({ where: { vaultEntryId } }),
+      db.vaultEntry.delete({ where: { id: vaultEntryId } }),
+      db.transaction.delete({ where: { id } }),
+    ]);
   } else if (opts.unmarkSlots) {
     await db.$transaction([
       db.installmentPayment.deleteMany({ where: { transactionId: id } }),

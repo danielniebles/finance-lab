@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import {
   addMonthsClamped,
   comingInRows,
+  groupMoves,
+  reopenLabel,
   buildOccurrences,
   declaredExpectedIncome,
   homeReminder,
@@ -9,6 +11,8 @@ import {
   occurrenceLabel,
   rulesError,
   splitAmounts,
+  canMarkReceived,
+  ledgerEffect,
   freePercent,
   rulesTotal,
   percentToCover,
@@ -84,6 +88,18 @@ describe("buildOccurrences", () => {
     expect(o.actual).toBe(6_545_394);
   });
 
+  it("catches a prima paid well before its day, but not a salary", () => {
+    // Real case: prima expected Dec 18 landed Dec 10 (8 days early).
+    const early = tx("p1", stored(2026, 12, 12), 6_975_100, "savings");
+    const [p] = buildOccurrences({ ...base, schedules: [prima], signals: [early], today: utc(2026, 12, 12) });
+    expect(p.status).toBe("landed");
+    const tooEarly = tx("p2", stored(2026, 11, 29), 6_975_100, "savings");
+    expect(buildOccurrences({ ...base, schedules: [prima], signals: [tooEarly], today: utc(2026, 12, 1) })[0].status).toBe("expected");
+    const earlySalary = tx("s1", stored(2026, 12, 3), 6_262_480, "daily");
+    const salary = buildOccurrences({ ...base, schedules: [nomina], signals: [earlySalary], today: utc(2026, 12, 3) });
+    expect(salary.find((o) => o.dueOn.getUTCDate() === 10)?.status).toBe("expected");
+  });
+
   it("matches an account entry on the wallet's account, not a small or far one", () => {
     const entry: IncomeSignal = { id: "e1", source: "entry", date: stored(2026, 12, 22), amount: 6_500_000, walletId: null, accountId: "bancolombia" };
     const small = tx("t2", stored(2026, 12, 20), 100_000, "savings");
@@ -157,6 +173,34 @@ describe("comingInRows", () => {
       "prima:2027-06-20",
     ]);
   });
+
+  it("leaves received and skipped ones to History", () => {
+    const receipts = [
+      { scheduleId: "prima", dueOn: new Date("2026-12-20T12:00:00Z"), status: "RECEIVED" as const, amount: 6_550_000 },
+      { scheduleId: "nomina", dueOn: new Date("2026-12-10T12:00:00Z"), status: "SKIPPED" as const, amount: null },
+    ];
+    const occ = buildOccurrences({ schedules: [prima, nomina], receipts, signals: [], from: utc(2026, 12, 1), to: utc(2027, 7, 1), today: utc(2026, 12, 8) });
+    const rows = comingInRows(occ, (id) => (id === "nomina" ? 1 : 6));
+    expect(rows.map((o) => `${o.scheduleId}:${o.dueOn.toISOString().slice(0, 10)}`)).toEqual(["prima:2027-06-20"]);
+  });
+});
+
+describe("history", () => {
+  it("groups a split's moves per vault or wallet, counting entries", () => {
+    const v = (targetId: string, amount: number) => ({ kind: "vault" as const, targetId, name: targetId, color: null, amount });
+    const moves = groupMoves([v("december", 1_310_000), v("car", 350_000), v("car", 305_000), { ...v("inv", 500_000), kind: "wallet" }]);
+    expect(moves.map((m) => [m.targetId, m.amount, m.parts])).toEqual([
+      ["december", 1_310_000, 1],
+      ["car", 655_000, 2],
+      ["inv", 500_000, 1],
+    ]);
+  });
+
+  it("names the undo by what it reverts", () => {
+    expect(reopenLabel("received", 3)).toBe("Undo split");
+    expect(reopenLabel("received", 0)).toBe("Undo received");
+    expect(reopenLabel("skipped", 0)).toBe("Undo skip");
+  });
 });
 
 describe("vault need and fill", () => {
@@ -204,5 +248,21 @@ describe("percent totals", () => {
   it("rounds away float noise", () => {
     expect(rulesTotal([{ percent: 23.1 }, { percent: 2.3 }])).toBe(25.4);
     expect(freePercent([{ percent: 23.1 }, { percent: 2.3 }])).toBe(74.6);
+  });
+});
+
+describe("marking received and the ledger", () => {
+  const occ = (status: "expected" | "late", daysAway: number) =>
+    ({ status, daysAway }) as Parameters<typeof canMarkReceived>[0];
+  it("offers Mark received for expected income up to a month ahead", () => {
+    expect(canMarkReceived(occ("expected", 8))).toBe(true);
+    expect(canMarkReceived(occ("expected", 40))).toBe(false);
+    expect(canMarkReceived(occ("late", -5))).toBe(false);
+  });
+  it("logs, updates or keeps the income transaction", () => {
+    expect(ledgerEffect(null, 6_975_100)).toEqual({ kind: "create" });
+    expect(ledgerEffect({ source: "transaction", amount: 6_262_480 }, 6_282_480)).toEqual({ kind: "update", from: 6_262_480 });
+    expect(ledgerEffect({ source: "transaction", amount: 6_282_480 }, 6_282_480)).toEqual({ kind: "keep" });
+    expect(ledgerEffect({ source: "entry", amount: 1 }, 6_282_480)).toEqual({ kind: "keep" });
   });
 });

@@ -1,6 +1,6 @@
 # Decisions
 
-> Last updated: 2026-12-09
+> Last updated: 2026-12-10
 
 ## ADR-001 — Next.js 15 App Router with async Server Components
 
@@ -665,7 +665,7 @@ Two supporting changes. `tool_choice: {type:"any"}` on the **first** model call 
 
 **Decision:** Income can be declared as an `IncomeSchedule`: name, kind (SALARY, PRIMA, BONUS, OTHER), expected amount, first expected date, the wallet it lands in, and `cadenceMonths` (null = once). Occurrences are **derived**, not stored: `firstDate + k × cadence`, until `endedOn`. An `IncomeReceipt` is stored only when something happens to one occurrence (keyed by schedule + due date): it was RECEIVED (actual amount, date, optional matched transaction/account entry) or SKIPPED. Pure rules live in `lib/income-display.ts`.
 - **Split rule.** `IncomeAllocationRule` rows on the schedule: a vault **or** a wallet and a percentage, total ≤ 100%. The rest stays free in the landing wallet. Percentages apply to the amount that actually landed, so a bigger or smaller prima scales every line.
-- **Landing.** An occurrence shows as *landed?* when a positive non-transfer transaction into its wallet, or a positive `AccountEntry` on its wallet's account, falls between 5 days before and 10 days after its date with at least half the expected amount. A match is only a suggestion. Until it is confirmed the occurrence is *expected*, then *late* 3 days after its date.
+- **Landing.** An occurrence shows as *landed?* when a positive non-transfer transaction into its wallet, or a positive `AccountEntry` on its wallet's account, falls between 5 days before (20 for primas, bonuses and other income, ADR-073) and 10 days after its date with at least half the expected amount. A match is only a suggestion. Until it is confirmed the occurrence is *expected*, then *late* 3 days after its date.
 - **Approve split.** Nothing moves by itself. Approving records the receipt and, per ticked line, a vault entry funded from the landing wallet with a linked outgoing transaction there (`VaultEntry.transactionId`, like ADR-045, but in the transfer category with `isTransfer` so it never counts as spending), or a paired wallet transfer (ADR-046). Either way the move shows in the landing wallet's ledger. Each move is linked through `IncomeAllocation` so the history shows what came from which income. The user can untick lines or change amounts, and can opt to expect the new amount from then on (updates the schedule's amount).
 - **Skip / stop.** "Not this time" records a SKIPPED receipt; later occurrences stay planned. "I don't get it anymore" sets `endedOn`; past receipts and their moves are kept.
 - **Safe to spend (ADR-067/068).** Declared schedules landing in a spending wallet replace inference: when at least one exists, expected income comes only from declared occurrences due in this period that have no receipt and no landed match; otherwise `inferExpectedIncome` stays as the fallback. Income into a non-spending wallet (the prima into savings) is never counted.
@@ -712,3 +712,24 @@ Two supporting changes. `tool_choice: {type:"any"}` on the **first** model call 
 - Deleting a vault entry deletes its earmarks (cascade). An envelope above what the balance can back is trimmed from the last in priority order when reading.
 
 **Why:** ADR-070 read one balance as a waterfall: the soonest expense took every peso, so a vault asking 87.5k for Tecno and 77.5k for SOAT showed all of it on Tecno. Envelopes make the asks, the coverage and where a deposit lands the same numbers, and each expense accrues its share over its own cycle, which keeps a buffer for price increases or a skipped month. The waterfall alternative (one level ask, filling in order) asked less at first but ran the vault to zero at every due date.
+
+---
+
+## ADR-073 — Approving income keeps the ledger in step; primas match up to 20 days early
+
+**Decision:** Extends ADR-069.
+- **Match window by kind.** A landing matches from 5 days before a salary's date, and from 20 days before a prima's, bonus's or other income's date (`MATCH_DAYS_BEFORE`), to 10 days after either.
+- **Mark received ahead.** An *expected* occurrence due within 31 days (`canMarkReceived`) can be marked received from the next-income card and from its detail (opened from "Coming in", ADR-074), not only once it is late.
+- **The income transaction.** Approving decides it with `ledgerEffect`. When nothing was matched it creates a positive transaction in the landing wallet, category "Income", with the landed amount and date, and links it to the receipt. When the matched transaction's amount differs from the landed amount, it updates that transaction's amount. A matched account entry is never rewritten. The dialog says which of these will happen before Approve.
+
+**Why:** The December prima expected on the 18th landed on the 10th and wasn't detected, and there was no way to mark an expected income as received early. "Mark received" without a match recorded the receipt but left the wallet balance short, so an income logged only through /income never reached the ledger.
+
+## ADR-074 — Income history, undoing a split, and vault moves deleted with their transaction
+
+**Decision:** Extends ADR-069/073.
+- **Rows open the occurrence.** A "Coming in" row opens that occurrence, not the schedule: an expected one shows its planned split with Mark received (within 31 days), Skip this one and Edit income; a landed or late one opens the approve dialog as before. Rows carry a chevron.
+- **History.** Received and skipped occurrences leave "Coming in" (`comingInRows`) and are listed under History: receipts due in the last 6 months or later, newest first, each with what its split moved, one line per vault or wallet (`groupMoves`).
+- **Undo.** `reopenIncome(receiptId)` deletes the split's vault entries and their transactions, its transfer pairs and the receipt, all in one transaction. The occurrence is pending again: Landed while its income transaction still matches. The income transaction stays, and an "expect this amount next time" change is not reverted. The same action undoes a skip or a receipt with no split (`reopenLabel`).
+- **Deleting a vault move's transaction deletes its vault entry.** `deleteTransaction` on a transaction linked to a `VaultEntry` deletes the entry (and its earmarks) too, like deleting the entry from Vaults deletes its transaction. Either way the income split's `IncomeAllocation` for that move goes too, and deleting a transfer leg drops the split's record of that transfer. The Expenses delete confirm says which vault loses the money and, for a split, links to Income to undo it whole.
+
+**Why:** Clicking a row opened the schedule editor, there was no record of what a split had moved, and undoing a split meant deleting its transactions from Expenses. That left each vault entry behind without its transaction: the vault kept the money, and the wallet still counted it as set aside, so neither balance came back.

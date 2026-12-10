@@ -25,6 +25,8 @@ vi.mock("@/lib/db", () => ({
     savingsAccount: { findMany: vi.fn().mockResolvedValue([]) },
     appCategory: { findUniqueOrThrow: vi.fn() },
     installmentPayment: { deleteMany: vi.fn() },
+    incomeAllocation: { deleteMany: vi.fn() },
+    vaultEntry: { delete: vi.fn() },
     $transaction: vi.fn(),
   },
 }));
@@ -55,6 +57,8 @@ const dbMock = db as unknown as {
   };
   appCategory: { findUniqueOrThrow: ReturnType<typeof vi.fn> };
   installmentPayment: { deleteMany: ReturnType<typeof vi.fn> };
+  incomeAllocation: { deleteMany: ReturnType<typeof vi.fn> };
+  vaultEntry: { delete: ReturnType<typeof vi.fn> };
   $transaction: ReturnType<typeof vi.fn>;
 };
 
@@ -165,6 +169,20 @@ describe("deleteTransaction", () => {
       where: { transferPairId: "pair-1" },
     });
     expect(dbMock.transaction.delete).not.toHaveBeenCalled();
+  });
+
+  it("takes a vault move's entry and its split record with it (ADR-074)", async () => {
+    dbMock.transaction.findUnique.mockResolvedValue({ transferPairId: null, vaultEntry: { id: "entry-1" } });
+    dbMock.incomeAllocation.deleteMany.mockReturnValue("alloc-op");
+    dbMock.vaultEntry.delete.mockReturnValue("entry-op");
+    dbMock.transaction.delete.mockReturnValue("delete-op");
+
+    await deleteTransaction("txn-move");
+
+    expect(dbMock.incomeAllocation.deleteMany).toHaveBeenCalledWith({ where: { vaultEntryId: "entry-1" } });
+    expect(dbMock.vaultEntry.delete).toHaveBeenCalledWith({ where: { id: "entry-1" } });
+    expect(dbMock.$transaction).toHaveBeenCalledWith(["alloc-op", "entry-op", "delete-op"]);
+    expect(revalidatePath).toHaveBeenCalledWith("/vaults");
   });
 
   it("with unmarkSlots, an own Pay all transaction takes its installment slots back to unpaid", async () => {

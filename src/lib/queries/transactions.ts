@@ -55,6 +55,8 @@ export type LedgerItem = {
   loanLink: string | null;
   /** Own installment slots an own "Pay all" paid through this transaction (ADR-060). */
   paidSlots: number;
+  /** The vault this transaction moved money into (and the income split it came from): deleting it takes the vault entry too (ADR-074). */
+  vaultLink: { vaultName: string; incomeName: string | null } | null;
 };
 
 export type LedgerGroup = {
@@ -99,6 +101,7 @@ type RawTransaction = {
   loan: { debtor: { name: string } } | null;
   loanPayments: { loan: { debtor: { name: string } } }[];
   _count: { installmentPayments: number };
+  vaultEntry: { vault: { name: string }; incomeAllocation: { receipt: { schedule: { name: string } } } | null } | null;
 };
 
 // Category resolution rule (ADR-030), applied everywhere a transaction's
@@ -141,6 +144,9 @@ function toLedgerItem(t: RawTransaction): LedgerItem {
     isTransfer: t.isTransfer,
     loanLink: loanLinkOf(t),
     paidSlots: t._count.installmentPayments,
+    vaultLink: t.vaultEntry
+      ? { vaultName: t.vaultEntry.vault.name, incomeName: t.vaultEntry.incomeAllocation?.receipt.schedule.name ?? null }
+      : null,
   };
 }
 
@@ -326,6 +332,9 @@ export async function getTransactionList(
       loan: { select: { debtor: { select: { name: true } } } },
       loanPayments: { take: 1, select: { loan: { select: { debtor: { select: { name: true } } } } } },
       _count: { select: { installmentPayments: true } },
+      vaultEntry: {
+        select: { vault: { select: { name: true } }, incomeAllocation: { select: { receipt: { select: { schedule: { select: { name: true } } } } } } },
+      },
     },
     orderBy: { date: "desc" },
   });

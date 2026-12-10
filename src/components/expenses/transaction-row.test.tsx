@@ -64,6 +64,7 @@ function makeItem(overrides: Partial<LedgerItem> = {}): LedgerItem {
     isTransfer: false,
     loanLink: null,
     paidSlots: 0,
+    vaultLink: null,
     ...overrides,
   };
 }
