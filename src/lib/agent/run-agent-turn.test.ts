@@ -148,6 +148,7 @@ import {
   collectTextBlocks,
   isUnbackedProposalClaim,
   stripLearnRuleNudge,
+  shouldForceToolUse,
 } from "./run-agent-turn";
 
 // ─── Fixtures ─────────────────────────────────────────────────────────────────
@@ -2082,5 +2083,28 @@ describe("collectTextBlocks", () => {
   it("works without an onTextDelta callback", () => {
     const blocks = [{ type: "text", text: "solo" }] as never;
     expect(() => collectTextBlocks(blocks)).not.toThrow();
+  });
+});
+
+// ─── shouldForceToolUse ───────────────────────────────────────────────────────
+// Forcing only the first call let a screenshot turn spend it on a read and then
+// answer "Shall I draft these?" in prose (production 2026-12-10).
+
+describe("shouldForceToolUse", () => {
+  it("never forces when not requested", () => {
+    expect(shouldForceToolUse({ requested: false, callsMade: 0, actionsTaken: 0 })).toBe(false);
+  });
+
+  it("keeps forcing after a read call while no proposal exists yet", () => {
+    expect(shouldForceToolUse({ requested: true, callsMade: 0, actionsTaken: 0 })).toBe(true);
+    expect(shouldForceToolUse({ requested: true, callsMade: 1, actionsTaken: 0 })).toBe(true);
+  });
+
+  it("stops once a proposal or auto-record exists, so the turn can end", () => {
+    expect(shouldForceToolUse({ requested: true, callsMade: 1, actionsTaken: 1 })).toBe(false);
+  });
+
+  it("stops after the cap so a read-only loop still ends", () => {
+    expect(shouldForceToolUse({ requested: true, callsMade: 3, actionsTaken: 0 })).toBe(false);
   });
 });

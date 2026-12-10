@@ -362,25 +362,38 @@ type ToolLoopArgs = {
   autoRecorded: AutoRecordedNotice[];
   onTextDelta?: (delta: string) => void;
   /**
-   * Sends `tool_choice: {type:"any"}` on the FIRST model call only, making a
-   * tool call mandatory instead of merely encouraged.
+   * Sends `tool_choice: {type:"any"}` until the turn has produced a proposal
+   * or an auto-record (see shouldForceToolUse), making a tool call mandatory
+   * instead of merely encouraged.
    *
-   * Why the first call only: forcing it on every iteration makes end_turn
-   * unreachable and the loop never terminates. One forced call is enough —
-   * it removes the specific failure mode where the model answers a machine-
-   * forwarded bank notification with prose alone (see the unbacked-claim
-   * backstop below), while leaving it free to end the turn normally after
-   * whatever tool it picks.
+   * Why not every call: forcing it after the action exists makes end_turn
+   * unreachable and the loop never terminates. Why not the first call only:
+   * the model may spend that call on a read (get_categories) and then answer
+   * with prose — for a card screenshot, a table plus "Shall I draft these?"
+   * (production 2026-12-10). Capped at MAX_FORCED_TOOL_CALLS so a model that
+   * only ever reads still ends the turn.
    *
-   * Only safe for inputs whose turn is definitionally a tool call. A
-   * forwarded bank notification qualifies: prompt.ts already states such a
-   * message is self-contained and must produce exactly one card, with the
-   * category edited on the card rather than asked about. Do NOT set this for
+   * Only safe for inputs whose turn is definitionally a tool call: a
+   * forwarded bank notification or a card screenshot, which prompt.ts
+   * defines as producing a card with no question first. Do NOT set this for
    * free-form chat, where "thanks" or a follow-up question would be forced
    * into a spurious tool call.
    */
   forceInitialToolUse?: boolean;
 };
+
+const MAX_FORCED_TOOL_CALLS = 3;
+
+/** Whether the next model call in a forced-tool turn must call a tool. */
+export function shouldForceToolUse(args: {
+  requested: boolean;
+  /** Model calls already made this turn. */
+  callsMade: number;
+  /** Proposals + auto-records produced so far this turn. */
+  actionsTaken: number;
+}): boolean {
+  return args.requested && args.actionsTaken === 0 && args.callsMade < MAX_FORCED_TOOL_CALLS;
+}
 
 async function runToolLoop(args: ToolLoopArgs): Promise<{ text: string; lastTool: string | null }> {
   const { systemPrompt, messages, channel, proposals, autoRecorded, onTextDelta } = args;
@@ -389,7 +402,11 @@ async function runToolLoop(args: ToolLoopArgs): Promise<{ text: string; lastTool
   let iteration = 0;
 
   while (true) {
-    const forceToolUse = args.forceInitialToolUse === true && iteration === 0;
+    const forceToolUse = shouldForceToolUse({
+      requested: args.forceInitialToolUse === true,
+      callsMade: iteration,
+      actionsTaken: proposals.length + autoRecorded.length,
+    });
     iteration++;
 
     const res = await anthropic.messages.create({

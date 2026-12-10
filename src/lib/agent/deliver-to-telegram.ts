@@ -245,7 +245,7 @@ export async function runImageTurnAndDeliverToTelegram(
 ): Promise<void> {
   const chatId = process.env.TELEGRAM_ALLOWED_CHAT_ID as string;
   const channel = opts?.channel ?? "telegram";
-  const instruction = opts?.instruction ?? "Extract the information from this image.";
+  const instruction = opts?.instruction ?? "Draft what this screenshot shows for my approval.";
 
   await sendMessage(chatId, "📸 Reading the screenshot…");
 
@@ -264,10 +264,15 @@ export async function runImageTurnAndDeliverToTelegram(
     ],
   };
 
+  // A screenshot is machine input like a forwarded notification: prompt.ts
+  // defines it as producing a card in this turn, never a "Shall I draft
+  // these?" question (production 2026-11-27 and 2026-12-10, where the prompt
+  // rule alone did not stop it). Force the tool call.
   const result = await runAgentTurn({
     messages: [...history, incomingMessage],
     context: undefined,
     channel: "telegram",
+    forceInitialToolUse: true,
   });
 
   await deliverResultToTelegram(chatId, channel, result);

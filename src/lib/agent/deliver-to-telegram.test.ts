@@ -205,6 +205,14 @@ describe("runImageTurnAndDeliverToTelegram", () => {
     );
   });
 
+  it("forces a tool call so a screenshot is drafted, never answered with a question", async () => {
+    await runImageTurnAndDeliverToTelegram(IMAGE);
+
+    expect(runAgentTurnMock).toHaveBeenCalledWith(
+      expect.objectContaining({ forceInitialToolUse: true }),
+    );
+  });
+
   it("delivers the agent's text reply to Telegram like the text path", async () => {
     await runImageTurnAndDeliverToTelegram(IMAGE);
 
