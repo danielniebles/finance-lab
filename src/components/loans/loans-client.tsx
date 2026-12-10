@@ -56,7 +56,7 @@ export function LoansClient({ accounts, debtors, mode, debtorId }: Props) {
   if (mode === "transfer") {
     return (
       <>
-        <Button variant="outline" size="lg" className="gap-1.5 max-sm:flex-1" onClick={() => setOpen("transfer")}>
+        <Button variant="outline" size="lg" className="gap-1.5 max-lg:flex-1" onClick={() => setOpen("transfer")}>
           <ArrowRightLeft className="size-4" />
           Transfer
         </Button>

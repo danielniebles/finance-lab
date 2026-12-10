@@ -27,10 +27,10 @@ type Props = {
   formContext: RecurringFormContext;
 };
 
-// date · expense · status · total · covered · set aside · chevron. Phones: two
+// date · expense · status · total · covered · set aside · chevron. Below lg (phones, tablets): two
 // columns, the rest wraps under the name.
 const ROW_GRID =
-  "grid grid-cols-[3.5rem_minmax(0,1fr)] items-center gap-x-4 gap-y-2 px-4 py-3 sm:grid-cols-[3.5rem_minmax(0,1.4fr)_minmax(7rem,auto)_minmax(7rem,0.8fr)_minmax(9rem,1.2fr)_minmax(7rem,0.8fr)_1rem] sm:px-5";
+  "grid grid-cols-[3.5rem_minmax(0,1fr)] items-center gap-x-4 gap-y-2 px-4 py-3 lg:grid-cols-[3.5rem_minmax(0,1.4fr)_minmax(7rem,auto)_minmax(7rem,0.8fr)_minmax(9rem,1.2fr)_minmax(7rem,0.8fr)_1rem] sm:px-5";
 const HEAD = "font-heading text-xs font-semibold uppercase tracking-wider text-muted-foreground";
 
 // ─── Row ──────────────────────────────────────────────────────────────────────
@@ -72,22 +72,22 @@ function RecurringRow({ item, onOpen }: { item: RecurringExpenseRow; onOpen: () 
         <span className="flex min-w-0 flex-col gap-0.5">
           <span className="flex items-baseline justify-between gap-3">
             <span className="truncate font-semibold">{item.name}</span>
-            <Money value={item.estimatedAmount} className="shrink-0 sm:hidden" />
+            <Money value={item.estimatedAmount} className="shrink-0 lg:hidden" />
           </span>
           <span className="truncate text-xs text-muted-foreground">{meta.join(" · ")}</span>
         </span>
-        <span className="max-sm:col-start-2">
+        <span className="max-lg:col-start-2">
           <StatusChip tone={toneForRecurringStatus(item.status)}>{statusLabel(item)}</StatusChip>
         </span>
-        <Money value={item.estimatedAmount} className="text-right max-sm:hidden" />
-        <span className="max-sm:col-start-2">
+        <Money value={item.estimatedAmount} className="text-right max-lg:hidden" />
+        <span className="max-lg:col-start-2">
           <CoverageCell item={item} />
         </span>
-        <span className="text-right max-sm:col-start-2 max-sm:text-left">
+        <span className="text-right max-lg:col-start-2 max-lg:text-left">
           <Money value={item.setAsideThisMonth} />
           <span className="text-xs text-muted-foreground">/mo</span>
         </span>
-        <ChevronRight className="size-4 text-muted-foreground max-sm:hidden" aria-hidden="true" />
+        <ChevronRight className="size-4 text-muted-foreground max-lg:hidden" aria-hidden="true" />
       </button>
     </li>
   );
@@ -141,7 +141,7 @@ export function RecurringList({ recurringData, recurringVaults, formContext }: P
         </div>
       ) : (
         <div className="overflow-hidden rounded-2xl border border-border/60 bg-card">
-          <div className={cn(ROW_GRID, "bg-muted/40 py-2.5 max-sm:hidden")} aria-hidden="true">
+          <div className={cn(ROW_GRID, "bg-muted/40 py-2.5 max-lg:hidden")} aria-hidden="true">
             <span />
             <span className={HEAD}>Expense</span>
             <span className={HEAD}>Status</span>

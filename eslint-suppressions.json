@@ -12,14 +12,6 @@
       "count": 1
     }
   },
-  "src/components/expenses/period-selector.tsx": {
-    "complexity": {
-      "count": 1
-    },
-    "sonarjs/cognitive-complexity": {
-      "count": 1
-    }
-  },
   "src/components/installments/installments-dashboard.tsx": {
     "max-lines-per-function": {
       "count": 1

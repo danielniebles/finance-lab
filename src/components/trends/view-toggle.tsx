@@ -12,14 +12,14 @@ export function TrendsViewToggle({ current, walletId, period }: { current: Trend
     return `/trends?${params.toString()}`;
   };
   return (
-    <nav aria-label="Trends view" className="flex items-center gap-1 rounded-lg border border-border/60 bg-card p-0.5 max-sm:flex-1">
+    <nav aria-label="Trends view" className="flex items-center gap-1 rounded-lg border border-border/60 bg-card p-0.5 max-lg:flex-1">
       {(["pace", "months"] as const).map((view) => (
         <Link
           key={view}
           href={href(view)}
           aria-current={current === view ? "page" : undefined}
           className={cn(
-            "rounded-md px-3 py-1 text-center text-xs font-medium capitalize transition-colors max-sm:flex-1 max-sm:py-1.5",
+            "rounded-md px-3 py-1 text-center text-xs font-medium capitalize transition-colors max-lg:flex-1 max-lg:py-1.5",
             current === view ? "bg-muted text-foreground" : "text-muted-foreground hover:text-foreground",
           )}
         >

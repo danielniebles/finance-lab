@@ -26,7 +26,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       <AddTransactionProvider data={addTransactionData}>
         <SidebarProvider>
           <AppSidebar />
-          <SidebarInset>
+          <SidebarInset className="min-w-0">
             <header className="flex h-13 shrink-0 items-center gap-3 border-b border-border/60 px-5 backdrop-blur-sm">
               <SidebarTrigger className="-ml-1 hidden text-muted-foreground hover:text-foreground md:inline-flex" />
               <div className="hidden h-4 w-px bg-border md:block" />

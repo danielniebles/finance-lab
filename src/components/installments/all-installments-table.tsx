@@ -18,7 +18,7 @@ type Props = {
 } & Partial<FormData>;
 
 const ROW_GRID =
-  "grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-2 px-4 py-3 sm:grid-cols-[minmax(160px,1.6fr)_repeat(2,minmax(96px,1fr))_minmax(120px,1.1fr)_minmax(96px,1fr)]";
+  "grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-2 px-4 py-3 lg:grid-cols-[minmax(160px,1.6fr)_repeat(2,minmax(96px,1fr))_minmax(120px,1.1fr)_minmax(96px,1fr)]";
 const HEAD = "font-heading text-xs font-semibold uppercase tracking-wider text-muted-foreground";
 
 function endsLabel(d: Date): string {
@@ -27,7 +27,7 @@ function endsLabel(d: Date): string {
 
 // One row per installment, same layout at every width (no separate mobile
 // markup): name / card dot · rate · ends · Total · Monthly · progress ·
-// Remaining. On phones Total and Monthly drop out and progress wraps under
+// Remaining. Below lg (phones, tablets) Total and Monthly drop out and progress wraps under
 // the name. Clicking opens the edit form, as before.
 function InstallmentRowItem({ inst, formCards, formDebtors, formAccounts }: { inst: InstallmentRow } & FormData) {
   const [open, setOpen] = useState(false);
@@ -64,12 +64,12 @@ function InstallmentRowItem({ inst, formCards, formDebtors, formAccounts }: { in
             <span className="truncate">· {meta.join(" · ")}</span>
           </span>
         </span>
-        <Money value={inst.totalAmount} className="text-right max-sm:hidden" />
-        <span className="text-right text-muted-foreground max-sm:hidden">
+        <Money value={inst.totalAmount} className="text-right max-lg:hidden" />
+        <span className="text-right text-muted-foreground max-lg:hidden">
           <Money value={inst.monthlyAmount} />
           {inst.monthlyInterestRate != null && <span className="ml-1 text-xs">+int</span>}
         </span>
-        <span className="flex items-center gap-2 max-sm:order-last max-sm:col-span-2">
+        <span className="flex items-center gap-2 max-lg:order-last max-lg:col-span-2">
           <Meter label={`${inst.description} payments made`} value={pct} max={100} tone={finished ? "positive" : "info"} size="sm" />
           <span className="w-10 shrink-0 text-right font-mono text-xs tabular-nums text-muted-foreground">
             {inst.installmentsPaid}/{inst.numInstallments}
@@ -77,8 +77,8 @@ function InstallmentRowItem({ inst, formCards, formDebtors, formAccounts }: { in
         </span>
         <span className="flex flex-col items-end gap-0.5 text-right">
           {finished ? <StatusChip tone="positive">Finished</StatusChip> : <Money value={inst.remaining} className="font-semibold" />}
-          {/* Phones drop the Total column, so show the total under Remaining. */}
-          <span className="text-xs text-muted-foreground sm:hidden">
+          {/* Below lg we drop the Total column, so show the total under Remaining. */}
+          <span className="text-xs text-muted-foreground lg:hidden">
             of <Money value={inst.totalAmount} />
           </span>
         </span>
@@ -140,7 +140,7 @@ export function AllInstallmentsTable({
         </p>
       ) : (
         <div className="overflow-hidden rounded-2xl border border-border/60 bg-card">
-          <div className={cn(ROW_GRID, "bg-muted/40 py-2.5 max-sm:hidden")}>
+          <div className={cn(ROW_GRID, "bg-muted/40 py-2.5 max-lg:hidden")}>
             <span className={HEAD}>Item</span>
             <span className={cn(HEAD, "text-right")}>Total</span>
             <span className={cn(HEAD, "text-right")}>Monthly</span>

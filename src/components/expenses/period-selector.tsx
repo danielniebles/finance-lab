@@ -29,6 +29,26 @@ function periodRangeLabel(month: number, year: number, startDay: number): string
 
 type MonthEntry = { month: number; year: number; status?: string };
 
+/**
+ * Prev/next within the available months. When the selected month has no data
+ * (not in the list), the nearest available months on either side, so
+ * navigation is never locked.
+ */
+function neighbourMonths(
+  availableMonths: MonthEntry[],
+  selectedMonth: number,
+  selectedYear: number,
+): { prev: MonthEntry | null; next: MonthEntry | null } {
+  const idx = availableMonths.findIndex((m) => m.month === selectedMonth && m.year === selectedYear);
+  if (idx >= 0) {
+    return { prev: availableMonths[idx - 1] ?? null, next: availableMonths[idx + 1] ?? null };
+  }
+  const sel = selectedYear * 12 + selectedMonth;
+  const before = availableMonths.filter((m) => m.year * 12 + m.month < sel);
+  const after = availableMonths.filter((m) => m.year * 12 + m.month > sel);
+  return { prev: before.at(-1) ?? null, next: after[0] ?? null };
+}
+
 export function PeriodSelector({
   selectedMonth,
   selectedYear,
@@ -47,28 +67,9 @@ export function PeriodSelector({
   const isCurrentMonth =
     selectedMonth === current.month && selectedYear === current.year;
 
-  // Find prev/next within the imported months list when available.
-  // When the selected month has no data (not in the list), find the nearest
-  // available months on either side so navigation is never locked.
-  let prevEntry: MonthEntry | null = null;
-  let nextEntry: MonthEntry | null = null;
-
-  if (availableMonths) {
-    const currentIdx = availableMonths.findIndex(
-      (m) => m.month === selectedMonth && m.year === selectedYear
-    );
-    if (currentIdx >= 0) {
-      prevEntry = currentIdx > 0 ? availableMonths[currentIdx - 1] : null;
-      nextEntry = currentIdx < availableMonths.length - 1 ? availableMonths[currentIdx + 1] : null;
-    } else {
-      // Selected month not in list — find nearest neighbours by ordinal
-      const sel = selectedYear * 12 + selectedMonth;
-      const before = availableMonths.filter((m) => m.year * 12 + m.month < sel);
-      const after  = availableMonths.filter((m) => m.year * 12 + m.month > sel);
-      prevEntry = before.length > 0 ? before[before.length - 1] : null;
-      nextEntry = after.length  > 0 ? after[0] : null;
-    }
-  }
+  const { prev: prevEntry, next: nextEntry } = availableMonths
+    ? neighbourMonths(availableMonths, selectedMonth, selectedYear)
+    : { prev: null, next: null };
 
   // Preserve every other param (view, walletId, groupBy, category, type,
   // search) — changing month must never reset the current view/filters.
@@ -95,15 +96,15 @@ export function PeriodSelector({
 
   return (
     // Fills the controls row on phones; a fixed width beside the header
-    // action from sm up.
-    <div className="flex items-center gap-2 max-sm:flex-1 sm:w-80">
+    // action from lg up.
+    <div className="flex items-center gap-2 max-lg:flex-1 lg:w-80">
       <Button
         variant="outline"
         size="icon-lg"
         className="shrink-0"
         aria-label="Previous month"
         disabled={!hasPrev}
-        onClick={() => availableMonths && prevEntry ? navigate(prevEntry) : navigateDelta(-1)}
+        onClick={() => prevEntry ? navigate(prevEntry) : navigateDelta(-1)}
       >
         <ChevronLeft className="size-5" />
       </Button>
@@ -130,7 +131,7 @@ export function PeriodSelector({
         className="shrink-0"
         aria-label="Next month"
         disabled={!hasNext}
-        onClick={() => availableMonths && nextEntry ? navigate(nextEntry) : navigateDelta(1)}
+        onClick={() => nextEntry ? navigate(nextEntry) : navigateDelta(1)}
       >
         <ChevronRight className="size-5" />
       </Button>

@@ -26,11 +26,11 @@ export function MonthNav({
 
   return (
     // Stretches across the controls row on phones (PageHeader).
-    <div className="flex items-center gap-2 max-sm:flex-1">
+    <div className="flex items-center gap-2 max-lg:flex-1">
       <Button variant="outline" size="icon-lg" aria-label="Previous month" onClick={() => navigate(-1)}>
         <ChevronLeft className="size-5" />
       </Button>
-      <span className="min-w-0 flex-1 text-center font-heading text-sm font-semibold sm:w-36 sm:flex-none">
+      <span className="min-w-0 flex-1 text-center font-heading text-sm font-semibold lg:w-36 lg:flex-none">
         {MONTH_NAMES[month - 1]} {year}
       </span>
       <Button variant="outline" size="icon-lg" aria-label="Next month" onClick={() => navigate(1)}>
