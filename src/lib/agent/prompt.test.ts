@@ -54,4 +54,10 @@ describe("buildSystemPrompt — card-screenshot batch ingestion (ADR-034)", () =
     expect(prompt).toContain("exactly ONE propose_add_transactions_batch call");
     expect(prompt).toContain("Do not ask per-row clarifying questions");
   });
+
+  it("drafts the batch in the same turn as the image, without asking first or repeating the rows", () => {
+    expect(prompt).toContain("in the SAME turn the image arrives");
+    expect(prompt).toContain('never first list the rows as a table and ask "Shall I draft these?"');
+    expect(prompt).toContain("do not repeat the rows as a table");
+  });
 });
