@@ -87,7 +87,7 @@ export function computeVaultMetrics(
 
   if (vault.goalType === "RECURRING") {
     // The caller already netted the balance per expense (vaultCoverage in
-    // vault-allocation.ts, ADR-070): what's still needed this month.
+    // vault-allocation.ts, ADR-072): what's still needed this month.
     return {
       balance,
       remaining: 0,

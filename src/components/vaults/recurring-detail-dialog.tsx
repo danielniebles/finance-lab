@@ -143,7 +143,7 @@ function DetailFooter({
   if (confirmingSkip) {
     const next = rollCycle(new Date(expense.nextDueDate), expense.cadenceMonths);
     return (
-      <FormFooter hint={errorHint ?? `Moves it to ${dueLabel(next)} without a payment.`}>
+      <FormFooter hint={errorHint ?? `Moves it to ${dueLabel(next)} without a payment. Its envelope keeps what it holds.`}>
         <Button type="button" variant="outline" onClick={() => setConfirmingSkip(false)} disabled={pending}>
           Cancel
         </Button>
@@ -182,12 +182,14 @@ function PriorityControls({
 }) {
   return (
     <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border/60 pt-3">
-      <span className="text-sm">
-        Covered{" "}
-        <span className="font-mono tabular-nums">
-          {place.place} of {place.of}
-        </span>{" "}
-        <span className="text-muted-foreground">in the vault</span>
+      <span className="flex flex-col text-sm">
+        <span>
+          Priority{" "}
+          <span className="font-mono tabular-nums">
+            {place.place} of {place.of}
+          </span>
+        </span>
+        <span className="text-xs text-muted-foreground">Gets extra money first, gives it up last</span>
       </span>
       <span className="flex gap-2">
         <Button type="button" variant="outline" size="sm" disabled={disabled || place.place === 1} onClick={() => onMove("up")}>

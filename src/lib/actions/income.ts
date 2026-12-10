@@ -6,6 +6,7 @@ import { IncomeKind, IncomeReceiptStatus, TransactionSource, type Prisma } from 
 import { parseISODate } from "@/lib/form-format";
 import { rulesError } from "@/lib/income-display";
 import { fundingChunks } from "@/lib/vault-allocation";
+import { loadVaultEnvelopes } from "@/lib/queries/vault-envelopes";
 
 // Declared income (ADR-069). Nothing here moves money unless the user
 // approved a split: approveIncome writes the receipt and, per approved line,
@@ -152,25 +153,14 @@ class SplitError extends Error {}
 /**
  * A vault line leaves the landing wallet as a real expense, like a
  * wallet-funded contribution (ADR-045): the money counts as spent when it is
- * set aside. It is recorded under the category of the recurring expenses it
- * ends up covering, one entry per category, and anything else under the
- * vault's funding category (ADR-070).
+ * set aside. It fills the vault's expense envelopes like any deposit
+ * (ADR-072) and is recorded under each envelope's expense category, one
+ * entry per category, and anything else under the vault's funding category
+ * (ADR-070).
  */
 async function moveToVault(tx: Tx, { receiptId, targetId: vaultId, amount, date }: Move, from: Landing) {
-  const vault = await tx.vault.findUniqueOrThrow({
-    where: { id: vaultId },
-    select: {
-      name: true,
-      fundingCategoryId: true,
-      entries: { select: { amount: true } },
-      recurringExpenses: {
-        where: { active: true },
-        select: { id: true, name: true, estimatedAmount: true, nextDueDate: true, vaultPriority: true, appCategoryId: true },
-      },
-    },
-  });
-  const balance = vault.entries.reduce((s, e) => s + e.amount, 0);
-  const chunks = fundingChunks(balance, amount, vault.recurringExpenses, vault.fundingCategoryId);
+  const { vault, lines } = await loadVaultEnvelopes(tx, vaultId);
+  const chunks = fundingChunks(amount, lines, vault.fundingCategoryId);
   if (chunks.some((c) => !c.categoryId)) {
     throw new SplitError(`Pick a funding category for the ${vault.name} vault (Vaults › edit) so its share can be recorded.`);
   }
@@ -195,6 +185,7 @@ async function moveToVault(tx: Tx, { receiptId, targetId: vaultId, amount, date 
         sourceAccountId: from.accountId,
         sourceWalletId: from.id,
         transactionId: transaction.id,
+        earmarks: { create: chunk.earmarks.map((e) => ({ recurringExpenseId: e.id, amount: e.amount })) },
       },
     });
     await tx.incomeAllocation.create({ data: { receiptId, amount: chunk.amount, vaultEntryId: entry.id } });

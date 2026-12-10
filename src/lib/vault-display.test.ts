@@ -103,7 +103,7 @@ describe("deadlinePlan", () => {
 });
 
 describe("showsCoverage", () => {
-  const line = { id: "a", name: "A", estimatedAmount: 1, nextDueDate: new Date(), vaultPriority: null, covered: 0, setAside: 0 };
+  const line = { id: "a", name: "A", estimatedAmount: 1, nextDueDate: new Date(), vaultPriority: null, appCategoryId: null, earmarked: 0, receivedThisMonth: 0, own: 0, covered: 0, setAside: 0, stillNeeded: 0 };
   it("only for sinking funds shared by 2+ expenses", () => {
     expect(showsCoverage(vault({ coverage: [line, { ...line, id: "b" }] }))).toBe(true);
     expect(showsCoverage(vault({ coverage: [line] }))).toBe(false);

@@ -676,6 +676,8 @@ Two supporting changes. `tool_choice: {type:"any"}` on the **first** model call 
 
 ## ADR-070 — A sinking fund's balance covers its expenses in order; split moves count as spending
 
+> Coverage and the monthly ask are superseded by ADR-072 (per-expense envelopes). Skip cycle, the pay warning, the funding category and split moves as spending still stand.
+
 **Decision:** Pure rules in `lib/vault-allocation.ts`.
 - **Coverage.** A vault's balance fills its active recurring expenses one at a time, each up to its estimated amount, in coverage order: `RecurringExpense.vaultPriority` first (lower first, set by "Cover first" / move down in the expense dialog, `moveRecurringPriority`), then soonest due. Nothing is stored per expense: it is a reading of the balance, so reordering, skipping or paying changes it at once. Moving an expense to another vault clears its priority.
 - **Monthly ask.** Per expense, `(estimated − covered) / monthsUntilDue`, with `covered` taken from the balance at the start of the financial month (before this month's deposits) so depositing the ask doesn't move it. A RECURRING vault's `requiredThisMonth` is the sum of those asks minus this month's deposits (`vaultCoverage`), and it is Underfunded while that is above 0. Replaces "sum of set-asides − balance", which let a vault holding one month's share ask for nothing the next month. A recurring expense is Funded when its own share covers it, no longer when the whole vault balance does.
@@ -695,3 +697,18 @@ Two supporting changes. `tool_choice: {type:"any"}` on the **first** model call 
 - **Not modelled yet (Nu):** the first slot has no interest when the purchase falls inside its billing period, and the second slot carries interest from the purchase date. Both need a purchase date, which isn't stored.
 
 **Why:** Slots never matched the statement to the peso. Checked against Falabella's Cuota Javier (Dec: 160.956,31; Jan: 157.384,12): the implied daily rate is identical across a 31-day and a 30-day period, so issuers charge interest by day, not as a flat monthly rate. Consequence: the amount of a slot already paid changes slightly once this rule applies. Unmarking an older paid slot takes back the new amount, not the amount it was paid with, so a linked loan or transaction can be off by a few hundred pesos.
+
+---
+
+## ADR-072 — Each recurring expense has its own envelope in its vault
+
+**Decision:** Supersedes ADR-070's coverage and monthly ask. Every vault entry writes `VaultEarmark` rows: the part of it that goes into (+) or out of (−) one recurring expense's envelope. An expense's envelope in its funding vault is the sum of its earmarks there. Pure rules in `lib/vault-allocation.ts`, loading and writing in `lib/queries/vault-envelopes.ts`.
+- **Monthly ask.** Per expense, `(estimated − covered at the start of the month) / monthsUntilDue`. "Start of the month" is today's coverage minus this month's deposits into the envelope, so depositing the ask doesn't move it. A RECURRING vault's `requiredThisMonth` is the sum of what each ask still lacks.
+- **Deposits** (wallet contribution, notional contribution, income split, Advisor): first each expense's pending ask, side by side, pro rata when the deposit is short. Then the rest in priority order, each up to its amount. Anything beyond that stays unassigned.
+- **Withdrawals.** Paying an expense from its vault takes from its own envelope, then unassigned money, then the other envelopes from the last in priority order; the pay dialog names whoever ends short (`shortfallsAfterPaying`). A plain withdrawal starts at unassigned money.
+- **Unassigned money** (balances from before envelopes, deposits above every need, an envelope above a lowered estimate, money of an expense deleted, paused or moved to another vault) covers expenses in priority order when reading the vault, until it is spent. No backfill: existing balances read exactly as under ADR-070.
+- **Priority** (`vaultPriority`, then soonest due) decides who gets extra money first and who gives it up last. Reordering moves no money.
+- **Skip cycle** keeps the envelope; its next asks shrink by what it already holds.
+- Deleting a vault entry deletes its earmarks (cascade). An envelope above what the balance can back is trimmed from the last in priority order when reading.
+
+**Why:** ADR-070 read one balance as a waterfall: the soonest expense took every peso, so a vault asking 87.5k for Tecno and 77.5k for SOAT showed all of it on Tecno. Envelopes make the asks, the coverage and where a deposit lands the same numbers, and each expense accrues its share over its own cycle, which keeps a buffer for price increases or a skipped month. The waterfall alternative (one level ask, filling in order) asked less at first but ran the vault to zero at every due date.

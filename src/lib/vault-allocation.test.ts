@@ -1,134 +1,242 @@
 import { describe, expect, it } from "vitest";
 import {
-  allocateBalance,
+  envelopeTotals,
   fundingChunks,
+  readEnvelopes,
   reprioritize,
   shortfallsAfterPaying,
-  uncoveredSetAside,
+  splitDeposit,
+  splitWithdrawal,
   vaultCoverage,
-  type CoverageItem,
+  type EnvelopeItem,
 } from "./vault-allocation";
 
 const day = (iso: string) => new Date(`${iso}T12:00:00`);
+const dec = { month: 12, year: 2026 };
 
-const skin: CoverageItem & { appCategoryId: string | null } = {
-  id: "skin",
-  name: "Skin care",
-  estimatedAmount: 375_000,
-  nextDueDate: day("2026-12-19"),
+const item = (id: string, estimatedAmount: number, due: string, extra: Partial<EnvelopeItem> = {}): EnvelopeItem => ({
+  id,
+  name: id,
+  estimatedAmount,
+  nextDueDate: day(due),
   vaultPriority: null,
-  appCategoryId: "care",
-};
-const botox: CoverageItem & { appCategoryId: string | null } = {
-  id: "botox",
-  name: "Botox",
-  estimatedAmount: 1_650_000,
-  nextDueDate: day("2026-12-30"),
-  vaultPriority: null,
-  appCategoryId: "care",
-};
+  earmarked: 0,
+  receivedThisMonth: 0,
+  ...extra,
+});
 
-describe("allocateBalance", () => {
-  it("fills the soonest due first, each up to its amount", () => {
-    const out = allocateBalance(775_000, [botox, skin]);
-    expect(out.map((i) => [i.id, i.covered])).toEqual([
-      ["skin", 375_000],
-      ["botox", 400_000],
-    ]);
-  });
+// Car expenses: Tecno due in March (4 months), SOAT in August (9 months).
+const tecno = item("tecno", 350_000, "2027-03-25");
+const soat = item("soat", 697_400, "2027-08-20");
 
-  it("puts a manual priority ahead of due dates", () => {
-    const out = allocateBalance(775_000, [skin, { ...botox, vaultPriority: 0 }]);
-    expect(out.map((i) => [i.id, i.covered])).toEqual([
-      ["botox", 775_000],
-      ["skin", 0],
-    ]);
-  });
-
-  it("covers nothing with a negative balance", () => {
-    expect(allocateBalance(-10, [skin]).map((i) => i.covered)).toEqual([0]);
+describe("envelopeTotals", () => {
+  it("sums every earmark and this month's deposits apart", () => {
+    const out = envelopeTotals(
+      [
+        { amount: 100_000, date: day("2026-11-05") },
+        { amount: 80_000, date: day("2026-12-03") },
+        { amount: -50_000, date: day("2026-12-10") },
+      ],
+      dec,
+    );
+    expect(out).toEqual({ earmarked: 130_000, receivedThisMonth: 80_000 });
   });
 });
 
-describe("uncoveredSetAside", () => {
-  it("spreads only the uncovered part over the months left", () => {
-    // Due in March: Dec, Jan, Feb, Mar = 4 months.
-    const item = { estimatedAmount: 400_000, nextDueDate: day("2027-03-10"), covered: 0 };
-    expect(uncoveredSetAside(item, 12, 2026)).toBe(100_000);
-    expect(uncoveredSetAside({ ...item, covered: 200_000 }, 12, 2026)).toBe(50_000);
-    expect(uncoveredSetAside({ ...item, covered: 500_000 }, 12, 2026)).toBe(0);
+describe("readEnvelopes", () => {
+  it("gives each expense its own envelope", () => {
+    const { lines, unassigned } = readEnvelopes(300_000, [
+      { ...tecno, earmarked: 175_000 },
+      { ...soat, earmarked: 125_000 },
+    ]);
+    expect(lines.map((l) => [l.id, l.own, l.covered])).toEqual([
+      ["tecno", 175_000, 175_000],
+      ["soat", 125_000, 125_000],
+    ]);
+    expect(unassigned).toBe(0);
+  });
+
+  it("lets unassigned money cover in coverage order", () => {
+    const { lines, unassigned } = readEnvelopes(500_000, [tecno, soat]);
+    expect(lines.map((l) => [l.id, l.own, l.covered])).toEqual([
+      ["tecno", 0, 350_000],
+      ["soat", 0, 150_000],
+    ]);
+    expect(unassigned).toBe(500_000);
+  });
+
+  it("caps an envelope at its amount and frees the rest", () => {
+    const { lines, unassigned } = readEnvelopes(400_000, [{ ...tecno, earmarked: 400_000 }, soat]);
+    expect(lines.map((l) => [l.id, l.own, l.covered])).toEqual([
+      ["tecno", 350_000, 350_000],
+      ["soat", 0, 50_000],
+    ]);
+    expect(unassigned).toBe(50_000);
+  });
+
+  it("trims the last envelopes when the balance can't back them", () => {
+    const { lines } = readEnvelopes(200_000, [
+      { ...tecno, earmarked: 150_000 },
+      { ...soat, earmarked: 150_000 },
+    ]);
+    expect(lines.map((l) => l.own)).toEqual([150_000, 50_000]);
   });
 });
 
 describe("vaultCoverage", () => {
-  const soat: CoverageItem = { id: "soat", name: "SOAT", estimatedAmount: 900_000, nextDueDate: day("2027-08-20"), vaultPriority: null };
-  const dec = { month: 12, year: 2026 };
-
-  it("asks the uncovered part spread to the due date", () => {
-    const out = vaultCoverage(0, 0, [soat], dec);
-    expect(out.lines[0].setAside).toBe(100_000); // Dec..Aug = 9 months
-    expect(out.stillNeeded).toBe(100_000);
+  it("asks each expense its uncovered part spread to its due date", () => {
+    const out = vaultCoverage(0, [tecno, soat], dec);
+    expect(out.lines.map((l) => [l.id, l.setAside])).toEqual([
+      ["tecno", 87_500],
+      ["soat", 697_400 / 9],
+    ]);
+    expect(out.stillNeeded).toBeCloseTo(87_500 + 697_400 / 9);
   });
 
   it("keeps the ask fixed once this month's deposit is in", () => {
-    const out = vaultCoverage(100_000, 100_000, [soat], dec);
-    expect(out.lines[0].setAside).toBe(100_000);
-    expect(out.lines[0].covered).toBe(100_000);
-    expect(out.stillNeeded).toBe(0);
+    const out = vaultCoverage(87_500, [{ ...tecno, earmarked: 87_500, receivedThisMonth: 87_500 }, soat], dec);
+    expect(out.lines[0].setAside).toBe(87_500);
+    expect(out.lines[0].stillNeeded).toBe(0);
+    expect(out.stillNeeded).toBeCloseTo(697_400 / 9);
   });
 
-  it("asks less when the vault already held money at the start", () => {
-    expect(vaultCoverage(450_000, 0, [soat], dec).stillNeeded).toBe(50_000);
+  it("asks less for what the envelope held at the start of the month", () => {
+    const out = vaultCoverage(175_000, [{ ...tecno, earmarked: 175_000 }], dec);
+    expect(out.lines[0].setAside).toBe(43_750);
+  });
+});
+
+describe("splitDeposit", () => {
+  const lines = (balance: number, items: EnvelopeItem[]) => vaultCoverage(balance, items, dec).lines;
+
+  it("fills every expense's ask side by side", () => {
+    const { byExpense, unassigned } = splitDeposit(87_500 + 697_400 / 9, lines(0, [tecno, soat]));
+    expect(byExpense.get("tecno")).toBeCloseTo(87_500);
+    expect(byExpense.get("soat")).toBeCloseTo(697_400 / 9);
+    expect(unassigned).toBe(0);
+  });
+
+  it("shares a short deposit in proportion to each ask", () => {
+    const total = 87_500 + 697_400 / 9;
+    const { byExpense } = splitDeposit(total / 2, lines(0, [tecno, soat]));
+    expect(byExpense.get("tecno")).toBeCloseTo(87_500 / 2);
+    expect(byExpense.get("soat")).toBeCloseTo(697_400 / 18);
+  });
+
+  it("puts extra money in coverage order and leaves the rest unassigned", () => {
+    const { byExpense, unassigned } = splitDeposit(1_100_000, lines(0, [tecno, soat]));
+    expect(byExpense.get("tecno")).toBeCloseTo(350_000);
+    expect(byExpense.get("soat")).toBeCloseTo(697_400);
+    expect(unassigned).toBeCloseTo(52_600);
+  });
+});
+
+describe("a cycle of monthly deposits", () => {
+  it("grows both envelopes together and leaves SOAT its share when Tecno is paid", () => {
+    let balance = 0;
+    let items = [tecno, soat];
+    for (const month of [12, 1, 2, 3]) {
+      const period = { month, year: month === 12 ? 2026 : 2027 };
+      const fresh = items.map((i) => ({ ...i, receivedThisMonth: 0 }));
+      const { lines, stillNeeded } = vaultCoverage(balance, fresh, period);
+      const { byExpense } = splitDeposit(stillNeeded, lines);
+      balance += stillNeeded;
+      items = fresh.map((i) => ({ ...i, earmarked: i.earmarked + (byExpense.get(i.id) ?? 0) }));
+    }
+    expect(items[0].earmarked).toBeCloseTo(350_000);
+    expect(items[1].earmarked).toBeCloseTo((697_400 / 9) * 4);
+    expect(shortfallsAfterPaying(balance, items, "tecno", 350_000)).toEqual([]);
+  });
+});
+
+describe("splitWithdrawal", () => {
+  const read = readEnvelopes(400_000, [
+    { ...tecno, earmarked: 200_000 },
+    { ...soat, earmarked: 150_000 },
+  ]);
+
+  it("empties the paid expense's envelope, then unassigned, then the others from the last", () => {
+    expect([...splitWithdrawal(380_000, read, "tecno")]).toEqual([
+      ["tecno", 200_000],
+      ["soat", 130_000],
+    ]);
+  });
+
+  it("takes a plain withdrawal from unassigned money first", () => {
+    expect([...splitWithdrawal(30_000, read, null)]).toEqual([]);
+    expect([...splitWithdrawal(80_000, read, null)]).toEqual([["soat", 30_000]]);
   });
 });
 
 describe("shortfallsAfterPaying", () => {
-  it("is empty while the payment fits the expense's own share", () => {
-    expect(shortfallsAfterPaying(775_000, [skin, botox], "botox", 400_000)).toEqual([]);
+  const items = [
+    { ...tecno, earmarked: 200_000 },
+    { ...soat, earmarked: 150_000 },
+  ];
+
+  it("is empty while the payment fits the expense's envelope", () => {
+    expect(shortfallsAfterPaying(350_000, items, "tecno", 200_000)).toEqual([]);
   });
 
   it("names the expense that ends short and by how much", () => {
-    expect(shortfallsAfterPaying(775_000, [skin, botox], "botox", 700_000)).toEqual([
-      { id: "skin", name: "Skin care", dueDate: skin.nextDueDate, lost: 300_000 },
+    expect(shortfallsAfterPaying(350_000, items, "tecno", 350_000)).toEqual([
+      { id: "soat", name: "soat", dueDate: soat.nextDueDate, lost: 150_000 },
     ]);
   });
 });
 
 describe("fundingChunks", () => {
-  it("records money under the category of the expense it covers", () => {
-    const car = { ...botox, id: "soat", name: "SOAT", appCategoryId: "vehicle" };
-    expect(fundingChunks(0, 500_000, [skin, car], "fallback")).toEqual([
-      { categoryId: "care", amount: 375_000 },
-      { categoryId: "vehicle", amount: 125_000 },
+  const lines = (items: (EnvelopeItem & { appCategoryId: string | null })[]) =>
+    vaultCoverage(0, items, dec).lines;
+
+  it("records each envelope's part under its expense's category", () => {
+    const out = fundingChunks(
+      87_500 + 697_400 / 9,
+      lines([
+        { ...tecno, appCategoryId: "car" },
+        { ...soat, appCategoryId: "insurance" },
+      ]),
+      "fallback",
+    );
+    expect(out.map((c) => [c.categoryId, Math.round(c.amount), c.earmarks.map((e) => e.id)])).toEqual([
+      ["car", 87_500, ["tecno"]],
+      ["insurance", 77_489, ["soat"]],
     ]);
   });
 
-  it("sends what no categorized expense needs to the fallback", () => {
-    expect(fundingChunks(0, 500_000, [skin, { ...botox, appCategoryId: null }], "vault-cat")).toEqual([
-      { categoryId: "care", amount: 375_000 },
-      { categoryId: "vault-cat", amount: 125_000 },
+  it("sends uncategorized envelopes and unassigned money to the fallback", () => {
+    const out = fundingChunks(
+      1_100_000,
+      lines([
+        { ...tecno, appCategoryId: "car" },
+        { ...soat, appCategoryId: null },
+      ]),
+      "vault-cat",
+    );
+    expect(out.map((c) => [c.categoryId, Math.round(c.amount)])).toEqual([
+      ["vault-cat", 750_000],
+      ["car", 350_000],
     ]);
-    expect(fundingChunks(2_025_000, 100_000, [skin, botox], null)).toEqual([{ categoryId: null, amount: 100_000 }]);
+    expect(out[0].earmarks.map((e) => e.id)).toEqual(["soat"]);
   });
 
   it("uses only the fallback for a vault without expenses", () => {
-    expect(fundingChunks(0, 50_000, [], "goal")).toEqual([{ categoryId: "goal", amount: 50_000 }]);
+    expect(fundingChunks(50_000, [], "goal")).toEqual([{ categoryId: "goal", amount: 50_000, earmarks: [] }]);
   });
 });
 
 describe("reprioritize", () => {
   it("swaps with the neighbour and numbers every expense", () => {
-    const out = reprioritize([skin, botox], "botox", "up");
-    expect([...out.entries()]).toEqual([
-      ["botox", 0],
-      ["skin", 1],
+    expect([...reprioritize([tecno, soat], "soat", "up").entries()]).toEqual([
+      ["soat", 0],
+      ["tecno", 1],
     ]);
   });
 
   it("leaves the order alone at the edge", () => {
-    expect([...reprioritize([skin, botox], "skin", "up").entries()]).toEqual([
-      ["skin", 0],
-      ["botox", 1],
+    expect([...reprioritize([tecno, soat], "tecno", "up").entries()]).toEqual([
+      ["tecno", 0],
+      ["soat", 1],
     ]);
   });
 });

@@ -49,7 +49,7 @@ src/
 │       ├── expenses/             # Ledger + Analysis views (?view=ledger|analysis)
 │       ├── installments/         # Credit-card installments
 │       ├── loans/                # Savings & Loans: net worth, accounts, debtors
-│       ├── vaults/               # Sinking funds + recurring expenses (per-expense coverage, ADR-070)
+│       ├── vaults/               # Sinking funds + recurring expenses (per-expense envelopes, ADR-072)
 │       ├── income/               # Declared income schedules + split on approval (ADR-069)
 │       ├── trends/               # Pace (default: this period vs same days last period) + Months (health score, income vs spending, category trends)
 │       ├── chat/                 # Advisor (agent)
@@ -112,7 +112,7 @@ Read `DESIGN.md` before building UI; §7 maps it to code. `/settings/design-syst
 - `InstallmentPayment` — records each paid slot; remaining is 0 once every slot is paid (ADR-065)
 
 **Module 2b — Vaults + Income**
-- `Vault`, `VaultEntry`, `RecurringExpense` (`vaultPriority` = coverage order, ADR-070), `Vault.fundingCategoryId` — a sinking fund's balance covers its expenses in order; nothing stored per expense
+- `Vault`, `VaultEntry`, `RecurringExpense` (`vaultPriority` = priority order), `Vault.fundingCategoryId`, `VaultEarmark` — each entry's part per expense envelope; unassigned money covers in priority order (ADR-072)
 - `IncomeSchedule` (occurrences derived, never stored), `IncomeAllocationRule` (vault/wallet + %), `IncomeReceipt` (RECEIVED/SKIPPED), `IncomeAllocation` (ADR-069). Split vault moves are categorized expenses, not transfers (ADR-070)
 - `Wallet.isSpending` — base of Safe to spend on Home (ADR-067/068); `InstallmentSuggestionDismissal`
 

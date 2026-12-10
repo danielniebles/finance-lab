@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { db } from "@/lib/db";
 import { rollCycle } from "@/lib/recurring-utils";
 import { reprioritize } from "@/lib/vault-allocation";
+import { earmarksForEntry } from "@/lib/queries/vault-envelopes";
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -189,12 +190,15 @@ export async function payRecurringExpense(
         );
       }
 
+      // Out of the paid expense's envelope first (ADR-072).
+      const earmarks = await earmarksForEntry(tx, fromVaultId, -amount, id);
       const entry = await tx.vaultEntry.create({
         data: {
           vaultId: fromVaultId,
           amount: -amount,
           date: new Date(),
           notes: `Payment for: ${expense.name}`,
+          earmarks: { create: earmarks },
         },
       });
       vaultEntryId = entry.id;

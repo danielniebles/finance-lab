@@ -40,12 +40,12 @@ function SetAsideBody({ vault }: { vault: VaultWithMetrics }) {
   );
 }
 
-/** Shared sinking fund: what the balance covers, expense by expense, in coverage order. */
+/** Shared sinking fund: each expense's envelope, in priority order (ADR-072). */
 function CoverageBreakdown({ vault }: { vault: VaultWithMetrics }) {
   return (
     <div className="flex flex-col gap-2.5 border-t border-border/60 pt-3">
       <span className="text-xs text-muted-foreground">
-        Balance <Money value={vault.balance} className="text-foreground" /> covers, in order
+        Balance <Money value={vault.balance} className="text-foreground" />, per expense
       </span>
       <ol className="flex flex-col gap-2.5">
         {vault.coverage.map((line, index) => {

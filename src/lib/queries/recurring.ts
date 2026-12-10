@@ -2,7 +2,7 @@ import { db } from "@/lib/db";
 import { monthlySetAside, monthsUntilDue, isDueInMonth } from "@/lib/recurring-utils";
 import { financialMonthYear } from "@/lib/financial-period-utils";
 import { vaultCoverage } from "@/lib/vault-allocation";
-import { depositedInPeriod } from "@/lib/queries/vaults";
+import { toEnvelopeItems } from "@/lib/queries/vault-envelopes";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -22,8 +22,12 @@ export type RecurringExpenseRow = {
   fundingVaultName: string | null;
   /** Manual place in the funding vault's coverage order (null = by due date). */
   vaultPriority: number | null;
-  /** This expense's share of its funding vault's balance (0 without a vault). */
+  /** What its funding vault covers for it: its envelope plus unassigned money reaching it (0 without a vault). */
   covered: number;
+  /** Its envelope in the funding vault (sum of its earmarks there, ADR-072). */
+  earmarked: number;
+  /** Deposited into its envelope this financial month. */
+  receivedThisMonth: number;
   monthsUntilDue: number;
   setAsideThisMonth: number;
   dueThisMonth: boolean;
@@ -35,6 +39,20 @@ export type RecurringExpenseRow = {
 function isOverdue(nextDueDate: Date, month: number, year: number, startDay: number): boolean {
   const { month: dMonth, year: dYear } = financialMonthYear(nextDueDate, startDay);
   return dYear < year || (dYear === year && dMonth < month);
+}
+
+function recurringStatus(overdue: boolean, dueInMonth: boolean, funded: boolean): RecurringExpenseRow["status"] {
+  if (overdue) return "Overdue";
+  if (dueInMonth) return "DueSoon";
+  return funded ? "Funded" : "Underfunded";
+}
+
+type Line = { covered: number; setAside: number; earmarked: number; receivedThisMonth: number };
+
+/** An expense without a funding vault: nothing covered, its plain monthly set-aside. */
+function noVaultLine(estimatedAmount: number, dueDate: Date, period: { month: number; year: number; startDay: number }): Line {
+  const setAside = monthlySetAside(estimatedAmount, dueDate, period.month, period.year, period.startDay);
+  return { covered: 0, setAside, earmarked: 0, receivedThisMonth: 0 };
 }
 
 // ─── Query ────────────────────────────────────────────────────────────────────
@@ -59,36 +77,32 @@ export async function getRecurringExpenses(
     where: { active: true },
     orderBy: { nextDueDate: "asc" },
     include: {
-      fundingVault: { select: { id: true, name: true, entries: { select: { amount: true, date: true } } } },
+      fundingVault: { select: { id: true, name: true, entries: { select: { amount: true } } } },
       appCategory: { select: { name: true } },
+      earmarks: { select: { amount: true, vaultEntry: { select: { vaultId: true, date: true } } } },
     },
   });
 
-  // Each vault's balance shared between its expenses (ADR-070).
+  // Each vault's money in per-expense envelopes (ADR-072).
   const period = { month, year, startDay };
-  const lineById = new Map<string, { covered: number; setAside: number }>();
+  const lineById = new Map<string, Line>();
   for (const vaultId of new Set(rows.map((r) => r.fundingVaultId).filter((id): id is string => !!id))) {
     const siblings = rows.filter((r) => r.fundingVaultId === vaultId);
     const entries = siblings[0].fundingVault?.entries ?? [];
     const balance = entries.reduce((sum, e) => sum + e.amount, 0);
-    const { lines } = vaultCoverage(balance, depositedInPeriod(entries, period), siblings, period);
-    for (const line of lines) lineById.set(line.id, { covered: line.covered, setAside: line.setAside });
+    const { lines } = vaultCoverage(balance, toEnvelopeItems(vaultId, siblings, period), period);
+    for (const line of lines) lineById.set(line.id, line);
   }
 
   const items: RecurringExpenseRow[] = rows.map((r) => {
     const dueDate = r.nextDueDate;
-    const overdue = isOverdue(dueDate, month, year, startDay);
     const dueInMonth = isDueInMonth(dueDate, month, year, startDay);
-    const line = lineById.get(r.id);
-    const covered = line?.covered ?? 0;
-    const setAside = line ? line.setAside : monthlySetAside(r.estimatedAmount, dueDate, month, year, startDay);
-    const mUntilDue = monthsUntilDue(dueDate, month, year, startDay);
-
-    let status: RecurringExpenseRow["status"];
-    if (overdue) status = "Overdue";
-    else if (dueInMonth) status = "DueSoon";
-    else if (line && covered >= r.estimatedAmount - 0.5) status = "Funded";
-    else status = "Underfunded";
+    const line = lineById.get(r.id) ?? noVaultLine(r.estimatedAmount, dueDate, period);
+    const status = recurringStatus(
+      isOverdue(dueDate, month, year, startDay),
+      dueInMonth,
+      !!r.fundingVaultId && line.covered >= r.estimatedAmount - 0.5,
+    );
 
     return {
       id: r.id,
@@ -103,9 +117,11 @@ export async function getRecurringExpenses(
       fundingVaultId: r.fundingVaultId,
       fundingVaultName: r.fundingVault?.name ?? null,
       vaultPriority: r.vaultPriority,
-      covered,
-      monthsUntilDue: mUntilDue,
-      setAsideThisMonth: setAside,
+      covered: line.covered,
+      earmarked: line.earmarked,
+      receivedThisMonth: line.receivedThisMonth,
+      monthsUntilDue: monthsUntilDue(dueDate, month, year, startDay),
+      setAsideThisMonth: line.setAside,
       dueThisMonth: dueInMonth,
       status,
     };

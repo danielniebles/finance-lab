@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { db } from "@/lib/db";
 import { VaultKind, VaultGoalType, TransactionSource } from "@/generated/prisma";
+import { earmarksForEntry } from "@/lib/queries/vault-envelopes";
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -158,6 +159,7 @@ async function fundContributionFromWallet(
         source: TransactionSource.MANUAL,
       },
     });
+    const earmarks = await earmarksForEntry(tx, vaultId, amount);
     await tx.vaultEntry.create({
       data: {
         vaultId,
@@ -167,6 +169,7 @@ async function fundContributionFromWallet(
         sourceAccountId: wallet.accountId,
         sourceWalletId: walletId,
         transactionId: transaction.id,
+        earmarks: { create: earmarks },
       },
     });
   });
@@ -229,15 +232,19 @@ export async function addVaultEntry(
     sourceWalletId = account.savingsWalletId;
   }
 
-  await db.vaultEntry.create({
-    data: {
-      vaultId,
-      amount,
-      date: entryDate,
-      notes: notes ?? null,
-      sourceAccountId: sourceAccountId ?? null,
-      sourceWalletId,
-    },
+  await db.$transaction(async (tx) => {
+    const earmarks = await earmarksForEntry(tx, vaultId, amount);
+    await tx.vaultEntry.create({
+      data: {
+        vaultId,
+        amount,
+        date: entryDate,
+        notes: notes ?? null,
+        sourceAccountId: sourceAccountId ?? null,
+        sourceWalletId,
+        earmarks: { create: earmarks },
+      },
+    });
   });
 
   revalidateVaultPaths();

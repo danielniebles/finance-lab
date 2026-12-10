@@ -445,6 +445,22 @@ model VaultEntry {
   transactionId    String?           @unique
   transaction      Transaction?      @relation(fields: [transactionId], references: [id], onDelete: SetNull)
   incomeAllocation IncomeAllocation?
+  earmarks         VaultEarmark[]
+}
+
+// The part of a vault entry that goes into (+) or out of (−) one recurring
+// expense's envelope (ADR-072). An expense's envelope in its funding vault is
+// the sum of its earmarks there; the rest of the balance is unassigned.
+model VaultEarmark {
+  id                 String           @id @default(cuid())
+  vaultEntryId       String
+  vaultEntry         VaultEntry       @relation(fields: [vaultEntryId], references: [id], onDelete: Cascade)
+  recurringExpenseId String
+  recurringExpense   RecurringExpense @relation(fields: [recurringExpenseId], references: [id], onDelete: Cascade)
+  amount             Float
+
+  @@index([vaultEntryId])
+  @@index([recurringExpenseId])
 }
 
 // ─── Module 5: Recurring Expenses ────────────────────────────────────────────
@@ -469,6 +485,7 @@ model RecurringExpense {
   notes           String?
   createdAt       DateTime                  @default(now())
   payments        RecurringExpensePayment[]
+  earmarks        VaultEarmark[]
 }
 
 model RecurringExpensePayment {
