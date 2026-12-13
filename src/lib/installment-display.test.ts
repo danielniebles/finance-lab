@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { CreditCardSummary, DueThisMonth, InstallmentRow } from "@/lib/queries/installments";
-import { cardStatus, dueLabel, installmentLoanNote, overdueLabel, nextCardDue, payAllGroup, sortInstallments, splitDues } from "./installment-display";
+import { boughtLabel, cardStatus, dueLabel, filterByWhose, installmentLoanNote, interestSummary, isForDebtor, overdueLabel, nextCardDue, payAllGroup, sortInstallments, splitDues, whoseCounts } from "./installment-display";
 
 const today = new Date(2026, 9, 5); // 5 Oct 2026
 
@@ -102,5 +102,59 @@ describe("overdueLabel", () => {
   it("names the missed month, with the year only when it differs", () => {
     expect(overdueLabel({ month: 9, year: 2026 }, 10, 2026)).toEqual({ label: "Was due Sep 10", tone: "danger" });
     expect(overdueLabel({ month: 12, year: 2025 }, null, 2026).label).toBe("Was due Dec 2025");
+  });
+});
+
+describe("whose filter", () => {
+  const row = (id: string, debtorId: string | null, fundingAccountId: string | null, status: "Active" | "Finished" = "Active") =>
+    ({ id, debtorId, fundingAccountId, status }) as InstallmentRow;
+  const rows = [row("own", null, null), row("debtor", "d1", null), row("funded", null, "acc"), row("done", null, null, "Finished")];
+
+  it("treats a debtor or a funding account as bought for someone else", () => {
+    expect(isForDebtor(rows[0])).toBe(false);
+    expect(isForDebtor(rows[1])).toBe(true);
+    expect(isForDebtor(rows[2])).toBe(true);
+  });
+
+  it("filters rows by whose they are", () => {
+    expect(filterByWhose(rows, "all")).toHaveLength(4);
+    expect(filterByWhose(rows, "mine").map((r) => r.id)).toEqual(["own", "done"]);
+    expect(filterByWhose(rows, "debtors").map((r) => r.id)).toEqual(["debtor", "funded"]);
+  });
+
+  it("counts active installments per option", () => {
+    expect(whoseCounts(rows)).toEqual({ all: 3, mine: 1, debtors: 2 });
+  });
+});
+
+describe("interestSummary", () => {
+  // 1.200 over 12 at 1% m.v., no card: slot k interest = 13 − k; all 12 unpaid → 78 left.
+  const plan = (id: string, debtorId: string | null) =>
+    ({
+      id, debtorId, fundingAccountId: null, totalAmount: 1200, numInstallments: 12, monthlyInterestRate: 1,
+      startDate: new Date(2026, 6, 10), cardClosingDay: null, payments: [], status: "Active",
+    }) as unknown as InstallmentRow;
+  const own = plan("own", null);
+  const theirs = plan("theirs", "d1");
+  const slot = (installment: InstallmentRow, n: number, isPaid = false): DueThisMonth => ({
+    installment, installmentNum: n, amount: 0, payment: isPaid ? { id: "p", paidAt: today } : null,
+  });
+  const dues = [slot(own, 3), slot(theirs, 3), slot(own, 2, true)];
+
+  it("counts your own under All and names the debtors' part apart", () => {
+    expect(interestSummary([own, theirs], dues, "all")).toEqual({ left: 78, thisMonth: 10, debtorsLeft: 78 });
+  });
+
+  it("counts only yours under Mine and only theirs under For debtors", () => {
+    expect(interestSummary([own], dues, "mine")).toEqual({ left: 78, thisMonth: 10, debtorsLeft: 0 });
+    expect(interestSummary([theirs], dues, "debtors")).toEqual({ left: 78, thisMonth: 10, debtorsLeft: 0 });
+  });
+});
+
+describe("boughtLabel", () => {
+  it("shows the purchase date, with the year only when it isn't this one", () => {
+    expect(boughtLabel(new Date(2026, 2, 22), today)).toBe("bought Mar 22");
+    expect(boughtLabel(new Date(2025, 10, 3), today)).toBe("bought Nov 3, 2025");
+    expect(boughtLabel(null, today)).toBeNull();
   });
 });

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { InstallmentRow } from "@/lib/queries/installments";
-import { billingPeriodDays, computeInstallmentDue, computeRemaining, overdueSlots } from "./installment-utils";
+import { billingPeriodDays, computeInstallmentDue, computeRemaining, interestLeft, overdueSlots, slotInterest } from "./installment-utils";
 
 describe("computeRemaining", () => {
   it("is 0 once every slot is paid, despite rounded monthly amounts", () => {
@@ -18,7 +18,7 @@ describe("computeRemaining", () => {
 function inst(over: Partial<InstallmentRow>): InstallmentRow {
   return {
     id: "i1", description: "Phone", totalAmount: 1200, numInstallments: 12, monthlyAmount: 100, monthlyInterestRate: null,
-    startDate: new Date(2026, 6, 10), endDate: new Date(2027, 5, 10), notes: null, installmentsPaid: 0, remaining: 1200,
+    startDate: new Date(2026, 6, 10), purchaseDate: null, endDate: new Date(2027, 5, 10), notes: null, installmentsPaid: 0, remaining: 1200,
     status: "Active", payments: [], cardId: null, cardName: null, cardColor: null, cardClosingDay: null, debtorId: "d1", debtorName: "Ana",
     fundingAccountId: null, ...over,
   };
@@ -82,5 +82,24 @@ describe("computeInstallmentDue", () => {
 
   it("is plain capital without interest", () => {
     expect(computeInstallmentDue(1_710_000, 12, 7, null, billing)).toBe(142_500);
+  });
+});
+
+describe("slotInterest / interestLeft", () => {
+  // 1.200 over 12 at 1% m.v., no card calendar (30 days): slot k interest = 13 − k.
+  const plan = inst({ monthlyInterestRate: 1 });
+
+  it("is what the slot costs minus its fixed capital", () => {
+    expect(slotInterest(plan, 1)).toBe(12);
+    expect(slotInterest(plan, 12)).toBe(1);
+    expect(slotInterest(inst({}), 1)).toBe(0);
+  });
+
+  it("adds up the interest of every slot not paid yet", () => {
+    expect(interestLeft(plan)).toBe(78);
+    expect(interestLeft({ ...plan, payments: [1, 2, 3, 4, 5, 6].map(paid) })).toBe(21);
+    // An earlier slot left unpaid still counts.
+    expect(interestLeft({ ...plan, payments: [2, 3, 4, 5, 6].map(paid) })).toBe(33);
+    expect(interestLeft(inst({}))).toBe(0);
   });
 });

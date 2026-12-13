@@ -11,6 +11,8 @@ export type InstallmentRow = {
   monthlyAmount: number;
   monthlyInterestRate: number | null; // % m.v. (mensual vencido), null = no interest
   startDate: Date;
+  /** When the purchase was made (optional, display only — ADR-075). */
+  purchaseDate: Date | null;
   endDate: Date; // date of the last payment (computed)
   notes: string | null;
   installmentsPaid: number;
@@ -81,6 +83,7 @@ export async function getAllInstallments(): Promise<InstallmentRow[]> {
         monthlyAmount: r.monthlyAmount,
         monthlyInterestRate: r.monthlyInterestRate,
         startDate: r.startDate,
+        purchaseDate: r.purchaseDate,
         endDate,
         notes: r.notes,
         installmentsPaid,

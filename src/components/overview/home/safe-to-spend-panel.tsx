@@ -186,6 +186,14 @@ function kindInfo(kind: CommitmentKind, data: SafeToSpendResult): React.ReactNod
   return (
     <InfoPopover title={COMMITMENT_LABELS.installment}>
       Slots due before payday.
+      {data.installmentInterest > 0 && (
+        <span>
+          <Money value={data.installmentInterest} /> of it is interest.{" "}
+          <Link href="/installments" className="text-foreground underline underline-offset-2">
+            See installments
+          </Link>
+        </span>
+      )}
       {debtors && (
         <span>
           For debtors, not counted: <Money value={debtors.total} /> ({namesSummary(debtors.names)}), paid by them or from

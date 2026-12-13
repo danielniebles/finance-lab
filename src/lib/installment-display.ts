@@ -3,6 +3,7 @@
 
 import type { CreditCardSummary, DueThisMonth, InstallmentRow } from "@/lib/queries/installments";
 import type { Tone } from "@/lib/status";
+import { interestLeft, slotInterest } from "@/lib/installment-utils";
 
 const MONTHS_SHORT = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
@@ -119,4 +120,62 @@ export function installmentLoanNote(
   slots: { installmentNum: number; numInstallments: number; description: string }[],
 ): string {
   return slots.map((s) => `Cuota ${s.installmentNum}/${s.numInstallments} — ${s.description}`).join(", ");
+}
+
+// ─── Whose filter + interest (ADR-075) ────────────────────────────────────────
+
+export type Whose = "all" | "mine" | "debtors";
+
+type Owned = { debtorId: string | null; fundingAccountId: string | null };
+
+/** Bought for someone else: it has a debtor or is funded from a debtor's account (ADR-068). */
+export function isForDebtor(r: Owned): boolean {
+  return r.debtorId !== null || r.fundingAccountId !== null;
+}
+
+export function filterByWhose<T extends Owned>(rows: T[], whose: Whose): T[] {
+  if (whose === "all") return rows;
+  return rows.filter((r) => isForDebtor(r) === (whose === "debtors"));
+}
+
+/** Active installments per filter option, for the segment labels. */
+export function whoseCounts(rows: (Owned & { status: InstallmentRow["status"] })[]): Record<Whose, number> {
+  const active = rows.filter((r) => r.status === "Active");
+  const debtors = active.filter(isForDebtor).length;
+  return { all: active.length, mine: active.length - debtors, debtors };
+}
+
+export type InterestSummary = {
+  /** Interest still to pay on the installments the hero is about. */
+  left: number;
+  /** Part of `left` in this month's unpaid slots. */
+  thisMonth: number;
+  /** Debtors' interest still to pay, named apart under "All"; 0 otherwise. */
+  debtorsLeft: number;
+};
+
+/**
+ * Interest for the summary hero. "All" and "Mine" count your own
+ * installments (debtors pay theirs back, so it isn't your cost); "All" names
+ * the debtors' part apart. "For debtors" counts theirs.
+ */
+export function interestSummary(rows: InstallmentRow[], dues: DueThisMonth[], whose: Whose): InterestSummary {
+  const counted = (r: Owned) => isForDebtor(r) === (whose === "debtors");
+  const sumLeft = (pick: (r: Owned) => boolean) => rows.filter(pick).reduce((s, r) => s + interestLeft(r), 0);
+  const thisMonth = dues
+    .filter((d) => unpaid(d) && counted(d.installment))
+    .reduce((s, d) => s + slotInterest(d.installment, d.installmentNum), 0);
+  return {
+    left: sumLeft(counted),
+    thisMonth,
+    debtorsLeft: whose === "all" ? sumLeft(isForDebtor) : 0,
+  };
+}
+
+/** Row meta for the purchase date: "bought Mar 22", with the year when it isn't this one. */
+export function boughtLabel(purchaseDate: Date | null, today: Date = new Date()): string | null {
+  if (!purchaseDate) return null;
+  const d = new Date(purchaseDate);
+  const year = d.getFullYear() === today.getFullYear() ? "" : `, ${d.getFullYear()}`;
+  return `bought ${MONTHS_SHORT[d.getMonth()]} ${d.getDate()}${year}`;
 }

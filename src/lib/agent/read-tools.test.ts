@@ -16,7 +16,7 @@ vi.mock("@/lib/db", () => ({
 
 vi.mock("@/lib/queries/installments", () => ({
   getAllInstallments: vi.fn().mockResolvedValue([]),
-  getMonthSummary: vi.fn().mockResolvedValue({ totalObligation: 0 }),
+  getMonthSummary: vi.fn().mockResolvedValue({ totalObligation: 0, dueThisMonth: [] }),
 }));
 
 vi.mock("@/lib/queries/wallets", () => ({

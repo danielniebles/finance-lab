@@ -102,6 +102,31 @@ export function computeInstallmentDue(
   return Math.round(capital + balance * (monthlyInterestRate / 100 / 30) * days);
 }
 
+type InterestPlan = Pick<
+  InstallmentRow,
+  "totalAmount" | "numInstallments" | "monthlyInterestRate" | "startDate" | "cardClosingDay"
+>;
+
+/** Interest in slot k: what it costs minus its fixed capital (ADR-071). 0 without a rate. */
+export function slotInterest(inst: InterestPlan, installmentNum: number): number {
+  if (!inst.monthlyInterestRate) return 0;
+  const due = computeInstallmentDue(inst.totalAmount, inst.numInstallments, installmentNum, inst.monthlyInterestRate, {
+    startDate: inst.startDate,
+    closingDay: inst.cardClosingDay,
+  });
+  return due - Math.round(inst.totalAmount / inst.numInstallments);
+}
+
+/** Interest still to pay: every slot not paid yet, earlier unpaid ones included (ADR-075). */
+export function interestLeft(inst: InterestPlan & Pick<InstallmentRow, "payments">): number {
+  if (!inst.monthlyInterestRate) return 0;
+  let sum = 0;
+  for (let n = 1; n <= inst.numInstallments; n++) {
+    if (!inst.payments.some((p) => p.installmentNum === n)) sum += slotInterest(inst, n);
+  }
+  return sum;
+}
+
 /**
  * Capital still owed. 0 once every slot is paid: monthlyAmount is rounded, so
  * total − paid × monthly can leave a few pesos of rounding residue.

@@ -733,3 +733,19 @@ Two supporting changes. `tool_choice: {type:"any"}` on the **first** model call 
 - **Deleting a vault move's transaction deletes its vault entry.** `deleteTransaction` on a transaction linked to a `VaultEntry` deletes the entry (and its earmarks) too, like deleting the entry from Vaults deletes its transaction. Either way the income split's `IncomeAllocation` for that move goes too, and deleting a transfer leg drops the split's record of that transfer. The Expenses delete confirm says which vault loses the money and, for a split, links to Income to undo it whole.
 
 **Why:** Clicking a row opened the schedule editor, there was no record of what a split had moved, and undoing a split meant deleting its transactions from Expenses. That left each vault entry behind without its transaction: the vault kept the money, and the wallet still counted it as set aside, so neither balance came back.
+
+---
+
+## ADR-075 — Installment interest shown; whose filter; purchase date
+
+**Decision:** Builds on ADR-071 (daily interest) and ADR-068 (debtor installments).
+- **Interest of a slot** = what the slot costs − its fixed capital, `round(P/n)` (`slotInterest`). **Interest still to pay** = the interest of every slot not paid yet, earlier unpaid slots included (`interestLeft`). Both in `lib/installment-utils.ts`.
+- **Whose.** An installment is *for a debtor* when it has a debtor or a funding account (`isForDebtor`, the rule Safe to spend already uses). Their interest is paid back by them, so it isn't your cost.
+- **Installments page.** The hero gains "Interest still to pay" (your own installments). Its ⓘ, beside the label (`Reading.info` in `ReadingGrid`) so the tile stays two lines, gives this month's unpaid share and the debtors' interest apart. Each row shows "+ $X interest" under Remaining; each slot to pay shows its interest in the subtitle (not beside the amount, so chips stay aligned).
+- **Whose filter** (All · Mine · For debtors, active counts) sits in the page header (its own row under it on phones) and filters both tables (To pay, earlier unpaid and All installments). A selected card still filters the whole page first. The hero is not filtered: it always counts your own interest and names the debtors' apart. Rules in `lib/installment-display.ts` (`filterByWhose`, `whoseCounts`, `interestSummary`).
+- **Home.** Safe to spend's installments ⓘ adds "$X of it is interest" (your own unpaid slots this period) and a link to Installments. Nothing else changes there.
+- **Purchase date.** `Installment.purchaseDate` (nullable), an optional field in the form, shown in the row ("bought Mar 22"). Display only: it doesn't change interest yet. It is what ADR-071's Nu first-slot rule needs if it gets modelled.
+- **Advisor.** `get_installments` returns `purchaseDate`, `forDebtor` and `interestLeft` per installment and `interest` totals.
+- **Subscriptions** (recurring charges detected in the ledger): designed on the mockup canvas, on hold. Not built.
+
+**Why:** Interest was visible only as "+int" beside the monthly capital, so what installments really cost wasn't on screen. Debtor installments are mixed into the same list, and the purchase date wasn't recorded anywhere.

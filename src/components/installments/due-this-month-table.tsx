@@ -7,6 +7,7 @@ import { PayButton } from "./pay-button";
 import { PayAllButton } from "./pay-all-button";
 import { ShareSelectedButton } from "./share-selected-button";
 import { slotChip, splitDues } from "@/lib/installment-display";
+import { slotInterest } from "@/lib/installment-utils";
 import { cn } from "@/lib/utils";
 import type { WalletOption } from "@/components/shared/wallet-select";
 import type { CategoryOption } from "@/lib/queries/expenses";
@@ -64,6 +65,8 @@ function SelectionToolbar({
 }
 
 function DueName({ due, paid }: { due: DueThisMonth; paid: boolean }) {
+  // Interest goes in the subtitle, not by the amount, so the chip/amount columns stay aligned.
+  const interest = slotInterest(due.installment, due.installmentNum);
   return (
     <span className="flex min-w-0 flex-1 flex-col gap-0.5 max-sm:basis-full">
       <span className={cn("truncate text-sm font-medium", paid && "text-muted-foreground")}>{due.installment.description}</span>
@@ -77,6 +80,12 @@ function DueName({ due, paid }: { due: DueThisMonth; paid: boolean }) {
           />
         )}
         {due.installment.cardName ?? "No card"} · {due.installmentNum} of {due.installment.numInstallments}
+        {interest > 0 && (
+          <>
+            {" · "}
+            <Money value={interest} /> interest
+          </>
+        )}
       </span>
     </span>
   );

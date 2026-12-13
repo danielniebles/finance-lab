@@ -222,7 +222,8 @@ model Installment {
   monthlyAmount       Float // stored via computeMonthlyAmount()
   monthlyInterestRate Float? // null = no interest; stored as % m.v. (mensual vencido)
   startDate           DateTime // date of first payment (e.g. 2025-11-10)
-  notes               String?
+  purchaseDate        DateTime? // when the purchase was made; display only for now (ADR-075)
+  notes              String?
   createdAt           DateTime             @default(now())
   payments            InstallmentPayment[]
   cardId              String?

@@ -68,7 +68,7 @@ export const TOOLS: Anthropic.Tool[] = [
   {
     name: "get_installments",
     description:
-      "Get all installments (active and finished) plus the obligation summary for the current financial month.",
+      "Get all installments (active and finished) plus the obligation summary for the current financial month. Each installment has purchaseDate (null if not recorded), forDebtor (has a debtor or funding account) and interestLeft (interest in its unpaid slots). interest = { ownLeft, ownThisMonth, debtorsLeft }: interest still to pay on the user's own installments, the part in this month's unpaid slots, and the debtors' interest (paid back by them, not the user's cost).",
     input_schema: { type: "object", properties: {}, required: [] },
   },
   {

@@ -1,6 +1,7 @@
 import { Meter, Money, ReadingGrid } from "@/components/ds";
 import { MASK } from "@/components/loans/lib/constants";
-import { dueLabel } from "@/lib/installment-display";
+import { InfoPopover } from "@/components/overview/home/info-popover";
+import { dueLabel, type InterestSummary } from "@/lib/installment-display";
 import type { CreditCardSummary, MonthSummary } from "@/lib/queries/installments";
 import { TONE_CLASSES } from "@/lib/status";
 import { cn } from "@/lib/utils";
@@ -9,17 +10,44 @@ function Amount({ value, masked, className }: { value: number; masked: boolean; 
   return masked ? <span className={cn("font-mono", className)}>{MASK}</span> : <Money value={value} className={className} />;
 }
 
+/**
+ * ⓘ beside "Interest still to pay": what it counts, this month's share and the
+ * debtors' part (ADR-075). Kept out of the value so the tile stays two lines,
+ * like its neighbours.
+ */
+function InterestInfo({ interest, masked }: { interest: InterestSummary; masked: boolean }) {
+  return (
+    <InfoPopover title="Interest still to pay">
+      <span>Your own installments: the interest in every slot not paid yet, earlier unpaid ones included.</span>
+      {interest.thisMonth > 0 && (
+        <span>
+          <Amount value={interest.thisMonth} masked={masked} className="text-foreground" /> of it is in this month&apos;s
+          slots.
+        </span>
+      )}
+      {interest.debtorsLeft > 0 && (
+        <span>
+          Debtors&apos; installments add <Amount value={interest.debtorsLeft} masked={masked} className="text-foreground" />{" "}
+          — they pay it back, so it isn&apos;t counted here.
+        </span>
+      )}
+    </InfoPopover>
+  );
+}
+
 // "Still due this month" hero — replaces the five-cell KPI band. The paid
 // share is a meter; total debt and the next card due sit beside it.
 export function InstallmentsSummary({
   summary,
   nextDue,
+  interest,
   month,
   year,
   masked,
 }: {
   summary: MonthSummary;
   nextDue: { card: CreditCardSummary; amount: number } | null;
+  interest: InterestSummary;
   month: number;
   year: number;
   masked: boolean;
@@ -52,6 +80,11 @@ export function InstallmentsSummary({
           {
             label: `Total debt left · ${activeCount} active`,
             value: <Amount value={totalRemainingDebt} masked={masked} />,
+          },
+          {
+            label: "Interest still to pay",
+            value: <Amount value={interest.left} masked={masked} />,
+            info: <InterestInfo interest={interest} masked={masked} />,
           },
           {
             label: "Next card due",

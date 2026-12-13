@@ -11,6 +11,8 @@ import { getAvailableMonths, getMonthlyAnalysis, getCategories } from "@/lib/que
 import { financialMonthYear, getFinancialPeriodBounds } from "@/lib/financial-period-utils";
 import { getTrends } from "@/lib/queries/trends";
 import { getAllInstallments, getMonthSummary } from "@/lib/queries/installments";
+import { interestSummary, isForDebtor } from "@/lib/installment-display";
+import { interestLeft } from "@/lib/installment-utils";
 import { getLoansOverview } from "@/lib/queries/loans";
 import { getVaults, getVaultObligations } from "@/lib/queries/vaults";
 import { getRecurringExpenses } from "@/lib/queries/recurring";
@@ -70,7 +72,13 @@ async function fetchInstallments(): Promise<unknown> {
     getAllInstallments(),
     getMonthSummary(month, year),
   ]);
-  return { installments, monthSummary };
+  // Interest per installment and in total; debtors' kept apart (ADR-075).
+  const { left, thisMonth, debtorsLeft } = interestSummary(installments, monthSummary.dueThisMonth, "all");
+  return {
+    installments: installments.map((i) => ({ ...i, forDebtor: isForDebtor(i), interestLeft: interestLeft(i) })),
+    monthSummary,
+    interest: { ownLeft: left, ownThisMonth: thisMonth, debtorsLeft },
+  };
 }
 
 // Case-insensitive partial match on the EFFECTIVE app category (ADR-030):

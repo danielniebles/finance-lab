@@ -1,6 +1,11 @@
 import { cn } from "@/lib/utils";
 
-export type Reading = { label: string; value: React.ReactNode };
+export type Reading = {
+  label: string;
+  value: React.ReactNode;
+  /** An ⓘ (e.g. InfoPopover) beside the label, so it never wraps under the value. */
+  info?: React.ReactNode;
+};
 
 /**
  * A row of small labeled readings (Income / Spent / Budget …).
@@ -33,7 +38,10 @@ export function ReadingGrid({
           // value share one line; on a narrow tile the value wraps under it.
           className="flex min-w-0 flex-wrap items-baseline justify-between gap-x-3 gap-y-1 rounded-xl border border-border/60 bg-background px-3.5 py-2.5"
         >
-          <dt className="text-xs text-muted-foreground">{item.label}</dt>
+          <dt className="flex items-center gap-1 text-xs text-muted-foreground">
+            {item.label}
+            {item.info}
+          </dt>
           <dd className="text-sm font-semibold">{item.value}</dd>
         </div>
       ))}

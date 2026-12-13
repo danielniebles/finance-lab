@@ -18,7 +18,7 @@ import {
 } from "@/components/ds";
 import { createInstallment, updateInstallment, deleteInstallment } from "@/lib/actions/installments";
 import { computeInstallmentDue, eaToMonthly, monthlyToEA } from "@/lib/installment-utils";
-import { amountToDigits, parseISODate } from "@/lib/form-format";
+import { amountToDigits, localISODate, parseISODate } from "@/lib/form-format";
 import type { InstallmentRow } from "@/lib/queries/installments";
 
 type RateType = "monthly" | "annual_ea";
@@ -32,6 +32,7 @@ type FormState = {
   interestRate: string; // always the value as displayed (m.v. or EA depending on rateType)
   rateType: RateType;
   startDate: string; // "YYYY-MM-DD"
+  purchaseDate: string; // "YYYY-MM-DD" or "" (optional, ADR-075)
   notes: string;
   cardId: string | null;
   debtorId: string | null;
@@ -45,6 +46,7 @@ const EMPTY: FormState = {
   interestRate: "",
   rateType: "monthly",
   startDate: "",
+  purchaseDate: "",
   notes: "",
   cardId: null,
   debtorId: null,
@@ -52,10 +54,6 @@ const EMPTY: FormState = {
 };
 
 function toFormState(row: InstallmentRow): FormState {
-  const d = new Date(row.startDate);
-  const yyyy = d.getFullYear();
-  const mm = String(d.getMonth() + 1).padStart(2, "0");
-  const dd = String(d.getDate()).padStart(2, "0");
   return {
     description: row.description,
     totalAmount: amountToDigits(row.totalAmount),
@@ -63,7 +61,8 @@ function toFormState(row: InstallmentRow): FormState {
     // stored value is always monthly — display as m.v.
     interestRate: row.monthlyInterestRate != null ? row.monthlyInterestRate.toFixed(4) : "",
     rateType: "monthly",
-    startDate: `${yyyy}-${mm}-${dd}`,
+    startDate: localISODate(new Date(row.startDate)),
+    purchaseDate: row.purchaseDate ? localISODate(new Date(row.purchaseDate)) : "",
     notes: row.notes ?? "",
     cardId: row.cardId,
     debtorId: row.debtorId,
@@ -129,6 +128,7 @@ export function InstallmentForm({
       numInstallments: parseInt(form.numInstallments, 10),
       monthlyInterestRate: monthlyRateOf(form),
       startDate: new Date(form.startDate + "T12:00:00"),
+      purchaseDate: parseISODate(form.purchaseDate),
       notes: form.notes.trim() || undefined,
       cardId: form.cardId,
       debtorId: form.debtorId,
@@ -366,6 +366,16 @@ function PlanFields({
           />
           <span className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-sm text-muted-foreground">%</span>
         </div>
+      </Field>
+      <Field label="Purchase date" htmlFor="inst-purchase" optional>
+        <DateField
+          id="inst-purchase"
+          value={form.purchaseDate}
+          onChange={(v) => set("purchaseDate", v)}
+          quickPicks={["today"]}
+          placeholder="When you bought it"
+          clearable
+        />
       </Field>
       <Field label="First payment date" htmlFor="inst-start">
         <DateField id="inst-start" value={form.startDate} onChange={(v) => set("startDate", v)} required />

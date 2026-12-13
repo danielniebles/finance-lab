@@ -30,6 +30,7 @@ export async function createInstallment(data: {
   totalAmount: number;
   numInstallments: number;
   startDate: Date;
+  purchaseDate?: Date | null;
   notes?: string;
   monthlyInterestRate?: number | null;
   cardId?: string | null;
@@ -45,6 +46,7 @@ export async function createInstallment(data: {
       monthlyAmount,
       monthlyInterestRate: data.monthlyInterestRate ?? null,
       startDate: data.startDate,
+      purchaseDate: data.purchaseDate ?? null,
       notes: data.notes ?? null,
       cardId: data.cardId ?? null,
       debtorId: data.debtorId ?? null,
@@ -62,6 +64,8 @@ export async function updateInstallment(
     totalAmount: number;
     numInstallments: number;
     startDate: Date;
+    /** undefined leaves it as is; null clears it. */
+    purchaseDate?: Date | null;
     notes?: string;
     monthlyInterestRate?: number | null;
     cardId?: string | null;
@@ -79,6 +83,7 @@ export async function updateInstallment(
       monthlyAmount,
       monthlyInterestRate: data.monthlyInterestRate ?? null,
       startDate: data.startDate,
+      purchaseDate: data.purchaseDate,
       notes: data.notes ?? null,
       cardId: data.cardId ?? null,
       debtorId: data.debtorId ?? null,

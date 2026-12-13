@@ -178,6 +178,7 @@ function makeInstallment(overrides?: Partial<InstallmentRow>): InstallmentRow {
     monthlyAmount: 500_000,
     monthlyInterestRate: null,
     startDate: new Date("2026-01-15T12:00:00"),
+    purchaseDate: null,
     endDate: new Date("2026-06-15T12:00:00"),
     notes: null,
     installmentsPaid: 0,

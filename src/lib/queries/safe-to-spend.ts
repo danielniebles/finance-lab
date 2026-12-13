@@ -3,6 +3,8 @@ import { financialMonthYear, getFinancialPeriodBounds } from "@/lib/financial-pe
 import { getBills } from "@/lib/queries/bills";
 import { getDeclaredIncome } from "@/lib/queries/income";
 import { getMonthSummary } from "@/lib/queries/installments";
+import { isForDebtor } from "@/lib/installment-display";
+import { slotInterest } from "@/lib/installment-utils";
 import { getVaultObligations } from "@/lib/queries/vaults";
 import { getWalletBalances } from "@/lib/queries/wallets";
 import {
@@ -91,10 +93,14 @@ async function billCommitments(month: number, year: number): Promise<Commitment[
   return unpaid.map((b) => ({ kind: "bill", name: b.name, amount: b.budget, paymentWallets: history.get(b.id) ?? [] }));
 }
 
-async function installmentCommitments(month: number, year: number): Promise<Commitment[]> {
+/** Unpaid slots this period, plus the interest in your own ones (ADR-075). */
+async function installmentCommitments(month: number, year: number): Promise<{ commitments: Commitment[]; interest: number }> {
   const { dueThisMonth } = await getMonthSummary(month, year);
   const unpaid = dueThisMonth.filter((d) => d.payment === null);
-  if (unpaid.length === 0) return [];
+  if (unpaid.length === 0) return { commitments: [], interest: 0 };
+  const interest = unpaid
+    .filter((d) => !isForDebtor(d.installment))
+    .reduce((s, d) => s + slotInterest(d.installment, d.installmentNum), 0);
   const payments = await db.installmentPayment.findMany({
     where: { installmentId: { in: [...new Set(unpaid.map((d) => d.installment.id))] } },
     orderBy: { paidAt: "desc" },
@@ -103,13 +109,14 @@ async function installmentCommitments(month: number, year: number): Promise<Comm
   const history = historyByKey(
     payments.map((p) => ({ key: p.installmentId, walletId: p.transaction?.walletId ?? p.loan?.walletId ?? null })),
   );
-  return unpaid.map((d) => ({
+  const commitments: Commitment[] = unpaid.map((d) => ({
     kind: "installment",
     name: d.installment.description,
     amount: d.amount,
     paymentWallets: history.get(d.installment.id) ?? [],
-    forDebtor: d.installment.debtorId !== null || d.installment.fundingAccountId !== null,
+    forDebtor: isForDebtor(d.installment),
   }));
+  return { commitments, interest };
 }
 
 /** Mandatory vaults are committed; leisure ones are optional (ADR-068). */
@@ -273,6 +280,8 @@ export type SafeToSpendResult = SafeToSpend & {
   periodEnd: Date;
   spendingWalletNames: string[];
   suggestions: InstallmentSuggestions;
+  /** Interest in your own installment slots still due this period (ADR-075). */
+  installmentInterest: number;
 };
 
 async function spendingWalletsNow() {
@@ -323,7 +332,7 @@ export async function getSafeToSpend(now: Date = new Date()): Promise<SafeToSpen
 
   const result = computeSafeToSpend({
     spendingWallets,
-    commitments: [...bills, ...installments, ...vaults.committed, ...fixed.commitments, ...cardCommitments, ...recurring],
+    commitments: [...bills, ...installments.commitments, ...vaults.committed, ...fixed.commitments, ...cardCommitments, ...recurring],
     walletNames: new Map(allWallets.map((w) => [w.id, w.label])),
     today: now,
     periodEnd: current.end,
@@ -332,5 +341,8 @@ export async function getSafeToSpend(now: Date = new Date()): Promise<SafeToSpen
     expectedIncome: declared ?? inferExpectedIncome(income, dayIndex(now, current.start), current.start),
     optional: vaults.optional,
   });
-  return { ...result, periodEnd: current.end, spendingWalletNames: spendingWallets.map((w) => w.name), suggestions };
+  return { ...result, periodEnd: current.end, spendingWalletNames: spendingWallets.map((w) => w.name),
+    suggestions,
+    installmentInterest: installments.interest,
+  };
 }

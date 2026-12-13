@@ -100,7 +100,7 @@ Tools come in two classes. **Read tools** execute immediately and return data.
 | `get_monthly_analysis(month, year)` | `getMonthlyAnalysis()` | Full budget/actual/severity breakdown for one month |
 | `get_transactions(month, year, category?)` | raw Prisma on `Transaction` | Individual transactions, filterable |
 | `get_trends(n)` | `getTrends(n)` | Multi-month income/expense/savings-rate patterns |
-| `get_installments()` | `getAllInstallments()` | Active + finished installments, monthly obligation |
+| `get_installments()` | `getAllInstallments()` | Active + finished installments, monthly obligation; per installment `purchaseDate`, `forDebtor`, `interestLeft`; `interest` totals (own left, own this month, debtors apart) (ADR-075) |
 | `get_loans()` | `getLoansOverview()` | Savings accounts, debtors, liquidity KPIs |
 | `get_vaults()` | `getVaults()` | All vaults with computed balance + progress. A RECURRING vault's `requiredThisMonth` reflects the sum of set-asides from its linked recurring expenses, net of the vault's existing balance. |
 | `get_vault_obligations(month, year)` | `getVaultObligations()` | Per-vault required / contributed / still-needed this month |

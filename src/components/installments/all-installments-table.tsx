@@ -2,7 +2,8 @@
 
 import { useState } from "react";
 import { Meter, Money, StatusChip } from "@/components/ds";
-import { sortInstallments } from "@/lib/installment-display";
+import { boughtLabel, sortInstallments } from "@/lib/installment-display";
+import { interestLeft } from "@/lib/installment-utils";
 import { cn } from "@/lib/utils";
 import { InstallmentForm } from "./installment-form";
 import type { InstallmentRow } from "@/lib/queries/installments";
@@ -33,7 +34,9 @@ function InstallmentRowItem({ inst, formCards, formDebtors, formAccounts }: { in
   const [open, setOpen] = useState(false);
   const finished = inst.status === "Finished";
   const pct = inst.numInstallments > 0 ? (inst.installmentsPaid / inst.numInstallments) * 100 : 0;
+  const interest = finished ? 0 : interestLeft(inst);
   const meta = [
+    boughtLabel(inst.purchaseDate),
     inst.monthlyInterestRate != null ? `${inst.monthlyInterestRate.toFixed(2)}% m.v.` : null,
     `ends ${endsLabel(inst.endDate)}`,
   ].filter(Boolean);
@@ -77,6 +80,11 @@ function InstallmentRowItem({ inst, formCards, formDebtors, formAccounts }: { in
         </span>
         <span className="flex flex-col items-end gap-0.5 text-right">
           {finished ? <StatusChip tone="positive">Finished</StatusChip> : <Money value={inst.remaining} className="font-semibold" />}
+          {interest > 0 && (
+            <span className="text-xs text-muted-foreground">
+              + <Money value={interest} /> interest
+            </span>
+          )}
           {/* Below lg we drop the Total column, so show the total under Remaining. */}
           <span className="text-xs text-muted-foreground lg:hidden">
             of <Money value={inst.totalAmount} />
@@ -104,13 +112,11 @@ export function AllInstallmentsTable({
   const [showFinished, setShowFinished] = useState(false);
 
   const finishedCount = installments.filter((i) => i.status === "Finished").length;
-  const visible = showFinished
-    ? installments
-    : installments.filter((i) => i.status === "Active");
+  const visible = showFinished ? installments : installments.filter((i) => i.status === "Active");
 
   return (
     <div className="space-y-3">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
         <h2 className="font-heading text-xs font-semibold uppercase tracking-wider text-muted-foreground">
           All installments · {installments.filter((i) => i.status === "Active").length} active
         </h2>
