@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { EyeOff } from "lucide-react";
+import { HideIcon } from "@/lib/icons";
 import { Money, SectionHeader } from "@/components/ds";
 import type { AccountWithWallets, WalletBalance } from "@/lib/queries/wallets";
 import { cn } from "@/lib/utils";
@@ -47,7 +47,7 @@ export function WalletCard({ tile }: { tile: WalletTile }) {
         </span>
         {hidden && (
           <span className="shrink-0 text-muted-foreground" title="Not counted in the available balance">
-            <EyeOff className="size-3.5" aria-hidden />
+            <HideIcon className="size-3.5" aria-hidden />
             <span className="sr-only">Not in total</span>
           </span>
         )}

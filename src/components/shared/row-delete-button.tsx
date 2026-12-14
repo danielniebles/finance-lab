@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Trash } from "lucide-react";
+import { DeleteIcon } from "@/lib/icons";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
@@ -60,7 +60,7 @@ export function RowDeleteButton({
       onClick={() => setArmed(true)}
       disabled={disabled}
     >
-      <Trash className="size-3.5" />
+      <DeleteIcon className="size-3.5" />
     </Button>
   );
 }

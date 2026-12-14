@@ -2,7 +2,7 @@
 
 import { useEffect, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { ChevronDown } from "lucide-react";
+import { ChevronDownIcon } from "@/lib/icons";
 import { ColorDot } from "@/components/ds";
 import {
   DropdownMenu,
@@ -121,7 +121,7 @@ export function WalletQuickFilter({
         <DropdownMenu>
           <DropdownMenuTrigger className={cn(CHIP, size, CHIP_OFF, "text-muted-foreground")}>
             {more.length} more
-            <ChevronDown className="size-3.5" aria-hidden />
+            <ChevronDownIcon className="size-3.5" aria-hidden />
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="w-auto min-w-44">
             {more.map((wallet) => (

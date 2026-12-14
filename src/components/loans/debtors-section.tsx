@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { Eye, EyeOff } from "lucide-react";
+import { ShowIcon, HideIcon } from "@/lib/icons";
 import { Button } from "@/components/ui/button";
 import { sortDebtors } from "@/lib/loan-display";
 import { cn } from "@/lib/utils";
@@ -30,7 +30,7 @@ function ShowSettledToggle({
       className={cn("h-7 gap-1 text-xs", showSettled ? "text-primary" : "text-muted-foreground")}
       onClick={onToggle}
     >
-      {showSettled ? <EyeOff className="size-3.5" /> : <Eye className="size-3.5" />}
+      {showSettled ? <HideIcon className="size-3.5" /> : <ShowIcon className="size-3.5" />}
       {showSettled ? "Hide settled" : `Show settled (${settledCount})`}
     </Button>
   );

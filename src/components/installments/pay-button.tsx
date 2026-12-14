@@ -1,7 +1,7 @@
 "use client";
 
 import { useTransition } from "react";
-import { CheckCircle2, Circle } from "lucide-react";
+import { CircleCheckIcon, CircleIcon } from "@/lib/icons";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
@@ -49,7 +49,7 @@ export function PayButton({
         isPaid && "border-success/40 bg-success/10 text-success hover:bg-success/15 hover:text-success"
       )}
     >
-      {isPaid ? <CheckCircle2 className="size-3.5" /> : <Circle className="size-3.5" />}
+      {isPaid ? <CircleCheckIcon className="size-3.5" /> : <CircleIcon className="size-3.5" />}
       {isPaid && paidAt
         ? paidAt.toLocaleDateString("es-CO", { month: "short", day: "numeric", timeZone: "UTC" })
         : "Mark paid"}

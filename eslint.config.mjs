@@ -48,6 +48,28 @@ const eslintConfig = defineConfig([
     plugins: { sonarjs, tailwindcss: tailwind },
     settings: { tailwindcss: { cssConfigPath: "src/app/globals.css" } }
   },
+  // Icons come from the semantic registry in src/lib/icons.ts, the only module
+  // that may import the icon library (so it can be swapped in one place).
+  // Applies to components/ui too: re-point a freshly added shadcn primitive.
+  {
+    name: "finance-lab/icon-registry",
+    files: ["src/**/*.{ts,tsx}"],
+    ignores: ["src/lib/icons.ts"],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          patterns: [
+            {
+              // Phosphor (ADR-076) and any other icon library, incl. subpaths.
+              group: ["@phosphor-icons/*", "lucide-react", "lucide-react/*"],
+              message: 'Import icons from "@/lib/icons" (semantic names); add new ones there.',
+            },
+          ],
+        },
+      ],
+    },
+  },
 ]);
 
 export default eslintConfig;

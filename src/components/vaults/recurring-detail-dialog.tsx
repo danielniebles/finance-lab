@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { ArrowDown, ArrowUp } from "lucide-react";
+import { ArrowDownIcon, ArrowUpIcon } from "@/lib/icons";
 import { Button } from "@/components/ui/button";
 import { FormDialog, FormFooter, Money, ReadingGrid, StatusChip } from "@/components/ds";
 import { moveRecurringPriority, skipRecurringCycle } from "@/lib/actions/recurring";
@@ -193,7 +193,7 @@ function PriorityControls({
       </span>
       <span className="flex gap-2">
         <Button type="button" variant="outline" size="sm" disabled={disabled || place.place === 1} onClick={() => onMove("up")}>
-          <ArrowUp className="size-4" aria-hidden="true" />
+          <ArrowUpIcon className="size-4" aria-hidden="true" />
           Cover first
         </Button>
         <Button
@@ -204,7 +204,7 @@ function PriorityControls({
           disabled={disabled || place.place === place.of}
           onClick={() => onMove("down")}
         >
-          <ArrowDown className="size-4" aria-hidden="true" />
+          <ArrowDownIcon className="size-4" aria-hidden="true" />
         </Button>
       </span>
     </div>

@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { Pencil, Plus, Trash2, ScrollText, MoreHorizontal } from "lucide-react";
+import { EditIcon, AddIcon, DeleteIcon, StatementIcon, MoreIcon } from "@/lib/icons";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem,
@@ -146,28 +146,28 @@ export function AccountCard({ account, masked }: { account: AccountWithBalance; 
               className="h-6 gap-1 text-xs flex-1"
               onClick={() => setEntryOpen(true)}
             >
-              <Plus className="size-3.5" />
+              <AddIcon className="size-3.5" />
               Add entry
             </Button>
             <DropdownMenu>
               <DropdownMenuTrigger
                 render={
                   <Button variant="ghost" size="icon" className="size-6">
-                    <MoreHorizontal className="size-3.5" />
+                    <MoreIcon className="size-3.5" />
                   </Button>
                 }
               />
               <DropdownMenuContent align="end">
                 <DropdownMenuItem onClick={() => setLogOpen(true)}>
-                  <ScrollText className="size-3.5" />
+                  <StatementIcon className="size-3.5" />
                   Log
                 </DropdownMenuItem>
                 <DropdownMenuItem onClick={() => setEditOpen(true)}>
-                  <Pencil className="size-3.5" />
+                  <EditIcon className="size-3.5" />
                   Edit
                 </DropdownMenuItem>
                 <DropdownMenuItem variant="destructive" onClick={() => setDeleteOpen(true)}>
-                  <Trash2 className="size-3.5" />
+                  <DeleteIcon className="size-3.5" />
                   Delete
                 </DropdownMenuItem>
               </DropdownMenuContent>

@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowLeftRight, History, Pencil, PiggyBank, ShieldCheck } from "lucide-react";
+import { TransferIcon, HistoryIcon, EditIcon, VaultIcon, ShieldCheckIcon } from "@/lib/icons";
 import { Button } from "@/components/ui/button";
 import { Meter, Money, StatusChip } from "@/components/ds";
 import { TONE_CLASSES, toneForCoverage, toneForVaultStatus } from "@/lib/status";
@@ -139,7 +139,7 @@ type Props = {
 export function VaultTile({ vault, nextDue, onContribute, onEdit, onHistory }: Props) {
   const { name, kind, status, goalType } = vault;
   const mandatory = kind === "MANDATORY";
-  const Icon = mandatory ? ShieldCheck : PiggyBank;
+  const Icon = mandatory ? ShieldCheckIcon : VaultIcon;
   const urgent = status === "Overdue" || (mandatory && stillNeededThisMonth(vault) > 0);
 
   return (
@@ -186,14 +186,14 @@ export function VaultTile({ vault, nextDue, onContribute, onEdit, onHistory }: P
 
       <div className="flex items-center gap-2">
         <Button className="h-9 flex-1" onClick={onContribute} aria-label={`Fund or withdraw from ${name}`}>
-          <ArrowLeftRight className="size-4" aria-hidden />
+          <TransferIcon className="size-4" aria-hidden />
           Fund
         </Button>
         <Button variant="outline" size="icon" className="size-9" aria-label={`View history for ${name}`} onClick={onHistory}>
-          <History className="size-4" aria-hidden />
+          <HistoryIcon className="size-4" aria-hidden />
         </Button>
         <Button variant="outline" size="icon" className="size-9" aria-label={`Edit ${name}`} onClick={onEdit}>
-          <Pencil className="size-4" aria-hidden />
+          <EditIcon className="size-4" aria-hidden />
         </Button>
       </div>
     </article>

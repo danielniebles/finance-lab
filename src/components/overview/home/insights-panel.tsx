@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { AlertTriangle, CircleDashed, Clock, TrendingDown, TrendingUp } from "lucide-react";
+import { WarningIcon, CircleDashedIcon, ClockIcon, TrendDownIcon, TrendUpIcon } from "@/lib/icons";
 import { Money, SectionHeader } from "@/components/ds";
 import { PayBills } from "@/components/bills/pay-bills";
 import type { WalletOption } from "@/components/shared/wallet-select";
@@ -11,9 +11,9 @@ import { cn } from "@/lib/utils";
 import { ledgerCategoryHref } from "./spending-panel";
 
 function InsightIcon({ tone }: { tone: Tone }) {
-  if (tone === "info") return <Clock className="size-4" aria-hidden />;
-  if (tone === "unplanned") return <CircleDashed className="size-4" aria-hidden />;
-  return <AlertTriangle className="size-4" aria-hidden />;
+  if (tone === "info") return <ClockIcon className="size-4" aria-hidden />;
+  if (tone === "unplanned") return <CircleDashedIcon className="size-4" aria-hidden />;
+  return <WarningIcon className="size-4" aria-hidden />;
 }
 
 type PayBillsProps = { bills: BillsForMonth; walletOptions: WalletOption[] };
@@ -55,14 +55,14 @@ function ForecastCard({ forecast }: { forecast: ForecastResult }) {
   if (forecast.dataSufficiency === "thin" || forecast.projectedSavingsRate === null) {
     return (
       <div className="flex gap-3.5 rounded-xl border border-border/60 bg-card p-4 text-xs text-muted-foreground">
-        <Clock className="size-4 shrink-0" aria-hidden />
+        <ClockIcon className="size-4 shrink-0" aria-hidden />
         Need a few more months of history to forecast.
       </div>
     );
   }
   const rate = forecast.projectedSavingsRate;
   const tone = toneForSavingsRate(rate);
-  const Trend = (forecast.vsTarget ?? 0) >= 0 ? TrendingUp : TrendingDown;
+  const Trend = (forecast.vsTarget ?? 0) >= 0 ? TrendUpIcon : TrendDownIcon;
   return (
     <div className="flex gap-3.5 rounded-xl border border-border/60 bg-card p-4">
       <span className={cn("flex size-9 shrink-0 items-center justify-center rounded-lg", TONE_CLASSES[tone].soft)}>

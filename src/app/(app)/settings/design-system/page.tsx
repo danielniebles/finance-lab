@@ -1,5 +1,5 @@
 import { notFound } from "next/navigation";
-import { Car, Gift, PiggyBank, Wallet } from "lucide-react";
+import { CarIcon, GiftIcon, VaultIcon, WalletIcon } from "@/lib/icons";
 import { PRESET_COLORS } from "@/lib/color-presets";
 import { ColorDot, ListRow, Meter, Money, ReadingGrid, SectionHeader, StatCard, StatusChip } from "@/components/ds";
 import { SAVINGS_RATE_TARGET, TONE_CLASSES, type Tone } from "@/lib/status";
@@ -128,7 +128,7 @@ export default function DesignSystemPage() {
         <SectionHeader title="List rows" href="/vaults" linkLabel="Vaults" />
         <div className="divide-y divide-border/60 rounded-xl border border-border/60 bg-card px-4">
           <ListRow
-            icon={Car}
+            icon={CarIcon}
             iconTone="info"
             title="Car expenses"
             subtitle="Mandatory"
@@ -140,7 +140,7 @@ export default function DesignSystemPage() {
             }
           />
           <ListRow
-            icon={Gift}
+            icon={GiftIcon}
             iconTone="unplanned"
             title="December"
             subtitle="Discretionary"
@@ -152,13 +152,13 @@ export default function DesignSystemPage() {
             }
           />
           <ListRow
-            icon={PiggyBank}
+            icon={VaultIcon}
             iconTone="positive"
             title="Emergency fund"
             subtitle="Discretionary"
             trailing={<StatusChip tone="positive">Met</StatusChip>}
           />
-          <ListRow icon={Wallet} title="Neutral icon tile" subtitle="No status" />
+          <ListRow icon={WalletIcon} title="Neutral icon tile" subtitle="No status" />
         </div>
       </section>
 

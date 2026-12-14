@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef } from "react";
-import { X } from "lucide-react";
+import { CloseIcon } from "@/lib/icons";
 import { joinTagDraft, splitTagDraft, tagSuggestions } from "@/lib/tag-utils";
 import { cn } from "@/lib/utils";
 
@@ -65,7 +65,7 @@ export function TagInput({
               aria-label={`Remove tag ${t}`}
               className="flex size-4 items-center justify-center rounded-full text-muted-foreground hover:text-foreground"
             >
-              <X className="size-3" aria-hidden />
+              <CloseIcon className="size-3" aria-hidden />
             </button>
           </span>
         ))}

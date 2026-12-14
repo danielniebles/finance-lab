@@ -81,6 +81,7 @@ Read `DESIGN.md` before building UI; §7 maps it to code. `/settings/design-syst
 - New tokens go in **all four** theme blocks in `globals.css` (`theme-tokens.test.ts` enforces it).
 
 **Components and patterns**
+- Icons: only from `@/lib/icons` by semantic name (`AddIcon`, `VaultIcon`); never import `@phosphor-icons/react` directly (ESLint fails; Phosphor regular, Fill for the current state, ADR-076). New icons are added there.
 - Peso amounts: `<Money>` (use `compact` in tight spots). Privacy masking: `MASK` from `components/loans/lib/constants`.
 - Rows of label + amount: `<ReadingGrid>`. It wraps instead of overflowing with long COP values.
 - Cards: `rounded-2xl border border-border/60 bg-card p-5 sm:p-6`; the page's hero card adds `surface-glow`. Section labels: small uppercase `text-muted-foreground`.

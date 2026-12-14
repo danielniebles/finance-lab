@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Plus, ArrowRightLeft, HandCoins } from "lucide-react";
+import { AddIcon, TransferIcon, LoansIcon } from "@/lib/icons";
 import { Button } from "@/components/ui/button";
 import { HeaderAction } from "@/components/ds";
 import { AccountForm } from "./account-form";
@@ -57,7 +57,7 @@ export function LoansClient({ accounts, debtors, mode, debtorId }: Props) {
     return (
       <>
         <Button variant="outline" size="lg" className="gap-1.5 max-lg:flex-1" onClick={() => setOpen("transfer")}>
-          <ArrowRightLeft className="size-4" />
+          <TransferIcon className="size-4" />
           Transfer
         </Button>
         {forms}
@@ -78,7 +78,7 @@ export function LoansClient({ accounts, debtors, mode, debtorId }: Props) {
     return (
       <>
         <Button variant="outline" size="sm" className="gap-1.5" onClick={() => setOpen("account")}>
-          <Plus className="size-4" />
+          <AddIcon className="size-4" />
           Add account
         </Button>
         {forms}
@@ -90,7 +90,7 @@ export function LoansClient({ accounts, debtors, mode, debtorId }: Props) {
     return (
       <>
         <Button variant="outline" size="sm" className="gap-1.5" onClick={() => setOpen("debtor")}>
-          <Plus className="size-4" />
+          <AddIcon className="size-4" />
           Add debtor
         </Button>
         {forms}
@@ -102,7 +102,7 @@ export function LoansClient({ accounts, debtors, mode, debtorId }: Props) {
     return (
       <>
         <Button variant="ghost" size="sm" className="h-7 gap-1 text-xs" onClick={() => setOpen("loan")}>
-          <Plus className="size-3.5" />
+          <AddIcon className="size-3.5" />
           Loan
         </Button>
         {forms}
@@ -114,7 +114,7 @@ export function LoansClient({ accounts, debtors, mode, debtorId }: Props) {
     return (
       <>
         <Button size="sm" className="h-7 gap-1.5 text-xs" onClick={() => setOpen("payment")}>
-          <HandCoins className="size-4" />
+          <LoansIcon className="size-4" />
           Pay
         </Button>
         {forms}

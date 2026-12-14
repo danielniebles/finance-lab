@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { X } from "lucide-react";
+import { CloseIcon } from "@/lib/icons";
 import { Money, SectionHeader } from "@/components/ds";
 import { cn } from "@/lib/utils";
 import { buildLedgerUrl } from "@/components/expenses/ledger-controls";
@@ -156,7 +156,7 @@ function CategoryChip({
       <span className={cn("size-2 shrink-0 rounded-sm", row.color)} />
       <span className={active ? undefined : "font-medium"}>{row.name}</span>
       <Money value={row.spent} compact className="text-muted-foreground" />
-      {active && <X className="size-3.5" aria-hidden />}
+      {active && <CloseIcon className="size-3.5" aria-hidden />}
     </button>
   );
 }

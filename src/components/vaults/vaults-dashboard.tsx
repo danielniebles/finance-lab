@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Plus } from "lucide-react";
+import { AddIcon } from "@/lib/icons";
 import { Button } from "@/components/ui/button";
 import { HeaderAction, PageHeader } from "@/components/ds";
 import { nextDueByVault } from "@/lib/vault-display";
@@ -162,7 +162,7 @@ export function VaultsDashboard({ vaults, obligations, recurringData, recurringV
             className="mt-4"
             onClick={openAddDialog}
           >
-            <Plus className="size-4 mr-1.5" aria-hidden="true" />
+            <AddIcon className="size-4 mr-1.5" aria-hidden="true" />
             New vault
           </Button>
         </div>

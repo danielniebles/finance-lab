@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { ChevronDown } from "lucide-react";
+import { ChevronDownIcon } from "@/lib/icons";
 import { Money, StatusChip } from "@/components/ds";
 import { PayButton } from "./pay-button";
 import { PayAllButton } from "./pay-all-button";
@@ -214,7 +214,7 @@ export function DueThisMonthTable({
             <span>Paid this month · {paid.length}</span>
             <span className="flex items-center gap-2">
               <Money value={paidTotal} tone="positive" />
-              <ChevronDown className={cn("size-4 transition-transform", showPaid && "rotate-180")} aria-hidden />
+              <ChevronDownIcon className={cn("size-4 transition-transform", showPaid && "rotate-180")} aria-hidden />
             </span>
           </button>
           {showPaid && <ul className="border-t border-border/40">{paid.map(renderRow)}</ul>}

@@ -5,7 +5,7 @@
 // state: nothing is saved.
 
 import { useState } from "react";
-import { Plus, Trash2 } from "lucide-react";
+import { AddIcon, DeleteIcon } from "@/lib/icons";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -210,7 +210,7 @@ function Buttons() {
         <Button>Record payment</Button>
         <Button variant="outline">Cancel</Button>
         <Button variant="ghost">
-          <Plus aria-hidden />
+          <AddIcon aria-hidden />
           Add item
         </Button>
         <Button variant="ghost" className="text-destructive hover:bg-destructive/10 hover:text-destructive">
@@ -219,7 +219,7 @@ function Buttons() {
         <Button variant="destructive">Delete loan</Button>
         <Button disabled>Saving…</Button>
         <Button variant="ghost" size="icon" aria-label="Delete">
-          <Trash2 />
+          <DeleteIcon />
         </Button>
         <span className="ml-2 flex items-center gap-2 text-xs text-muted-foreground">
           RowDeleteButton (tap twice)

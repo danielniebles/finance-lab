@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { ChevronRight } from "lucide-react";
+import { ChevronRightIcon } from "@/lib/icons";
 import { Button } from "@/components/ui/button";
 import { HeaderAction, Money, PageHeader, SectionHeader, StatusChip } from "@/components/ds";
 import { skipIncome, stopIncome } from "@/lib/actions/income";
@@ -155,7 +155,7 @@ const ROW =
 const ROW_ITEM = "flex border-t border-border/60 first:border-t-0";
 
 function RowChevron() {
-  return <ChevronRight aria-hidden className="size-4 text-muted-foreground" />;
+  return <ChevronRightIcon aria-hidden className="size-4 text-muted-foreground" />;
 }
 
 function OccurrenceRow({ o, s, onOpen }: { o: IncomeOccurrence; s: IncomeScheduleRow; onOpen: () => void }) {

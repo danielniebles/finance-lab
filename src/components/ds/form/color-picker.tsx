@@ -1,6 +1,6 @@
 "use client";
 
-import { Check, X } from "lucide-react";
+import { CheckIcon, CloseIcon } from "@/lib/icons";
 import { PRESET_COLORS } from "@/lib/color-presets";
 import { cn } from "@/lib/utils";
 
@@ -39,7 +39,7 @@ export function ColorPicker({
             className={cn(swatch, selected ? "ring-2 ring-foreground/70 ring-offset-2 ring-offset-card" : "hover:scale-110")}
             style={{ backgroundColor: c.value }}
           >
-            {selected && <Check className="size-4 text-background" strokeWidth={3} aria-hidden />}
+            {selected && <CheckIcon className="size-4 text-background" weight="bold" aria-hidden />}
           </button>
         );
       })}
@@ -57,7 +57,7 @@ export function ColorPicker({
             value === null ? "ring-2 ring-foreground/70 ring-offset-2 ring-offset-card" : "hover:scale-110",
           )}
         >
-          <X className="size-3.5 text-muted-foreground" aria-hidden />
+          <CloseIcon className="size-3.5 text-muted-foreground" aria-hidden />
         </button>
       )}
     </div>

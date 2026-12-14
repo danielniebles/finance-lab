@@ -1,7 +1,7 @@
 "use client";
 
 import { useTransition } from "react";
-import { Trash2 } from "lucide-react";
+import { DeleteIcon } from "@/lib/icons";
 import { Button } from "@/components/ui/button";
 import {
   Sheet,
@@ -78,7 +78,7 @@ function EntryRow({ entry }: { entry: VaultEntryRow }) {
         onClick={handleDelete}
         disabled={pending}
       >
-        <Trash2 className="size-4 text-muted-foreground" aria-hidden />
+        <DeleteIcon className="size-4 text-muted-foreground" aria-hidden />
       </Button>
     </div>
   );

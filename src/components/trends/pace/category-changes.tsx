@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ArrowDownRight, ArrowUpRight } from "lucide-react";
+import { ArrowDownRightIcon, ArrowUpRightIcon } from "@/lib/icons";
 import { Money, SectionHeader, StatusChip } from "@/components/ds";
 import { buildExpensesUrl } from "@/lib/build-expenses-url";
 import { resolveEffectiveCategoryStyle } from "@/lib/category-style";
@@ -72,7 +72,7 @@ function ChangeList({ title, direction, rows, scope, footnote }: {
   scope: LedgerScope;
   footnote?: string;
 }) {
-  const Icon = direction === "more" ? ArrowUpRight : ArrowDownRight;
+  const Icon = direction === "more" ? ArrowUpRightIcon : ArrowDownRightIcon;
   const tone = direction === "more" ? "caution" : "positive";
   return (
     <div className="@container flex min-w-0 flex-col overflow-hidden rounded-2xl border border-border/60 bg-card">

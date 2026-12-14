@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Plus } from "lucide-react";
+import { AddIcon } from "@/lib/icons";
 import { Button } from "@/components/ui/button";
 import { ColorDot, Money, StatusChip } from "@/components/ds";
 import { toneForWalletRole } from "@/lib/status";
@@ -64,7 +64,7 @@ function AccountSection({ account }: { account: WalletSettingsAccount }) {
         <span className="flex items-center gap-3">
           <Money value={account.balance} className={cn("text-sm font-semibold", muted && "text-muted-foreground")} />
           <Button variant="outline" size="sm" onClick={() => setAdding(true)}>
-            <Plus aria-hidden />
+            <AddIcon aria-hidden />
             Add wallet
           </Button>
         </span>

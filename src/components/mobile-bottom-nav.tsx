@@ -2,17 +2,17 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { LayoutDashboard, BarChart3, CreditCard, HandCoins, MoreHorizontal, Plus } from "lucide-react";
+import { OverviewIcon, ExpensesIcon, InstallmentsIcon, LoansIcon, MoreIcon, AddIcon } from "@/lib/icons";
 import { cn } from "@/lib/utils";
 import { useSidebar } from "@/components/ui/sidebar";
 import { useAddTransaction } from "@/components/expenses/add-transaction-provider";
 import { ALL_WALLETS, LEDGER_WALLET_COOKIE } from "@/lib/expenses-ledger-display";
 
 const items = [
-  { title: "Overview", href: "/overview", icon: LayoutDashboard },
-  { title: "Expenses", href: "/expenses", icon: BarChart3 },
-  { title: "Installments", href: "/installments", icon: CreditCard },
-  { title: "Loans", href: "/loans", icon: HandCoins },
+  { title: "Overview", href: "/overview", icon: OverviewIcon },
+  { title: "Expenses", href: "/expenses", icon: ExpensesIcon },
+  { title: "Installments", href: "/installments", icon: InstallmentsIcon },
+  { title: "Loans", href: "/loans", icon: LoansIcon },
 ];
 
 // Routes surfaced via the sidebar sheet rather than a dedicated tab.
@@ -60,7 +60,7 @@ export function MobileBottomNav() {
               )}
               aria-current={isActive ? "page" : undefined}
             >
-              <item.icon className="size-5" aria-hidden="true" />
+              <item.icon className="size-5" weight={isActive ? "fill" : "regular"} aria-hidden="true" />
               <span className="sr-only">{item.title}</span>
             </Link>
           );
@@ -73,7 +73,7 @@ export function MobileBottomNav() {
             isMoreActive ? "bg-primary/15 text-primary" : "text-muted-foreground",
           )}
         >
-          <MoreHorizontal className="size-5" aria-hidden="true" />
+          <MoreIcon className="size-5" weight={isMoreActive ? "fill" : "regular"} aria-hidden="true" />
           <span className="sr-only">More</span>
         </button>
       </nav>
@@ -83,7 +83,7 @@ export function MobileBottomNav() {
         onClick={() => openAddTransaction(contextWalletId(pathname))}
         className="pointer-events-auto flex size-15 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-xl transition-transform active:scale-95"
       >
-        <Plus className="size-6" aria-hidden="true" />
+        <AddIcon className="size-6" aria-hidden="true" />
         <span className="sr-only">Add transaction</span>
       </button>
     </div>

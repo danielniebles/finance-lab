@@ -22,7 +22,7 @@ export async function updateAppCategory(id: string, data: { name: string }) {
 // Sourced from src/lib/category-keys.ts — the single, zero-dependency source
 // of truth shared with category-style.ts (Frontend's resolver) — so this
 // action layer stays in compiler-enforced sync with the picker's registries
-// without importing that presentational module (Lucide components/Tailwind
+// without importing that presentational module (icon components/Tailwind
 // class strings). Both lists are validated server-side because this is a
 // Server Action, callable directly regardless of what the picker UI renders.
 

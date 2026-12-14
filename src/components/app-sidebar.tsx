@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
-import { BarChart3, CreditCard, HandCoins, PiggyBank, Settings, ChevronDown, Bot, TrendingUp, Sun, Moon, LayoutDashboard, Banknote } from "lucide-react";
+import { ExpensesIcon, InstallmentsIcon, LoansIcon, VaultIcon, SettingsIcon, ChevronDownIcon, AdvisorIcon, TrendsIcon, LightThemeIcon, DarkThemeIcon, OverviewIcon, IncomeIcon } from "@/lib/icons";
 import {
   Sidebar,
   SidebarContent,
@@ -27,14 +27,14 @@ import {
 } from "@/components/ui/collapsible";
 
 const navItems = [
-  { title: "Overview", href: "/overview", icon: LayoutDashboard },
-  { title: "Expenses", href: "/expenses", icon: BarChart3 },
-  { title: "Trends", href: "/trends", icon: TrendingUp },
-  { title: "Installments", href: "/installments", icon: CreditCard },
-  { title: "Loans", href: "/loans", icon: HandCoins },
-  { title: "Vaults", href: "/vaults", icon: PiggyBank },
-  { title: "Income", href: "/income", icon: Banknote },
-  { title: "Advisor", href: "/chat", icon: Bot },
+  { title: "Overview", href: "/overview", icon: OverviewIcon },
+  { title: "Expenses", href: "/expenses", icon: ExpensesIcon },
+  { title: "Trends", href: "/trends", icon: TrendsIcon },
+  { title: "Installments", href: "/installments", icon: InstallmentsIcon },
+  { title: "Loans", href: "/loans", icon: LoansIcon },
+  { title: "Vaults", href: "/vaults", icon: VaultIcon },
+  { title: "Income", href: "/income", icon: IncomeIcon },
+  { title: "Advisor", href: "/chat", icon: AdvisorIcon },
 ];
 
 const settingsItems = [
@@ -84,18 +84,21 @@ export function AppSidebar() {
           <SidebarGroupLabel>Modules</SidebarGroupLabel>
           <SidebarGroupContent>
             <SidebarMenu>
-              {navItems.map((item) => (
-                <SidebarMenuItem key={item.href}>
-                  <SidebarMenuButton
-                    render={<Link href={item.href} />}
-                    isActive={pathname.startsWith(item.href)}
-                    tooltip={item.title}
-                  >
-                    <item.icon className="size-5" />
-                    <span>{item.title}</span>
-                  </SidebarMenuButton>
-                </SidebarMenuItem>
-              ))}
+              {navItems.map((item) => {
+                const isActive = pathname.startsWith(item.href);
+                return (
+                  <SidebarMenuItem key={item.href}>
+                    <SidebarMenuButton
+                      render={<Link href={item.href} />}
+                      isActive={isActive}
+                      tooltip={item.title}
+                    >
+                      <item.icon className="size-5" weight={isActive ? "fill" : "regular"} />
+                      <span>{item.title}</span>
+                    </SidebarMenuButton>
+                  </SidebarMenuItem>
+                );
+              })}
             </SidebarMenu>
           </SidebarGroupContent>
         </SidebarGroup>
@@ -104,10 +107,10 @@ export function AppSidebar() {
           <Collapsible defaultOpen={pathname.startsWith("/settings")}>
             <CollapsibleTrigger className="flex w-full items-center justify-between px-2 py-1 text-xs font-medium text-sidebar-foreground/70 group-data-[collapsible=icon]:justify-center">
               <span className="flex items-center gap-2">
-                <Settings className="size-5" />
+                <SettingsIcon className="size-5" weight={pathname.startsWith("/settings") ? "fill" : "regular"} />
                 <span className="group-data-[collapsible=icon]:hidden">Settings</span>
               </span>
-              <ChevronDown className="size-3.5 transition-transform data-[state=open]:rotate-180 group-data-[collapsible=icon]:hidden" />
+              <ChevronDownIcon className="size-3.5 transition-transform data-[state=open]:rotate-180 group-data-[collapsible=icon]:hidden" />
             </CollapsibleTrigger>
             <CollapsibleContent>
               <SidebarGroupContent>
@@ -138,7 +141,7 @@ export function AppSidebar() {
           onClick={toggleTheme}
           className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-xs text-muted-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground transition-colors group-data-[collapsible=icon]:justify-center"
         >
-          {theme === "dark" ? <Sun className="size-4" /> : <Moon className="size-4" />}
+          {theme === "dark" ? <LightThemeIcon className="size-4" /> : <DarkThemeIcon className="size-4" />}
           <span className="group-data-[collapsible=icon]:hidden">
             {theme === "dark" ? "Light mode" : "Dark mode"}
           </span>

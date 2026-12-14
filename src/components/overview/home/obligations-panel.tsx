@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { CheckCircle2, Circle } from "lucide-react";
+import { CircleCheckIcon, CircleIcon } from "@/lib/icons";
 import { Money, SectionHeader, StatusChip } from "@/components/ds";
 import type { DueThisMonth } from "@/lib/queries/installments";
 import { Panel, ReadingGrid } from "./panel";
@@ -8,7 +8,7 @@ const MAX_ROWS = 5;
 
 function DueRow({ due }: { due: DueThisMonth }) {
   const paid = due.payment !== null;
-  const Icon = paid ? CheckCircle2 : Circle;
+  const Icon = paid ? CircleCheckIcon : CircleIcon;
   return (
     <li className="flex min-h-10 items-center gap-3">
       <Icon className={paid ? "size-4 shrink-0 text-success" : "size-4 shrink-0 text-muted-foreground"} aria-hidden />

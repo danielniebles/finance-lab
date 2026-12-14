@@ -2,7 +2,7 @@
 
 import { useEffect } from "react";
 import { usePathname } from "next/navigation";
-import { MessageCircle, X, Maximize2 } from "lucide-react";
+import { ChatIcon, CloseIcon, ExpandIcon } from "@/lib/icons";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -46,10 +46,10 @@ export function FloatingChat() {
               render={<Link href="/chat" onClick={() => closeChat()} />}
               nativeButton={false}
             >
-              <Maximize2 className="size-4" />
+              <ExpandIcon className="size-4" />
             </Button>
             <Button variant="ghost" size="icon" className="size-6" onClick={closeChat}>
-              <X className="size-4" />
+              <CloseIcon className="size-4" />
             </Button>
           </div>
         </div>
@@ -69,7 +69,7 @@ export function FloatingChat() {
         className="fixed bottom-30 right-6 z-50 size-12 rounded-full shadow-lg md:bottom-6"
         onClick={() => (isOpen ? closeChat() : openChat())}
       >
-        {isOpen ? <X className="size-6" /> : <MessageCircle className="size-6" />}
+        {isOpen ? <CloseIcon className="size-6" /> : <ChatIcon className="size-6" />}
       </Button>
     </>
   );

@@ -1,31 +1,11 @@
 import {
-  ShoppingCart,
-  UtensilsCrossed,
-  Bus,
-  Receipt,
-  HeartPulse,
-  Plane,
-  ShoppingBag,
-  Film,
-  GraduationCap,
-  Home,
-  Smartphone,
-  Dumbbell,
-  Gift,
-  PawPrint,
-  Landmark,
-  Wallet,
-  Beef,
-  Fish,
-  Carrot,
-  PaintbrushVertical,
-  BriefcaseMedical,
-  Drama,
-  Gamepad2,
-  HandHeart,
-  Tag,
-  type LucideIcon,
-} from "lucide-react";
+  ShoppingCartIcon, UtensilsIcon, BusIcon, ReceiptIcon, HeartPulseIcon, PlaneIcon, ShoppingBagIcon, FilmIcon,
+  GraduationCapIcon, HomeIcon, SmartphoneIcon, DumbbellIcon, GiftIcon, PawPrintIcon, LandmarkIcon, WalletIcon,
+  BeefIcon, FishIcon, CarrotIcon, PaintbrushIcon, MedicalIcon, DramaIcon, GamepadIcon, HandHeartIcon,
+  LightningIcon, CarProfileIcon, CreditCardIcon, GasPumpIcon, UsersIcon, HeartIcon, HammerIcon, BroomIcon,
+  MoneyIcon, InvestmentIcon, HandCoinsIcon, MoneyInIcon, MoneyOutIcon, WithdrawIcon, ShapesIcon, HandSoapIcon,
+  PillIcon, SubscriptionIcon, TagIcon, type IconComponent,
+} from "@/lib/icons";
 import {
   CATEGORY_ICON_KEYS,
   CATEGORY_COLOR_KEYS,
@@ -34,7 +14,7 @@ import {
 } from "@/lib/category-keys";
 
 export type CategoryPalette = {
-  icon: LucideIcon;
+  icon: IconComponent;
   badge: string;
   iconWrap: string;
 };
@@ -115,38 +95,56 @@ export const CATEGORY_SOLID_SWATCH: Record<CategoryColorKey, string> = {
   indigo: "bg-indigo-500",
 };
 
-// Stable registry of the 24 selectable icon keys (Category icon & color
+// Stable registry of the selectable icon keys (Category icon & color
 // picker), keyed by the shared `CategoryIconKey` union imported from
 // src/lib/category-keys.ts — that same module's `CATEGORY_ICON_KEYS` is also
 // imported directly by src/lib/actions/categories.ts, so both sides
 // render/validate against one source of truth. `Tag` is deliberately
 // excluded: it stays reserved as the presentational null/unmatched-name
 // fallback in `getCategoryStyle` below and is never a storable override.
-export const ICON_REGISTRY: Record<CategoryIconKey, LucideIcon> = {
-  "shopping-cart": ShoppingCart,
-  "utensils-crossed": UtensilsCrossed,
-  bus: Bus,
-  receipt: Receipt,
-  "heart-pulse": HeartPulse,
-  plane: Plane,
-  "shopping-bag": ShoppingBag,
-  film: Film,
-  "graduation-cap": GraduationCap,
-  home: Home,
-  smartphone: Smartphone,
-  dumbbell: Dumbbell,
-  gift: Gift,
-  "paw-print": PawPrint,
-  landmark: Landmark,
-  wallet: Wallet,
-  beef: Beef,
-  fish: Fish,
-  carrot: Carrot,
-  "paintbrush-vertical": PaintbrushVertical,
-  "briefcase-medical": BriefcaseMedical,
-  drama: Drama,
-  "gamepad-2": Gamepad2,
-  "hand-heart": HandHeart,
+export const ICON_REGISTRY: Record<CategoryIconKey, IconComponent> = {
+  "shopping-cart": ShoppingCartIcon,
+  "utensils-crossed": UtensilsIcon,
+  bus: BusIcon,
+  receipt: ReceiptIcon,
+  "heart-pulse": HeartPulseIcon,
+  plane: PlaneIcon,
+  "shopping-bag": ShoppingBagIcon,
+  film: FilmIcon,
+  "graduation-cap": GraduationCapIcon,
+  home: HomeIcon,
+  smartphone: SmartphoneIcon,
+  dumbbell: DumbbellIcon,
+  gift: GiftIcon,
+  "paw-print": PawPrintIcon,
+  landmark: LandmarkIcon,
+  wallet: WalletIcon,
+  beef: BeefIcon,
+  fish: FishIcon,
+  carrot: CarrotIcon,
+  "paintbrush-vertical": PaintbrushIcon,
+  "briefcase-medical": MedicalIcon,
+  drama: DramaIcon,
+  "gamepad-2": GamepadIcon,
+  "hand-heart": HandHeartIcon,
+  lightning: LightningIcon,
+  car: CarProfileIcon,
+  "credit-card": CreditCardIcon,
+  "gas-pump": GasPumpIcon,
+  users: UsersIcon,
+  heart: HeartIcon,
+  hammer: HammerIcon,
+  broom: BroomIcon,
+  money: MoneyIcon,
+  "chart-line-up": InvestmentIcon,
+  "hand-coins": HandCoinsIcon,
+  "arrow-circle-down": MoneyInIcon,
+  "arrow-circle-up": MoneyOutIcon,
+  "hand-withdraw": WithdrawIcon,
+  shapes: ShapesIcon,
+  "hand-soap": HandSoapIcon,
+  pill: PillIcon,
+  subscription: SubscriptionIcon,
 };
 
 // Display label for an icon/color picker swatch's aria-label, e.g.
@@ -169,23 +167,45 @@ const FALLBACK_ORDER: CategoryColorKey[] = [
 // Keyword → {icon, palette color}. Covers common MoneyLover/AppCategory names
 // in both Spanish and English; matching is substring-based on the lowercased
 // category name so "Mercado", "Supermercado", "Groceries" all hit the same rule.
-const CATEGORY_RULES: { keywords: string[]; icon: LucideIcon; color: CategoryColorKey }[] = [
-  { keywords: ["mercado", "supermercado", "grocer"], icon: ShoppingCart, color: "emerald" },
-  { keywords: ["comida", "restaurant", "dining", "food", "cafe", "café"], icon: UtensilsCrossed, color: "orange" },
-  { keywords: ["transporte", "transport", "uber", "taxi", "gas", "fuel", "gasolina"], icon: Bus, color: "blue" },
-  { keywords: ["servicio", "bill", "factura", "utilit", "credit card", "tarjeta"], icon: Receipt, color: "violet" },
-  { keywords: ["salud", "health", "medic", "doctor", "farmacia", "pharmacy"], icon: HeartPulse, color: "rose" },
-  { keywords: ["viaje", "travel", "vuelo", "flight", "hotel"], icon: Plane, color: "cyan" },
-  { keywords: ["compra", "shopping", "ropa", "cloth"], icon: ShoppingBag, color: "pink" },
-  { keywords: ["entreten", "entertain", "cine", "movie", "streaming", "música", "music"], icon: Film, color: "fuchsia" },
-  { keywords: ["educ", "curso", "course", "school", "colegio", "universidad"], icon: GraduationCap, color: "amber" },
-  { keywords: ["hogar", "home", "rent", "arriendo", "alquiler"], icon: Home, color: "teal" },
-  { keywords: ["telefon", "phone", "internet", "wifi"], icon: Smartphone, color: "indigo" },
-  { keywords: ["gym", "gimnasio", "fitness", "deporte", "sport"], icon: Dumbbell, color: "orange" },
-  { keywords: ["regalo", "gift"], icon: Gift, color: "pink" },
-  { keywords: ["mascota", "pet"], icon: PawPrint, color: "amber" },
-  { keywords: ["salario", "salary", "income", "ingreso", "nomina", "nómina"], icon: Landmark, color: "emerald" },
-  { keywords: ["ahorro", "saving", "invest"], icon: Wallet, color: "teal" },
+// First match wins, so a rule must come before any rule whose keyword its
+// names also contain: "credit card", "personal care", "health(care)" and
+// "gift card" before "car" (kept near the end),
+// "phone bill" and "home bills" before "bill", "variable/gastos" before "gas".
+// Colours of rules added later (family, love, transfers…) keep the colour
+// those names already had from the hash fallback.
+const CATEGORY_RULES: { keywords: string[]; icon: IconComponent; color: CategoryColorKey }[] = [
+  { keywords: ["credit card", "tarjeta"], icon: CreditCardIcon, color: "violet" },
+  { keywords: ["personal care", "cuidado personal", "belleza", "beauty", "peluquer", "barber"], icon: HandSoapIcon, color: "teal" },
+  { keywords: ["farmacia", "pharmacy", "drogueria", "droguería"], icon: PillIcon, color: "rose" },
+  { keywords: ["telefon", "phone", "celular", "internet", "wifi"], icon: SmartphoneIcon, color: "indigo" },
+  { keywords: ["subscri", "suscrip", "streaming"], icon: SubscriptionIcon, color: "fuchsia" },
+  { keywords: ["improvement", "mejora", "remodel", "repair", "reparaci", "ferreter"], icon: HammerIcon, color: "teal" },
+  { keywords: ["home service", "cleaning", "limpieza", "aseo"], icon: BroomIcon, color: "teal" },
+  { keywords: ["hogar", "home", "rent", "arriendo", "alquiler"], icon: HomeIcon, color: "teal" },
+  { keywords: ["servicio", "bill", "factura", "utilit"], icon: LightningIcon, color: "violet" },
+  { keywords: ["mercado", "supermercado", "supermarket", "grocer"], icon: ShoppingCartIcon, color: "emerald" },
+  { keywords: ["comida", "restaurant", "dining", "food", "cafe", "café", "going out"], icon: UtensilsIcon, color: "orange" },
+  { keywords: ["variable", "varios", "misc", "gastos"], icon: ShapesIcon, color: "violet" },
+  { keywords: ["gasolina", "fuel", "combustible", "gas"], icon: GasPumpIcon, color: "blue" },
+  { keywords: ["transporte", "transport", "uber", "taxi"], icon: BusIcon, color: "blue" },
+  { keywords: ["salud", "health", "medic", "doctor"], icon: HeartPulseIcon, color: "rose" },
+  { keywords: ["viaje", "travel", "vuelo", "flight", "hotel"], icon: PlaneIcon, color: "cyan" },
+  { keywords: ["compra", "shopping", "ropa", "cloth"], icon: ShoppingBagIcon, color: "pink" },
+  { keywords: ["entreten", "entertain", "cine", "movie", "música", "music"], icon: FilmIcon, color: "fuchsia" },
+  { keywords: ["educ", "curso", "course", "school", "colegio", "universidad"], icon: GraduationCapIcon, color: "amber" },
+  { keywords: ["gym", "gimnasio", "fitness", "deporte", "sport"], icon: DumbbellIcon, color: "orange" },
+  { keywords: ["regalo", "gift"], icon: GiftIcon, color: "pink" },
+  { keywords: ["mascota", "pet"], icon: PawPrintIcon, color: "amber" },
+  { keywords: ["love", "pareja", "partner", "amor"], icon: HeartIcon, color: "indigo" },
+  { keywords: ["famil"], icon: UsersIcon, color: "pink" },
+  { keywords: ["car", "vehic", "vehíc", "parking", "parqueadero", "peaje"], icon: CarProfileIcon, color: "teal" },
+  { keywords: ["loan", "préstamo", "prestamo", "deuda", "debt"], icon: HandCoinsIcon, color: "violet" },
+  { keywords: ["incoming", "entrante"], icon: MoneyInIcon, color: "violet" },
+  { keywords: ["outgoing", "saliente"], icon: MoneyOutIcon, color: "amber" },
+  { keywords: ["withdraw", "retiro"], icon: WithdrawIcon, color: "violet" },
+  { keywords: ["salario", "salary", "income", "ingreso", "nomina", "nómina"], icon: MoneyIcon, color: "emerald" },
+  { keywords: ["invest", "inversi"], icon: InvestmentIcon, color: "teal" },
+  { keywords: ["ahorro", "saving"], icon: WalletIcon, color: "teal" },
 ];
 
 function hashString(value: string): number {
@@ -219,7 +239,7 @@ export function categoryPaletteClasses(key: CategoryColorKey): { badge: string; 
   return PALETTE[key];
 }
 
-function findIconKey(icon: LucideIcon): CategoryIconKey | null {
+function findIconKey(icon: IconComponent): CategoryIconKey | null {
   return CATEGORY_ICON_KEYS.find((k) => ICON_REGISTRY[k] === icon) ?? null;
 }
 
@@ -261,7 +281,7 @@ export function getCategoryStyle(categoryName: string | null): CategoryPalette {
 
   if (!categoryName) {
     return {
-      icon: Tag,
+      icon: TagIcon,
       badge: "border-border/60 bg-muted text-muted-foreground",
       iconWrap: "bg-muted text-muted-foreground",
     };
@@ -269,7 +289,7 @@ export function getCategoryStyle(categoryName: string | null): CategoryPalette {
 
   // Unknown category name: deterministic fallback color so the same name
   // always renders the same pill/icon color across renders and sessions.
-  return { icon: Tag, ...PALETTE[resolveFallbackColor(name)] };
+  return { icon: TagIcon, ...PALETTE[resolveFallbackColor(name)] };
 }
 
 // Effective style for a category that may carry a stored icon/color override

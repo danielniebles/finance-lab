@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { ArrowDown } from "lucide-react";
+import { ArrowDownIcon } from "@/lib/icons";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { DateField, Field, FormDialog, FormFooter, Money, MoneyInput, OptionSelect } from "@/components/ds";
@@ -94,7 +94,7 @@ export function TransferForm({
         <Field label="From">
           <OptionSelect ariaLabel="From account" value={form.fromId || null} onChange={(v) => setFrom(v ?? "")} options={options} placeholder="Pick an account…" disabled={pending} />
         </Field>
-        <ArrowDown className="mx-auto mt-2 size-4 text-muted-foreground" aria-hidden />
+        <ArrowDownIcon className="mx-auto mt-2 size-4 text-muted-foreground" aria-hidden />
         <Field label="To">
           <OptionSelect
             ariaLabel="To account"

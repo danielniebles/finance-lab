@@ -1,4 +1,4 @@
-import { PiggyBank, ShieldCheck } from "lucide-react";
+import { VaultIcon, ShieldCheckIcon } from "@/lib/icons";
 import { ListRow, Money, SectionHeader, StatusChip } from "@/components/ds";
 import type { VaultObligations, VaultObligationItem } from "@/lib/queries/vaults";
 import { toneForVaultStatus } from "@/lib/status";
@@ -17,7 +17,7 @@ function VaultRow({ item }: { item: VaultObligationItem }) {
   return (
     <ListRow
       href="/vaults"
-      icon={mandatory ? ShieldCheck : PiggyBank}
+      icon={mandatory ? ShieldCheckIcon : VaultIcon}
       iconTone={mandatory ? "danger" : "info"}
       title={item.name}
       subtitle={mandatory ? "Mandatory" : "Leisure"}

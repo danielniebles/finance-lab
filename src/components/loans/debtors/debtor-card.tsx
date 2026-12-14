@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronDown, Eye, EyeOff, ScrollText } from "lucide-react";
+import { ChevronDownIcon, ShowIcon, HideIcon, StatementIcon } from "@/lib/icons";
 import { Money } from "@/components/ds";
 import { Button } from "@/components/ui/button";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
@@ -42,14 +42,14 @@ function DebtorActions({
           className={cn("h-7 gap-1 text-xs", isRevealed ? "text-primary" : "text-muted-foreground")}
           onClick={onReveal}
         >
-          {isRevealed ? <EyeOff className="size-3.5" /> : <Eye className="size-3.5" />}
+          {isRevealed ? <HideIcon className="size-3.5" /> : <ShowIcon className="size-3.5" />}
           {isRevealed ? "Hide" : "Show"}
         </Button>
       )}
       {visible && (
         <>
           <Button variant="ghost" size="sm" className="h-7 gap-1 text-xs text-muted-foreground" onClick={onShowPayments}>
-            <ScrollText className="size-3.5" />
+            <StatementIcon className="size-3.5" />
             Payments
           </Button>
           {debtor.totalOwed > 0 && (
@@ -72,7 +72,7 @@ function DebtorTrigger({ debtor, masked }: { debtor: DebtorWithLoans; masked: bo
       className="group flex min-w-0 flex-1 basis-64 items-center gap-3 text-left"
       render={<button type="button" />}
     >
-      <ChevronDown className="size-4 shrink-0 text-muted-foreground transition-transform group-data-[panel-open]:rotate-180" />
+      <ChevronDownIcon className="size-4 shrink-0 text-muted-foreground transition-transform group-data-[panel-open]:rotate-180" />
       <span
         aria-hidden
         className={cn(

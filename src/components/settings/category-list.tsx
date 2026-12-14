@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { ChevronDown, Plus } from "lucide-react";
+import { ChevronDownIcon, AddIcon } from "@/lib/icons";
 import { Button } from "@/components/ui/button";
 import { Money, SegmentedControl, StatusChip } from "@/components/ds";
 import { resolveEffectiveCategoryStyle } from "@/lib/category-style";
@@ -98,7 +98,7 @@ function BudgetPanel({ cat }: { cat: SettingsCategory }) {
       )}
       <div className="py-1.5 pl-[3rem] sm:pl-[6.75rem]">
         <Button variant="ghost" size="sm" className="h-8 gap-1 text-xs text-muted-foreground" onClick={() => setDialog({})}>
-          <Plus className="size-3.5" />
+          <AddIcon className="size-3.5" />
           Add item
         </Button>
       </div>
@@ -130,7 +130,7 @@ function CategoryRow({ cat }: { cat: SettingsCategory }) {
           aria-label={`${expanded ? "Hide" : "Show"} budget items for ${cat.name}`}
           className="flex size-8 items-center justify-center rounded-md text-muted-foreground transition-colors hover:text-foreground"
         >
-          <ChevronDown className={cn("size-4 transition-transform", expanded && "rotate-180")} />
+          <ChevronDownIcon className={cn("size-4 transition-transform", expanded && "rotate-180")} />
         </button>
         <span className="flex min-w-0 items-center gap-3">
           <CategorySwatchButton cat={cat} onClick={() => setStyleOpen(true)} />

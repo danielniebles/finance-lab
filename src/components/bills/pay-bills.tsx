@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
-import { Info } from "lucide-react";
+import { InfoIcon } from "@/lib/icons";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { DateField, Field, FormDialog, FormFooter, FormReadout, Money, MoneyInput, OptionSelect, StatusChip } from "@/components/ds";
@@ -115,7 +115,7 @@ function UnlinkedNote({ data }: { data: BillsForMonth }) {
   if (data.unlinked.length === 0) return null;
   return (
     <div className={cn("flex gap-2.5 rounded-lg px-3 py-2.5 text-xs leading-relaxed", TONE_CLASSES.info.soft)}>
-      <Info className="mt-0.5 size-3.5 shrink-0" aria-hidden />
+      <InfoIcon className="mt-0.5 size-3.5 shrink-0" aria-hidden />
       <span>
         {data.unlinked.map((u, i) => (
           <span key={u.categoryId}>

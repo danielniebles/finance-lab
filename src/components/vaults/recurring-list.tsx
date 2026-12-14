@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { ChevronRight, Plus } from "lucide-react";
+import { ChevronRightIcon, AddIcon } from "@/lib/icons";
 import { Button } from "@/components/ui/button";
 import { Money, SectionHeader, StatusChip } from "@/components/ds";
 import { TONE_CLASSES, toneForRecurringStatus } from "@/lib/status";
@@ -87,7 +87,7 @@ function RecurringRow({ item, onOpen }: { item: RecurringExpenseRow; onOpen: () 
           <Money value={item.setAsideThisMonth} />
           <span className="text-xs text-muted-foreground">/mo</span>
         </span>
-        <ChevronRight className="size-4 text-muted-foreground max-lg:hidden" aria-hidden="true" />
+        <ChevronRightIcon className="size-4 text-muted-foreground max-lg:hidden" aria-hidden="true" />
       </button>
     </li>
   );
@@ -128,7 +128,7 @@ export function RecurringList({ recurringData, recurringVaults, formContext }: P
         title="Recurring expenses · next due"
         trailing={
           <Button variant="outline" size="sm" onClick={openCreate}>
-            <Plus className="size-4" aria-hidden="true" />
+            <AddIcon className="size-4" aria-hidden="true" />
             Add recurring
           </Button>
         }

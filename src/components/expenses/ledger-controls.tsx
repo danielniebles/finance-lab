@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, useTransition, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
-import { Search, SlidersHorizontal, X } from "lucide-react";
+import { SearchIcon, FiltersIcon, CloseIcon } from "@/lib/icons";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Field, FormDialog, FormFooter, Money, OptionSelect, SegmentedControl, type SegmentOption } from "@/components/ds";
@@ -141,7 +141,7 @@ function LedgerToolbar({
         aria-expanded={searchOpen}
         onClick={() => setSearchOpen((open) => !open)}
       >
-        <Search aria-hidden />
+        <SearchIcon aria-hidden />
       </Button>
       <MoreFilters filters={filters} tags={tags} onChange={onChange} />
       <SearchInput
@@ -180,7 +180,7 @@ function ActiveFiltersLine({
           className="flex h-7 items-center gap-1 rounded-full border border-primary bg-primary/10 px-2.5 font-medium text-foreground"
         >
           {filter.label}
-          <X className="size-3" aria-hidden />
+          <CloseIcon className="size-3" aria-hidden />
         </button>
       ))}
       <span aria-hidden>·</span>
@@ -240,7 +240,7 @@ function MoreFilters({
         onClick={openSheet}
         className={cn(count > 0 && "border-primary bg-primary/10 font-semibold")}
       >
-        <SlidersHorizontal aria-hidden />
+        <FiltersIcon aria-hidden />
         {/* "More" drops on phones so the toolbar stays on one line. */}
         <span className="max-sm:hidden">More filters</span>
         <span className="sm:hidden">Filters</span>

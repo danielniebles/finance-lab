@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ArrowRight, X } from "lucide-react";
+import { ArrowRightIcon, CloseIcon } from "@/lib/icons";
 import { getMonthlyAnalysis } from "@/lib/queries/expenses";
 import { getFinancialPeriodBounds } from "@/lib/financial-period-utils";
 import { periodProgress } from "@/lib/forecast-utils";
@@ -36,7 +36,7 @@ function GroupFilterChip({ groupFilter, clearHref }: { groupFilter: GroupFilter;
         aria-label="Clear filter"
         className="flex size-4.5 items-center justify-center rounded-full transition-colors hover:bg-primary/20"
       >
-        <X className="size-3.5" />
+        <CloseIcon className="size-3.5" />
       </Link>
     </div>
   );
@@ -153,7 +153,7 @@ export async function AnalysisDashboard({ month, year, walletId, groupFilter, wa
         href={`/expenses?view=ledger&month=${month}&year=${year}`}
         className="flex items-center gap-1 self-start text-xs text-muted-foreground hover:text-foreground"
       >
-        See every transaction in the Ledger <ArrowRight className="size-3.5" aria-hidden />
+        See every transaction in the Ledger <ArrowRightIcon className="size-3.5" aria-hidden />
       </Link>
     </div>
   );

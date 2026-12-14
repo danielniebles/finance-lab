@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useRef, type KeyboardEvent } from "react";
-import { SendHorizonal, Undo2 } from "lucide-react";
+import { SendIcon, UndoIcon } from "@/lib/icons";
 import { Button } from "@/components/ui/button";
 
 export function ChatInput({
@@ -54,7 +54,7 @@ export function ChatInput({
             disabled={disabled}
             aria-label="Undo last action"
           >
-            <Undo2 className="size-3.5" aria-hidden="true" />
+            <UndoIcon className="size-3.5" aria-hidden="true" />
             Undo last
           </Button>
         </div>
@@ -77,7 +77,7 @@ export function ChatInput({
           onClick={handleSend}
           disabled={disabled || !value.trim()}
         >
-          <SendHorizonal className="size-5" />
+          <SendIcon className="size-5" />
         </Button>
       </div>
     </div>

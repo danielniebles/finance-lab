@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronDown } from "lucide-react";
+import { ChevronDownIcon } from "@/lib/icons";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
 
@@ -80,7 +80,7 @@ function NativeSelect({
       )}
     >
       <Display option={selected} fallback={fallback} />
-      <ChevronDown className="size-4 shrink-0 text-muted-foreground" aria-hidden />
+      <ChevronDownIcon className="size-4 shrink-0 text-muted-foreground" aria-hidden />
       <select
         id={id}
         aria-label={ariaLabel}

@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { ChevronLeft, ChevronRight } from "lucide-react";
+import { ChevronLeftIcon, ChevronRightIcon } from "@/lib/icons";
 import { Button } from "@/components/ui/button";
 import { MONTH_NAMES } from "@/lib/format";
 import { StatusChip } from "@/components/ds";
@@ -106,7 +106,7 @@ export function PeriodSelector({
         disabled={!hasPrev}
         onClick={() => prevEntry ? navigate(prevEntry) : navigateDelta(-1)}
       >
-        <ChevronLeft className="size-5" />
+        <ChevronLeftIcon className="size-5" />
       </Button>
 
       <div className="min-w-0 flex-1 text-center">
@@ -133,7 +133,7 @@ export function PeriodSelector({
         disabled={!hasNext}
         onClick={() => nextEntry ? navigate(nextEntry) : navigateDelta(1)}
       >
-        <ChevronRight className="size-5" />
+        <ChevronRightIcon className="size-5" />
       </Button>
 
       {!isCurrentMonth && (

@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { ArrowRight } from "lucide-react";
+import { ArrowRightIcon } from "@/lib/icons";
 import { Meter, Money, StatusChip } from "@/components/ds";
 import { TONE_CLASSES, toneForBudgetUsed } from "@/lib/status";
 import type { CategoryRowStats } from "@/lib/trend-utils";
@@ -71,7 +71,7 @@ export function CategoryTrends({ rows, cols }: { rows: CategoryRowStats[]; cols:
         {rows.length > TOP_CATEGORIES && (
           <button type="button" onClick={() => setAll((v) => !v)} className="flex items-center gap-1 text-xs font-medium text-primary hover:underline">
             {all ? "Top 10" : `All ${rows.length}`}
-            <ArrowRight className={cn("size-3.5 transition-transform", all && "-rotate-90")} aria-hidden />
+            <ArrowRightIcon className={cn("size-3.5 transition-transform", all && "-rotate-90")} aria-hidden />
           </button>
         )}
       </div>

@@ -308,6 +308,18 @@ Domain states never pick classes themselves. Map the state to a `Tone` (`positiv
 | `ReadingGrid` | Label + amount readings that wrap instead of overflowing with long COP values |
 | `ColorDot` | Dot in a user-chosen colour (account, card); muted token when there's none |
 
+### Icons: `lib/icons.ts`
+
+- **Set: Phosphor** (ADR-076; replaces Lucide). **Regular** weight everywhere; **Fill** only for the current or selected state (active sidebar item, current bottom-nav tab). **Bold** only for a glyph on a coloured fill (the colour-swatch check). No other weights.
+- **Sizes:** 16px inline (buttons, rows, `size-4`), 14px in chips, 18–20px in category tiles, 22–24px in the phone bottom nav and the "+" button. Colour is `currentColor`; tone comes from the parent (`TONE_CLASSES`, `text-muted-foreground`), never a colour on the icon itself.
+- **Metaphors:** one icon per concept, reused (one delete, one transfer, one "more"). Avoid stock AI/fintech clichés (sparkles, magic wands, rockets, generic dashboards) for new concepts; when no glyph fits a domain concept, propose a custom one drawn to Phosphor regular's grid and weight instead of a near miss.
+- Import icons only from `@/lib/icons`, by semantic name: the role where there is one (`AddIcon`, `DeleteIcon`, `VaultIcon`, `TransferIcon`), the object otherwise (category icons, chevrons, arrows). It is the only module that imports the icon library; ESLint `no-restricted-imports` fails anywhere else, `components/ui` included.
+- Need a new icon? Add an export there under a semantic name, reusing an existing one when the meaning is the same (one delete icon, one transfer icon).
+- Type icon props as `IconComponent`. Category icons are stored as keys (`lib/category-keys.ts`) and mapped in `lib/category-style.ts`, so the library can change without touching data.
+- **Own glyphs** (Installments, Advisor, Income split, Subscription) are drawn on Phosphor's 256 grid with a 16-unit round stroke, path data in `lib/icon-paths.ts`, and take the same props as a Phosphor icon. A new one is drawn the same way and audited at 16px against its Phosphor neighbours before it goes in.
+- **Category icons:** one per kind of category; two unrelated categories never share an icon, and a category should not end on the Tag fallback. Add the key, the registry entry and a name rule, ordered before any rule whose keyword the name also contains.
+- **Merchant logos** (`lib/merchant-logos.ts`, `MERCHANT_ICONS`) replace the category icon on a ledger row whose note names the merchant. Always in the row's category colour, never brand colours.
+
 ### Page actions
 
 - **One primary action per page, top right of the `PageHeader`**: a `HeaderAction` (teal, 36px, plus icon, verb + noun: "Add transaction", "Add installment", "New vault"). Never at the bottom of a list or inside a section.

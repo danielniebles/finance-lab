@@ -21,6 +21,8 @@ import { formatCOP, dateInputValue } from "@/lib/format";
 import { amountToDigits } from "@/lib/form-format";
 import { cn } from "@/lib/utils";
 import { resolveEffectiveCategoryStyle } from "@/lib/category-style";
+import { merchantForNote } from "@/lib/merchant-logos";
+import { MERCHANT_ICONS } from "@/lib/icons";
 import { updateTransaction, deleteTransaction, setTransactionTags } from "@/lib/actions/transactions";
 import { categorySelectOptions } from "@/components/shared/category-option";
 import { parseTagNames } from "@/lib/tag-utils";
@@ -186,11 +188,15 @@ function TransactionDefaultRow({
   showWallet: boolean;
   onEdit: () => void;
 }) {
-  const { icon: CategoryIcon, badge, iconWrap } = resolveEffectiveCategoryStyle(
+  const { icon: categoryIcon, badge, iconWrap } = resolveEffectiveCategoryStyle(
     item.categoryName,
     item.categoryIcon,
     item.categoryColor
   );
+  // A known merchant (Netflix, Spotify…) shows its logo, in the category's
+  // colour, so subscriptions in one category tell apart (ADR-076).
+  const merchant = merchantForNote(item.note);
+  const RowIcon = merchant ? MERCHANT_ICONS[merchant] : categoryIcon;
   // Grouped by category, every row in the group shares the heading's
   // category, so the chip would just repeat it.
   const showCategory = groupBy !== "category";
@@ -222,7 +228,7 @@ function TransactionDefaultRow({
           </span>
         )}
         <span className={cn("flex size-9 shrink-0 items-center justify-center rounded-lg", iconWrap)}>
-          <CategoryIcon className="size-4.5" />
+          <RowIcon className="size-4.5" />
         </span>
         <span className="flex min-w-0 flex-1 flex-col gap-1">
           <span className="truncate text-sm font-medium">{item.note || "—"}</span>

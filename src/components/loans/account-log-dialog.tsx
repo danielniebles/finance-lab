@@ -1,7 +1,7 @@
 "use client";
 
 import { useTransition } from "react";
-import { Plus } from "lucide-react";
+import { AddIcon } from "@/lib/icons";
 import { Button } from "@/components/ui/button";
 import { ColorDot, FormDialog, FormFooter, Money, StatusChip } from "@/components/ds";
 import { RowDeleteButton } from "@/components/shared/row-delete-button";
@@ -101,7 +101,7 @@ export function AccountLogDialog({
             Close
           </Button>
           <Button type="button" onClick={onAddEntry}>
-            <Plus aria-hidden />
+            <AddIcon aria-hidden />
             Add entry
           </Button>
         </FormFooter>

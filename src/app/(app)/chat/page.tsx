@@ -1,6 +1,6 @@
 "use client";
 
-import { Trash2 } from "lucide-react";
+import { DeleteIcon } from "@/lib/icons";
 import { Button } from "@/components/ui/button";
 import { useChat } from "@/components/chat/chat-provider";
 import { ChatMessages } from "@/components/chat/chat-messages";
@@ -24,7 +24,7 @@ export default function ChatPage() {
             className="gap-1.5 text-muted-foreground"
             onClick={clearHistory}
           >
-            <Trash2 className="size-4" />
+            <DeleteIcon className="size-4" />
             Clear history
           </Button>
         )}

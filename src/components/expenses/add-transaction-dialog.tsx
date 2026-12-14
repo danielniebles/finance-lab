@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useId, useRef, useState, useTransition } from "react";
-import { ArrowLeftRight } from "lucide-react";
+import { TransferIcon } from "@/lib/icons";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -104,7 +104,7 @@ const walletSelectOptions = (wallets: { id: string; name: string }[]) =>
 const TYPE_OPTIONS: SegmentOption<TxnType>[] = [
   { value: "expense", label: "Expense" },
   { value: "income", label: "Income" },
-  { value: "transfer", label: "Transfer", icon: <ArrowLeftRight aria-hidden /> },
+  { value: "transfer", label: "Transfer", icon: <TransferIcon aria-hidden /> },
 ];
 
 const SUBMIT_LABEL: Record<TxnType, string> = {

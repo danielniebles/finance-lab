@@ -1,5 +1,5 @@
 import Link from "next/link";
-import type { LucideIcon } from "lucide-react";
+import type { IconComponent } from "@/lib/icons";
 import { TONE_CLASSES, type Tone } from "@/lib/status";
 import { cn } from "@/lib/utils";
 
@@ -17,7 +17,7 @@ export function ListRow({
   href,
   className,
 }: {
-  icon?: LucideIcon;
+  icon?: IconComponent;
   iconTone?: Tone;
   title: React.ReactNode;
   subtitle?: React.ReactNode;

@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
-import { ChevronLeft } from "lucide-react";
+import { ChevronLeftIcon } from "@/lib/icons";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Field, FormDialog, FormFooter } from "@/components/ds";
@@ -86,7 +86,7 @@ function PreviewTitle({ onBack }: { onBack: () => void }) {
   return (
     <span className="flex items-center gap-1">
       <Button type="button" variant="ghost" size="icon" className="-ml-2 size-11" onClick={onBack} aria-label="Back to the selection">
-        <ChevronLeft className="size-5" aria-hidden />
+        <ChevronLeftIcon className="size-5" aria-hidden />
       </Button>
       Preview
     </span>

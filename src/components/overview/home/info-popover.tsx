@@ -1,6 +1,6 @@
 "use client";
 
-import { Info } from "lucide-react";
+import { InfoIcon } from "@/lib/icons";
 import { Popover, PopoverContent, PopoverTitle, PopoverTrigger } from "@/components/ui/popover";
 
 /** ⓘ next to a row label; the explanation opens on click/tap (ADR-068). */
@@ -11,7 +11,7 @@ export function InfoPopover({ title, children }: { title: string; children: Reac
         aria-label={`How ${title} is worked out`}
         className="relative inline-flex size-4 shrink-0 items-center justify-center rounded-full text-muted-foreground/80 outline-none after:absolute after:-inset-3.5 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
       >
-        <Info className="size-4" aria-hidden="true" />
+        <InfoIcon className="size-4" aria-hidden="true" />
       </PopoverTrigger>
       <PopoverContent className="flex flex-col gap-1.5 leading-relaxed text-muted-foreground">
         <PopoverTitle className="text-foreground">{title}</PopoverTitle>

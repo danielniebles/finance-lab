@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { Pencil, Plus, Trash2 } from "lucide-react";
+import { EditIcon, AddIcon, DeleteIcon } from "@/lib/icons";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ColorDot, ColorPicker, Field, FormDialog, FormFooter, Money, MoneyInput } from "@/components/ds";
@@ -156,7 +156,7 @@ export function CreditCardManager({ open, onClose, cards }: Props) {
             Close
           </Button>
           <Button type="button" onClick={() => openForm(null)}>
-            <Plus aria-hidden />
+            <AddIcon aria-hidden />
             Add card
           </Button>
         </FormFooter>
@@ -206,7 +206,7 @@ function CardRow({
         </span>
       </span>
       <Button variant="ghost" size="icon" className="size-9" onClick={onEdit} aria-label={`Edit ${card.name}`}>
-        <Pencil className="size-4" />
+        <EditIcon className="size-4" />
       </Button>
       <Button
         variant="ghost"
@@ -216,7 +216,7 @@ function CardRow({
         disabled={disabled}
         aria-label={`Delete ${card.name}`}
       >
-        <Trash2 className="size-4" />
+        <DeleteIcon className="size-4" />
       </Button>
     </li>
   );

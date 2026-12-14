@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { Plus, X } from "lucide-react";
+import { AddIcon, CloseIcon } from "@/lib/icons";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -174,7 +174,7 @@ function RuleRow({
         </span>
       </div>
       <Button type="button" variant="ghost" size="icon" className="-my-0.5 size-11" aria-label={`Remove line ${index + 1}`} onClick={onRemove}>
-        <X aria-hidden />
+        <CloseIcon aria-hidden />
       </Button>
     </div>
   );
@@ -233,7 +233,7 @@ function SplitFields({
         className="min-h-11 self-start px-0 text-primary hover:bg-transparent"
         onClick={() => setForm({ ...form, rules: [...form.rules, { key: ++ruleKey, target: null, percent: "" }] })}
       >
-        <Plus aria-hidden />
+        <AddIcon aria-hidden />
         Add vault or wallet
       </Button>
       <FormReadout label={`Free · stays in ${landing}`}>

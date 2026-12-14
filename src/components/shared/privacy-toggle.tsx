@@ -1,6 +1,6 @@
 "use client";
 
-import { Eye, EyeOff } from "lucide-react";
+import { ShowIcon, HideIcon } from "@/lib/icons";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
@@ -19,7 +19,7 @@ export function PrivacyToggle({ on, onToggle }: { on: boolean; onToggle: () => v
       aria-label={on ? "Exit privacy mode" : "Enter privacy mode"}
       title={on ? "Exit privacy mode" : "Enter privacy mode"}
     >
-      {on ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
+      {on ? <HideIcon className="size-4" /> : <ShowIcon className="size-4" />}
       <span className="max-sm:hidden">Privacy</span>
     </Button>
   );

@@ -1,6 +1,6 @@
 "use client";
 
-import { CalendarDays, X } from "lucide-react";
+import { CalendarIcon, CloseIcon } from "@/lib/icons";
 import { formatDateLabel, localISODate, shiftISODate } from "@/lib/form-format";
 import { cn } from "@/lib/utils";
 
@@ -70,7 +70,7 @@ export function DateField({
         <span aria-hidden className={cn("truncate", !label && "text-muted-foreground")}>
           {label || placeholder}
         </span>
-        {!showClear && <CalendarDays className="size-4 shrink-0 text-muted-foreground" aria-hidden />}
+        {!showClear && <CalendarIcon className="size-4 shrink-0 text-muted-foreground" aria-hidden />}
         <input
           id={id}
           type="date"
@@ -145,7 +145,7 @@ function ClearButton({ onClear }: { onClear: () => void }) {
       onClick={onClear}
       className="relative z-10 -mr-2 flex size-8 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:text-foreground"
     >
-      <X className="size-4" />
+      <CloseIcon className="size-4" />
     </button>
   );
 }

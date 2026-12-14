@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ArrowRight } from "lucide-react";
+import { ArrowRightIcon } from "@/lib/icons";
 import { cn } from "@/lib/utils";
 
 /**
@@ -36,7 +36,7 @@ export function SectionHeader({
             className="flex items-center gap-1 text-xs text-muted-foreground transition-colors hover:text-foreground"
           >
             {linkLabel}
-            <ArrowRight className="size-3.5" aria-hidden />
+            <ArrowRightIcon className="size-3.5" aria-hidden />
           </Link>
         )}
       </div>

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { ChevronDown, Search } from "lucide-react";
+import { ChevronDownIcon, SearchIcon } from "@/lib/icons";
 import { Money } from "@/components/ds";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -87,7 +87,7 @@ export function LedgerStickyBar({
           aria-label="Search transactions"
           onClick={() => window.dispatchEvent(new Event(OPEN_LEDGER_SEARCH))}
         >
-          <Search aria-hidden />
+          <SearchIcon aria-hidden />
         </Button>
       </div>
       <WalletQuickFilter
@@ -116,7 +116,7 @@ export function LedgerStickyBar({
         <span>
           Bal <Money value={balance} compact className="text-foreground" />
         </span>
-        <ChevronDown className="ml-auto size-3.5" aria-hidden />
+        <ChevronDownIcon className="ml-auto size-3.5" aria-hidden />
       </button>
     </div>
   );

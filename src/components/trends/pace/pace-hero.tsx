@@ -1,4 +1,4 @@
-import { ArrowDownRight, ArrowUpRight, Minus } from "lucide-react";
+import { ArrowDownRightIcon, ArrowUpRightIcon, MinusIcon } from "@/lib/icons";
 import { Money, SectionHeader, StatusChip } from "@/components/ds";
 import type { SpendingPace } from "@/lib/queries/spending-pace";
 import { formatWindowRange, paceLabel, pacePercent, pacePoints, walletChangeReasons } from "@/lib/spending-pace-display";
@@ -21,7 +21,7 @@ function Legend() {
 
 function DeltaChip({ delta, percent }: { delta: number; percent: number | null }) {
   const tone = toneForSpendDelta(delta);
-  const Icon = delta > 0 ? ArrowUpRight : delta < 0 ? ArrowDownRight : Minus;
+  const Icon = delta > 0 ? ArrowUpRightIcon : delta < 0 ? ArrowDownRightIcon : MinusIcon;
   return (
     <span className="flex flex-wrap items-center gap-2">
       <StatusChip tone={tone}><Icon aria-hidden />{paceLabel(delta)}</StatusChip>

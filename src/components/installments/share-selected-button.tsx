@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Share2 } from "lucide-react";
+import { ShareIcon } from "@/lib/icons";
 import { Button } from "@/components/ui/button";
 import { readSavedNote, ShareStatementDialog } from "@/components/shared/share-statement-dialog";
 import { installmentStatement, suggestedRecipient } from "@/lib/share-statement";
@@ -31,7 +31,7 @@ export function ShareSelectedButton({ items, month, year, dueDayOf }: Props) {
   return (
     <>
       <Button size="sm" variant="outline" onClick={openDialog} className="h-7 gap-1.5 text-xs">
-        <Share2 className="size-3.5" aria-hidden />
+        <ShareIcon className="size-3.5" aria-hidden />
         Share
       </Button>
       <ShareStatementDialog

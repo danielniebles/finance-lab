@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { Plus } from "lucide-react";
+import { AddIcon } from "@/lib/icons";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
@@ -24,7 +24,7 @@ export function HeaderAction({
 }) {
   const content = (
     <>
-      <Plus aria-hidden />
+      <AddIcon aria-hidden />
       {shortLabel ? (
         <>
           <span className="sm:hidden">{shortLabel}</span>

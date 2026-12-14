@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Share2 } from "lucide-react";
+import { ShareIcon } from "@/lib/icons";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Money } from "@/components/ds";
@@ -137,7 +137,7 @@ export function ShareDebtorButton({ debtor }: { debtor: DebtorWithLoans }) {
   return (
     <>
       <Button variant="ghost" size="sm" className="h-7 gap-1 text-xs text-muted-foreground" onClick={openDialog}>
-        <Share2 className="size-3.5" />
+        <ShareIcon className="size-3.5" />
         Share
       </Button>
       <ShareStatementDialog

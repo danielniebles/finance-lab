@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronRight } from "lucide-react";
+import { ChevronRightIcon } from "@/lib/icons";
 import Link from "next/link";
 import { useState } from "react";
 import { PayBills } from "@/components/bills/pay-bills";
@@ -29,7 +29,7 @@ export function SafeToSpendSheet({
     <>
       <Button variant="outline" size="lg" className="h-11 w-full gap-2 md:hidden" onClick={() => setOpen(true)}>
         How it&apos;s worked out
-        <ChevronRight aria-hidden="true" />
+        <ChevronRightIcon aria-hidden="true" />
       </Button>
       <Sheet open={open} onOpenChange={setOpen}>
         <SheetContent side="bottom" className="top-24 gap-0 rounded-t-3xl bg-card p-0">
