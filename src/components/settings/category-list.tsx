@@ -53,7 +53,7 @@ function CategorySwatchButton({ cat, onClick }: { cat: SettingsCategory; onClick
         iconWrap,
       )}
     >
-      <CategoryIcon className="size-5" />
+      <CategoryIcon className="size-5.5" />
     </button>
   );
 }

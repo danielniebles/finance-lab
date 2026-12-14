@@ -48,7 +48,7 @@ function Row({ row, max }: { row: SpendingRow; max: number }) {
         className="-mx-2 flex items-center gap-3 rounded-lg px-2 py-2 transition-colors hover:bg-muted/40"
       >
         <span className={cn("flex size-8 shrink-0 items-center justify-center rounded-lg", style.iconWrap)}>
-          <Icon className="size-4" aria-hidden />
+          <Icon className="size-5" aria-hidden />
         </span>
         <span className="flex min-w-0 flex-1 flex-col gap-1.5">
           <span className="flex items-baseline justify-between gap-2 text-sm">

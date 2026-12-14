@@ -34,7 +34,7 @@ export function ListRow({
             TONE_CLASSES[iconTone].soft,
           )}
         >
-          <Icon className="size-4" aria-hidden />
+          <Icon className="size-5.5" aria-hidden />
         </span>
       )}
       <span className="flex min-w-0 flex-1 flex-col gap-0.5">

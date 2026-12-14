@@ -228,7 +228,7 @@ function TransactionDefaultRow({
           </span>
         )}
         <span className={cn("flex size-9 shrink-0 items-center justify-center rounded-lg", iconWrap)}>
-          <RowIcon className="size-4.5" />
+          <RowIcon className="size-5.5" />
         </span>
         <span className="flex min-w-0 flex-1 flex-col gap-1">
           <span className="truncate text-sm font-medium">{item.note || "—"}</span>

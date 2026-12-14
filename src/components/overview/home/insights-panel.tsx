@@ -11,9 +11,9 @@ import { cn } from "@/lib/utils";
 import { ledgerCategoryHref } from "./spending-panel";
 
 function InsightIcon({ tone }: { tone: Tone }) {
-  if (tone === "info") return <ClockIcon className="size-4" aria-hidden />;
-  if (tone === "unplanned") return <CircleDashedIcon className="size-4" aria-hidden />;
-  return <WarningIcon className="size-4" aria-hidden />;
+  if (tone === "info") return <ClockIcon className="size-5.5" aria-hidden />;
+  if (tone === "unplanned") return <CircleDashedIcon className="size-5.5" aria-hidden />;
+  return <WarningIcon className="size-5.5" aria-hidden />;
 }
 
 type PayBillsProps = { bills: BillsForMonth; walletOptions: WalletOption[] };
@@ -66,7 +66,7 @@ function ForecastCard({ forecast }: { forecast: ForecastResult }) {
   return (
     <div className="flex gap-3.5 rounded-xl border border-border/60 bg-card p-4">
       <span className={cn("flex size-9 shrink-0 items-center justify-center rounded-lg", TONE_CLASSES[tone].soft)}>
-        <Trend className="size-4" aria-hidden />
+        <Trend className="size-5.5" aria-hidden />
       </span>
       <span className="flex min-w-0 flex-1 flex-col gap-1">
         <span className="flex items-baseline justify-between gap-3">

@@ -23,7 +23,7 @@ function RowBody({ row }: { row: PaceCategoryRow }) {
     <>
       <span className="flex min-w-0 items-center gap-2.5 text-sm font-medium">
         <span aria-hidden className={cn("flex size-7 shrink-0 items-center justify-center rounded-lg", style.iconWrap)}>
-          <Icon className="size-3.5" />
+          <Icon className="size-4.5" />
         </span>
         {/* Chips under the name, so they never squeeze it in the narrow column. */}
         <span className="flex min-w-0 flex-col items-start gap-1">

@@ -25,7 +25,7 @@ function initialRows(bills: BillStatus[]): Record<string, RowState> {
 function BillName({ bill }: { bill: BillStatus }) {
   return (
     <span className="flex min-w-0 items-center gap-2.5">
-      <CategoryIconTile category={bill.category} className="size-7 rounded-lg [&>svg]:size-3.5" />
+      <CategoryIconTile category={bill.category} className="size-7 rounded-lg [&>svg]:size-4.5" />
       <span className="flex min-w-0 flex-col">
         <span className="flex items-center gap-1.5 text-sm font-medium">
           <span className="truncate">{bill.name}</span>

@@ -38,7 +38,7 @@ function CategoryStylePreview({ preview, name }: { preview: CategoryPalette; nam
   return (
     <div className="flex items-center gap-3 rounded-lg bg-muted px-3 py-2.5">
       <span className={cn("flex size-9 shrink-0 items-center justify-center rounded-full", preview.iconWrap)}>
-        <preview.icon className="size-5" />
+        <preview.icon className="size-5.5" />
       </span>
       <span className={cn("inline-flex w-fit items-center rounded-full border px-2 py-0.5 text-xs font-medium", preview.badge)}>
         {name}
