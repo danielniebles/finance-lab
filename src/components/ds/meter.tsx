@@ -45,7 +45,7 @@ export function Meter({
     >
       <div className="absolute inset-0 overflow-hidden rounded-full">
         <div
-          className={cn("h-full rounded-full transition-[width]", TONE_CLASSES[tone].fill)}
+          className={cn("h-full rounded-full transition-[width] duration-500 ease-glide", TONE_CLASSES[tone].fill)}
           style={{ width: `${pct}%` }}
         />
       </div>

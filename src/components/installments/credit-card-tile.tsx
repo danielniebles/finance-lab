@@ -1,7 +1,6 @@
 "use client";
 
-import { Money, StatusChip } from "@/components/ds";
-import { MASK } from "@/components/loans/lib/constants";
+import { Masked, Money, StatusChip } from "@/components/ds";
 import type { DueLabel } from "@/lib/installment-display";
 import type { CreditCardSummary } from "@/lib/queries/installments";
 import { cn } from "@/lib/utils";
@@ -48,11 +47,9 @@ export function CreditCardTile({ card, status, masked, selected, onCardClick }: 
         <>
           <span className="flex items-baseline justify-between gap-2">
             <span className="text-xs text-muted-foreground">This month</span>
-            {masked ? (
-              <span className="font-mono text-lg font-semibold">{MASK}</span>
-            ) : (
-              <Money value={card.monthlyObligation} className="text-lg font-semibold" />
-            )}
+            <Masked masked={masked} className="font-mono text-lg font-semibold">
+              <Money value={card.monthlyObligation} />
+            </Masked>
           </span>
           <span className="mt-auto flex items-center justify-between gap-2 border-t border-border/60 pt-3 text-xs text-muted-foreground">
             <span>
@@ -60,7 +57,9 @@ export function CreditCardTile({ card, status, masked, selected, onCardClick }: 
             </span>
             <span>
               Owed{" "}
-              {masked ? <span className="font-mono text-foreground">{MASK}</span> : <Money value={card.outstandingDebt} className="text-foreground" />}
+              <Masked masked={masked} className="font-mono text-foreground">
+                <Money value={card.outstandingDebt} />
+              </Masked>
             </span>
           </span>
         </>

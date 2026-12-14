@@ -1,7 +1,7 @@
 "use client";
 
 import { Fragment, useState } from "react";
-import { ColorDot, Meter, Money, StatusChip } from "@/components/ds";
+import { ColorDot, Masked, Meter, Money, StatusChip } from "@/components/ds";
 import { formatStoredDate } from "@/lib/format";
 import { computeLoanMeta, loanChip } from "@/lib/loan-display";
 import { TONE_CLASSES } from "@/lib/status";
@@ -20,7 +20,11 @@ export function loanDate(value: Date): string {
 }
 
 function Amount({ value, masked, className }: { value: number; masked: boolean; className?: string }) {
-  return masked ? <span className={cn("font-mono", className)}>{MASK}</span> : <Money value={value} className={className} />;
+  return (
+    <Masked masked={masked} className={cn("font-mono", className)}>
+      <Money value={value} className={className} />
+    </Masked>
+  );
 }
 
 /** Remaining amount, plus a repaid meter only once something has been repaid. */

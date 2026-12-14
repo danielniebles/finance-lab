@@ -1,5 +1,4 @@
-import { Meter, Money, ReadingGrid } from "@/components/ds";
-import { MASK } from "@/components/loans/lib/constants";
+import { Masked, Meter, Money, ReadingGrid } from "@/components/ds";
 import { InfoPopover } from "@/components/overview/home/info-popover";
 import { dueLabel, type InterestSummary } from "@/lib/installment-display";
 import type { CreditCardSummary, MonthSummary } from "@/lib/queries/installments";
@@ -7,7 +6,11 @@ import { TONE_CLASSES } from "@/lib/status";
 import { cn } from "@/lib/utils";
 
 function Amount({ value, masked, className }: { value: number; masked: boolean; className?: string }) {
-  return masked ? <span className={cn("font-mono", className)}>{MASK}</span> : <Money value={value} className={className} />;
+  return (
+    <Masked masked={masked} className={cn("font-mono", className)}>
+      <Money value={value} className={className} />
+    </Masked>
+  );
 }
 
 /**

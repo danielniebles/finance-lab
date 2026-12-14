@@ -1,13 +1,15 @@
-import { Money, StatusChip } from "@/components/ds";
+import { Masked, Money, StatusChip } from "@/components/ds";
 import { netWorthComposition } from "@/lib/loan-display";
 import { toneForLiquidity } from "@/lib/status";
 import { cn } from "@/lib/utils";
 import type { LoansOverview } from "@/lib/queries/loans";
-import { MASK } from "./lib/constants";
 
 function Amount({ value, masked, className }: { value: number; masked: boolean; className?: string }) {
-  if (masked) return <span className={cn("font-mono", className)}>{MASK}</span>;
-  return <Money value={value} tone={value < 0 ? "danger" : undefined} className={className} />;
+  return (
+    <Masked masked={masked} className={cn("font-mono", className)}>
+      <Money value={value} tone={value < 0 ? "danger" : undefined} className={className} />
+    </Masked>
+  );
 }
 
 /**

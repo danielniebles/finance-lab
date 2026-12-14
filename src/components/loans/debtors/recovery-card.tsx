@@ -1,5 +1,4 @@
-import { Meter, Money } from "@/components/ds";
-import { MASK } from "../lib/constants";
+import { Masked, Meter, Money } from "@/components/ds";
 
 /** Lifetime lending: how much of everything ever lent has come back. */
 export function RecoveryCard({
@@ -17,10 +16,18 @@ export function RecoveryCard({
       <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 text-xs text-muted-foreground">
         <span>
           Recovered{" "}
-          {masked ? MASK : <Money value={totalRecovered} tone="positive" className="font-semibold" />} of{" "}
-          {masked ? MASK : <Money value={totalEverLent} className="text-foreground" />} ever lent
+          <Masked masked={masked}>
+            <Money value={totalRecovered} tone="positive" className="font-semibold" />
+          </Masked>{" "}
+          of{" "}
+          <Masked masked={masked}>
+            <Money value={totalEverLent} className="text-foreground" />
+          </Masked>{" "}
+          ever lent
         </span>
-        <span className="font-mono font-semibold text-foreground">{masked ? MASK : `${rate.toFixed(1)}%`}</span>
+        <Masked masked={masked} className="font-mono font-semibold text-foreground">
+          {`${rate.toFixed(1)}%`}
+        </Masked>
       </div>
       {!masked && <Meter value={rate} label="Recovery rate" size="sm" />}
     </div>

@@ -249,6 +249,18 @@
   --sidebar-ring: #3dd6c4;
 }
 
+/* ─── Motion ──────────────────────────────────────────────────────────────────
+   Spring curves sampled as CSS linear() (mass 1, from rest), so physical UI
+   never uses linear or generic `ease`. Same in every theme.
+   - ease-spring: stiffness 260, damping 24 → ~480ms, ~3% overshoot. Things
+     that move to a new place (the SegmentedControl pill).
+   - ease-glide: stiffness 400, damping 40 → ~430ms, no overshoot. Values
+     that must never read past their target (Meter fills, fades). */
+@theme {
+  --ease-spring: linear(0, 0.0455, 0.152, 0.284, 0.4263, 0.5612, 0.6779, 0.7783, 0.8567, 0.9183, 0.963, 0.993, 1.0127, 1.0238, 1.0286, 1.0294, 1.0275, 1.024, 1.0199, 1.0159, 1.012, 1.0086, 1.0059, 1.0037, 1);
+  --ease-glide: linear(0, 0.0717, 0.2159, 0.3692, 0.5125, 0.6326, 0.7261, 0.8001, 0.8557, 0.8959, 0.9261, 0.9478, 0.963, 0.9741, 0.982, 0.9874, 0.9913, 0.994, 0.9958, 0.9971, 1);
+}
+
 /* ─── Theme-controlled decoration ─────────────────────────────────────────────
    Gradients are a theme decision, not a component one (DESIGN.md §7): hero
    cards opt in with .surface-glow and each theme sets --surface-glow
@@ -299,6 +311,19 @@
   }
   ::-webkit-scrollbar-corner {
     background: transparent;
+  }
+
+  /* Reduced motion: every transition and animation lands at once. Spinners
+     keep turning — they say "still working", which a frozen icon doesn't. */
+  @media (prefers-reduced-motion: reduce) {
+    *:not(.animate-spin),
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
   }
 }
 

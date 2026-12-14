@@ -14,8 +14,7 @@ import { AccountForm } from "./account-form";
 import { EntryForm } from "./account-entry-form";
 import { AccountLogDialog } from "./account-log-dialog";
 import type { AccountWithBalance } from "@/lib/queries/loans";
-import { MASK } from "./lib/constants";
-import { ColorDot, FormDialog, FormFooter } from "@/components/ds";
+import { ColorDot, FormDialog, FormFooter, Masked } from "@/components/ds";
 
 // ─── Badge sub-components ─────────────────────────────────────────────────────
 
@@ -127,13 +126,16 @@ export function AccountCard({ account, masked }: { account: AccountWithBalance; 
           {/* Balance */}
           <div className="flex-1">
             <p className={cn("font-mono text-lg font-semibold", masked ? "text-muted-foreground tracking-widest" : isNegative ? "text-destructive" : "text-foreground")}>
-              {masked ? MASK : formatCOP(account.balance)}
+              <Masked masked={masked}>{formatCOP(account.balance)}</Masked>
             </p>
             {account.loansOut > 0 && (
               <p className="text-xs text-muted-foreground font-mono mt-0.5">
                 <span className="font-sans text-muted-foreground/70">+ lent </span>
-                {masked ? MASK : formatCOP(account.loansOut)}
-                <span className="font-sans text-muted-foreground/50"> = {masked ? MASK : formatCOP(account.balance + account.loansOut)}</span>
+                <Masked masked={masked}>{formatCOP(account.loansOut)}</Masked>
+                <span className="font-sans text-muted-foreground/50">
+                  {" = "}
+                  <Masked masked={masked}>{formatCOP(account.balance + account.loansOut)}</Masked>
+                </span>
               </p>
             )}
           </div>

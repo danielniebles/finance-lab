@@ -10,6 +10,8 @@ export { HeaderAction } from "./header-action";
 export { ListRow } from "./list-row";
 export { ReadingGrid, type Reading } from "./reading-grid";
 export { ColorDot } from "./color-dot";
+export { Masked } from "./masked";
+export { MASK } from "./mask";
 export { Field, FieldGroupLabel, FormReadout } from "./form/field";
 export { MoneyInput } from "./form/money-input";
 export { SegmentedControl, type SegmentOption } from "./form/segmented-control";

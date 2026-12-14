@@ -1,14 +1,13 @@
 "use client";
 
 import { ChevronDownIcon, ShowIcon, HideIcon, StatementIcon } from "@/lib/icons";
-import { Money } from "@/components/ds";
+import { Masked, Money } from "@/components/ds";
 import { Button } from "@/components/ui/button";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { debtorSubtitle, initials } from "@/lib/loan-display";
 import { cn } from "@/lib/utils";
 import type { AccountWithBalance, DebtorWithLoans } from "@/lib/queries/loans";
 import { LoansClient } from "../loans-client";
-import { MASK } from "../lib/constants";
 import { LoanList } from "./loan-list";
 import { ShareDebtorButton } from "./share-debtor-button";
 
@@ -86,14 +85,9 @@ function DebtorTrigger({ debtor, masked }: { debtor: DebtorWithLoans; masked: bo
         <span className="truncate font-medium">{debtor.name}</span>
         <span className="text-xs text-muted-foreground">{debtorSubtitle(debtor)}</span>
       </span>
-      {masked ? (
-        <span className="font-mono text-lg text-muted-foreground">{MASK}</span>
-      ) : (
-        <Money
-          value={debtor.totalOwed}
-          className={cn("shrink-0 text-lg font-semibold", !owes && "text-muted-foreground")}
-        />
-      )}
+      <Masked masked={masked} className={cn("shrink-0", masked && "font-mono text-lg text-muted-foreground")}>
+        <Money value={debtor.totalOwed} className={cn("text-lg font-semibold", !owes && "text-muted-foreground")} />
+      </Masked>
     </CollapsibleTrigger>
   );
 }
