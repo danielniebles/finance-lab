@@ -52,15 +52,15 @@ export function NetWorthCard({
         )}
       </div>
 
-      {!masked && (
-        <div className="flex h-2.5 gap-0.5 overflow-hidden rounded-full bg-meter-track" aria-hidden>
-          {parts
+      {/* Privacy mode keeps the grey track, without the split, so nothing jumps. */}
+      <div className="flex h-2.5 gap-0.5 overflow-hidden rounded-full bg-meter-track" aria-hidden>
+        {!masked &&
+          parts
             .filter((p) => p.pct > 0)
             .map((p) => (
               <span key={p.key} className={cn("min-w-1.5", p.fill)} style={{ flexGrow: p.pct }} title={p.label} />
             ))}
-        </div>
-      )}
+      </div>
 
       <ul className="grid gap-2.5 sm:grid-cols-3 sm:gap-4">
         {parts.map((p) => (

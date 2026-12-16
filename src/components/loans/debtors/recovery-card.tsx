@@ -29,7 +29,7 @@ export function RecoveryCard({
           {`${rate.toFixed(1)}%`}
         </Masked>
       </div>
-      {!masked && <Meter value={rate} label="Recovery rate" size="sm" />}
+      <Meter value={rate} label="Recovery rate" size="sm" masked={masked} />
     </div>
   );
 }

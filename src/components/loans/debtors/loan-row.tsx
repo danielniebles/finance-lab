@@ -36,10 +36,11 @@ function Remaining({ loan, pct, masked }: { loan: LoanWithRemaining; pct: number
       ) : (
         <span className="text-sm text-muted-foreground">—</span>
       )}
-      {!masked && loan.isActive && loan.paid > 0 && (
+      {loan.isActive && loan.paid > 0 && (
+        // Stays in privacy mode, grey and without numbers, so the row keeps its height.
         <span className="flex w-full max-w-36 items-center gap-1.5">
-          <Meter value={pct} size="sm" label="Repaid" className="flex-1" />
-          <span className="font-mono text-xs text-muted-foreground">{pct.toFixed(0)}%</span>
+          <Meter value={pct} size="sm" label="Repaid" masked={masked} className="flex-1" />
+          <Masked masked={masked} className="font-mono text-xs text-muted-foreground">{`${pct.toFixed(0)}%`}</Masked>
         </span>
       )}
     </span>
