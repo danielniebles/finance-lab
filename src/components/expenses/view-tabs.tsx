@@ -1,7 +1,8 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { cn } from "@/lib/utils";
+import { startTransition, useOptimistic } from "react";
+import { SegmentedControl } from "@/components/ds/form/segmented-control";
 import { buildExpensesUrl, type ExpensesSearchParams } from "@/lib/build-expenses-url";
 
 type View = "analysis" | "ledger";
@@ -13,44 +14,31 @@ type Props = {
   currentParams: ExpensesSearchParams;
 };
 
-// Small tab pair on the existing expenses/page.tsx (?view=analysis|ledger), not
-// a new route or a shadcn Tabs primitive — see the design spec's "Analysis/Ledger
-// tab styling" open question for why promoting to a real Tabs component is
-// deliberately out of scope here.
+const OPTIONS = [
+  { value: "analysis" as const, label: "Analysis" },
+  { value: "ledger" as const, label: "Ledger" },
+];
+
+// Analysis / Ledger on expenses/page.tsx (?view=analysis|ledger): the same
+// SegmentedControl as every other one-of-few switch, so each theme family
+// draws it once.
 export function ViewTabs({ view, month, year, currentParams }: Props) {
   const router = useRouter();
+  // The pill moves on click; the URL (and `view`) catches up after navigation.
+  const [shown, setShown] = useOptimistic(view);
 
   // Preserve every other param (walletId, groupBy, category, type, search) —
-  // switching tabs should never drop the current filter.
+  // switching views should never drop the current filter.
   function navigate(next: View) {
-    router.push(
-      buildExpensesUrl(currentParams, { month: String(month), year: String(year), view: next }),
-    );
+    startTransition(() => {
+      setShown(next);
+      router.push(
+        buildExpensesUrl(currentParams, { month: String(month), year: String(year), view: next }),
+      );
+    });
   }
 
   return (
-    <div role="tablist" aria-label="Expenses view" className="flex w-full items-center gap-1 sm:w-auto">
-      <ViewTab label="Analysis" active={view === "analysis"} onClick={() => navigate("analysis")} />
-      <ViewTab label="Ledger" active={view === "ledger"} onClick={() => navigate("ledger")} />
-    </div>
-  );
-}
-
-function ViewTab({ label, active, onClick }: { label: string; active: boolean; onClick: () => void }) {
-  return (
-    <button
-      type="button"
-      role="tab"
-      aria-selected={active}
-      onClick={onClick}
-      className={cn(
-        "h-8 flex-1 rounded-lg px-3 text-center text-sm font-medium transition-colors sm:flex-none",
-        active
-          ? "bg-muted text-primary"
-          : "text-muted-foreground hover:bg-muted/50 hover:text-foreground"
-      )}
-    >
-      {label}
-    </button>
+    <SegmentedControl value={shown} onChange={navigate} options={OPTIONS} ariaLabel="Expenses view" className="sm:w-auto sm:min-w-56" />
   );
 }

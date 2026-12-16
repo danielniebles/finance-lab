@@ -10,8 +10,8 @@ import {
   CarouselPrevious,
 } from "@/components/ui/carousel";
 import { needsMoney, sortVaultsByUrgency, type NextDue } from "@/lib/vault-display";
-import { cn } from "@/lib/utils";
 import type { VaultWithMetrics } from "@/lib/queries/vaults";
+import { SegmentedControl } from "@/components/ds/form/segmented-control";
 import { VaultTile } from "./vault-tile";
 
 type Filter = "attention" | "all";
@@ -23,30 +23,6 @@ type Props = {
   onEdit: (vaultId: string) => void;
   onHistory: (vaultId: string) => void;
 };
-
-function FilterButton({
-  active,
-  onClick,
-  children,
-}: {
-  active: boolean;
-  onClick: () => void;
-  children: React.ReactNode;
-}) {
-  return (
-    <button
-      type="button"
-      aria-pressed={active}
-      onClick={onClick}
-      className={cn(
-        "h-7 rounded-md px-2.5 text-xs font-medium transition-colors",
-        active ? "bg-muted text-foreground" : "text-muted-foreground hover:text-foreground",
-      )}
-    >
-      {children}
-    </button>
-  );
-}
 
 // One fixed-height row at every breakpoint (a wrapping grid pushed Recurring
 // expenses far down once there were many vaults, and broke into two lines on
@@ -64,14 +40,16 @@ export function VaultCarousel({ vaults, nextDue, onContribute, onEdit, onHistory
       <SectionHeader
         title="Vaults"
         trailing={
-          <div className="flex items-center gap-0.5 rounded-lg border border-border/60 p-0.5" role="group" aria-label="Filter vaults">
-            <FilterButton active={filter === "attention"} onClick={() => setFilter("attention")}>
-              Needs money ({attention.length})
-            </FilterButton>
-            <FilterButton active={filter === "all"} onClick={() => setFilter("all")}>
-              All ({sorted.length})
-            </FilterButton>
-          </div>
+          <SegmentedControl
+            value={filter}
+            onChange={setFilter}
+            size="sm"
+            ariaLabel="Filter vaults"
+            options={[
+              { value: "attention", label: `Needs money (${attention.length})` },
+              { value: "all", label: `All (${sorted.length})` },
+            ]}
+          />
         }
       />
       {shown.length === 0 ? (

@@ -1,24 +1,33 @@
-import Link from "next/link";
-import { cn } from "@/lib/utils";
+"use client";
+
+import { startTransition, useOptimistic } from "react";
+import { useRouter } from "next/navigation";
+import { SegmentedControl } from "@/components/ds/form/segmented-control";
 
 export const TREND_PERIODS = [3, 6, 12] as const;
 
+const OPTIONS = TREND_PERIODS.map((n) => ({ value: String(n), label: `${n} mo` }));
+
 export function PeriodToggle({ current }: { current: number }) {
+  const router = useRouter();
+  // The pill moves on click; the URL (and `current`) catches up after navigation.
+  const [shown, setShown] = useOptimistic(String(current));
+
+  function select(period: string) {
+    startTransition(() => {
+      setShown(period);
+      router.push(`?view=months&period=${period}`);
+    });
+  }
+
   return (
-    <nav aria-label="Trend period" className="flex items-center gap-1 rounded-lg border border-border/60 bg-card p-0.5 max-lg:flex-1">
-      {TREND_PERIODS.map((n) => (
-        <Link
-          key={n}
-          href={`?view=months&period=${n}`}
-          aria-current={current === n ? "page" : undefined}
-          className={cn(
-            "rounded-md px-3 py-1 text-center text-xs font-medium transition-colors max-lg:flex-1 max-lg:py-1.5",
-            current === n ? "bg-muted text-foreground" : "text-muted-foreground hover:text-foreground",
-          )}
-        >
-          {n} mo
-        </Link>
-      ))}
-    </nav>
+    <SegmentedControl
+      value={shown}
+      onChange={select}
+      options={OPTIONS}
+      size="sm"
+      ariaLabel="Trend period"
+      className="max-lg:flex-1"
+    />
   );
 }

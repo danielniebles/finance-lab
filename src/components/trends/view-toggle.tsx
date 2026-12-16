@@ -1,31 +1,40 @@
-import Link from "next/link";
-import { cn } from "@/lib/utils";
+"use client";
+
+import { startTransition, useOptimistic } from "react";
+import { useRouter } from "next/navigation";
+import { SegmentedControl } from "@/components/ds/form/segmented-control";
 
 export type TrendsView = "pace" | "months";
 
+const OPTIONS = [
+  { value: "pace" as const, label: "Pace" },
+  { value: "months" as const, label: "Months" },
+];
+
 /** Pace (default) or Months. Keeps the chosen wallet / period in the URL. */
 export function TrendsViewToggle({ current, walletId, period }: { current: TrendsView; walletId?: string; period: number }) {
-  const href = (view: TrendsView) => {
+  const router = useRouter();
+  // The pill moves on click; the URL (and `current`) catches up after navigation.
+  const [shown, setShown] = useOptimistic(current);
+
+  function select(view: TrendsView) {
     const params = new URLSearchParams({ view });
     if (view === "pace" && walletId) params.set("walletId", walletId);
     if (view === "months") params.set("period", String(period));
-    return `/trends?${params.toString()}`;
-  };
+    startTransition(() => {
+      setShown(view);
+      router.push(`/trends?${params.toString()}`);
+    });
+  }
+
   return (
-    <nav aria-label="Trends view" className="flex items-center gap-1 rounded-lg border border-border/60 bg-card p-0.5 max-lg:flex-1">
-      {(["pace", "months"] as const).map((view) => (
-        <Link
-          key={view}
-          href={href(view)}
-          aria-current={current === view ? "page" : undefined}
-          className={cn(
-            "rounded-md px-3 py-1 text-center text-xs font-medium capitalize transition-colors max-lg:flex-1 max-lg:py-1.5",
-            current === view ? "bg-muted text-foreground" : "text-muted-foreground hover:text-foreground",
-          )}
-        >
-          {view}
-        </Link>
-      ))}
-    </nav>
+    <SegmentedControl
+      value={shown}
+      onChange={select}
+      options={OPTIONS}
+      size="sm"
+      ariaLabel="Trends view"
+      className="max-lg:flex-1"
+    />
   );
 }

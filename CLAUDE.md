@@ -90,6 +90,7 @@ Read `DESIGN.md` before building UI; §7 maps it to code. `/settings/design-syst
 - Lists are responsive grids (one markup, `sm:` columns), not a `<Table>` plus a separate mobile list.
 - Page header: `PageHeader` with the page's one primary `HeaderAction` top right and outline `controls` beside it; section actions stay in their `SectionHeader` (DESIGN.md §7 "Page actions").
 - Forms and modals: `FormDialog` + `FormFooter`, every control inside a `Field`; amounts with `MoneyInput`, dates with `DateField` (values stay `YYYY-MM-DD`; parse with `parseISODate`, never `new Date("YYYY-MM-DD")`, which is UTC midnight), dropdowns with `OptionSelect`. DESIGN.md §7 "Forms".
+- Two to four exclusive options (form choices, list filters, page views like Analysis/Ledger or Pace/Months) are a `SegmentedControl`, never a hand-rolled pill group; a view switch navigates in `onChange` with `useOptimistic` so the thumb moves at once.
 - Keep display rules (sorting, labels, which chip to show) in a pure `lib/*-display.ts` with tests; components stay presentational.
 - Server components can't call client-only helpers (e.g. `buttonVariants`); use plain classes on `Link`.
 
