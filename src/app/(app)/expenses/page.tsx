@@ -6,9 +6,8 @@ import { AnalysisDashboard } from "@/components/expenses/analysis-dashboard";
 import { PeriodSelector } from "@/components/expenses/period-selector";
 import { ViewTabs } from "@/components/expenses/view-tabs";
 import { TransactionLedgerPage } from "@/components/expenses/transaction-ledger";
-import { RememberLedgerWallet, WalletQuickFilter } from "@/components/expenses/wallet-quick-filter";
+import { RememberLedgerWallet, WalletMenu } from "@/components/expenses/wallet-menu";
 import { getAvailableMonths } from "@/lib/queries/expenses";
-import { getWalletActivity } from "@/lib/queries/transactions";
 import { getWalletBalances, type WalletBalancesResult } from "@/lib/queries/wallets";
 import { PageHeader } from "@/components/ds";
 import { AddTransactionButton } from "@/components/expenses/add-transaction-button";
@@ -51,7 +50,7 @@ function parseGroupFilter(value?: string): "FIXED" | "VARIABLE" | undefined {
 }
 
 /**
- * Every wallet, account by account in sortOrder — the quick-filter chips'
+ * Every wallet, account by account in sortOrder — the wallet menu's
  * base order. The dot takes the bank's colour, so a bank's wallets read as
  * one family (the wallet's own colour only when the bank has none).
  */
@@ -82,10 +81,9 @@ export default async function ExpensesPage({ searchParams }: Props) {
   const selectedYear = params.year ? parseInt(params.year) : fallback.year;
   const view = params.view === "analysis" ? "analysis" : "ledger";
 
-  const [importedMonths, walletBalances, walletActivity, cookieStore] = await Promise.all([
+  const [importedMonths, walletBalances, cookieStore] = await Promise.all([
     getAvailableMonths(),
     getWalletBalances(),
-    getWalletActivity(selectedMonth, selectedYear),
     cookies(),
   ]);
   const wallets = walletChipOptions(walletBalances);
@@ -96,41 +94,35 @@ export default async function ExpensesPage({ searchParams }: Props) {
     cookieStore.get(LEDGER_WALLET_COOKIE)?.value,
     wallets.map((w) => w.id),
   );
-  const walletName = wallets.find((w) => w.id === walletId)?.name;
 
   return (
     <div className="space-y-6">
       <PageHeader
         title="Expenses"
         controls={
-          <PeriodSelector
-            selectedMonth={selectedMonth}
-            selectedYear={selectedYear}
-            startDay={startDay}
-            availableMonths={importedMonths}
-            currentParams={params}
-          />
+          <>
+            <ViewTabs view={view} month={selectedMonth} year={selectedYear} currentParams={params} />
+            <PeriodSelector
+              selectedMonth={selectedMonth}
+              selectedYear={selectedYear}
+              startDay={startDay}
+              availableMonths={importedMonths}
+              currentParams={params}
+            />
+            <WalletMenu
+              wallets={wallets}
+              selectedId={walletId}
+              month={selectedMonth}
+              year={selectedYear}
+              currentParams={params}
+              footnote="Expenses and Trends open on the wallet you pick here."
+            />
+          </>
         }
         action={<AddTransactionButton activeWalletId={walletId} className="max-sm:hidden" />}
       />
 
       <RememberLedgerWallet walletId={walletId} />
-      <div className="flex items-center gap-4">
-        <WalletQuickFilter
-          wallets={wallets}
-          activity={walletActivity}
-          selectedId={walletId}
-          month={selectedMonth}
-          year={selectedYear}
-          currentParams={params}
-          className="min-w-0 flex-1 max-sm:-mx-6 max-sm:px-6"
-        />
-        <span className="shrink-0 text-xs text-muted-foreground max-sm:hidden">
-          Opens on <span className="font-semibold text-foreground">{walletName ?? "All wallets"}</span>
-        </span>
-      </div>
-
-      <ViewTabs view={view} month={selectedMonth} year={selectedYear} currentParams={params} />
 
       {view === "ledger" ? (
         <Suspense
@@ -144,7 +136,6 @@ export default async function ExpensesPage({ searchParams }: Props) {
             filters={ledgerFilters(params, walletId)}
             walletBalances={walletBalances}
             wallets={wallets}
-            walletActivity={walletActivity}
             currentParams={params}
           />
         </Suspense>

@@ -19,9 +19,10 @@ const OPTIONS = [
   { value: "ledger" as const, label: "Ledger" },
 ];
 
-// Analysis / Ledger on expenses/page.tsx (?view=analysis|ledger): the same
-// SegmentedControl as every other one-of-few switch, so each theme family
-// draws it once.
+// Analysis / Ledger on expenses/page.tsx (?view=analysis|ledger): the first
+// header control (view · scope · primary). The same SegmentedControl as every
+// other one-of-few switch, so each theme family draws it once. Below lg it
+// takes the controls row's first line on its own.
 export function ViewTabs({ view, month, year, currentParams }: Props) {
   const router = useRouter();
   // The pill moves on click; the URL (and `view`) catches up after navigation.
@@ -39,6 +40,6 @@ export function ViewTabs({ view, month, year, currentParams }: Props) {
   }
 
   return (
-    <SegmentedControl value={shown} onChange={navigate} options={OPTIONS} ariaLabel="Expenses view" className="sm:w-auto sm:min-w-56" />
+    <SegmentedControl value={shown} onChange={navigate} options={OPTIONS} ariaLabel="Expenses view" className="max-lg:basis-full lg:w-auto lg:min-w-48" />
   );
 }

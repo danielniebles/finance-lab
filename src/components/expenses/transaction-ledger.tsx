@@ -20,7 +20,6 @@ type Props = {
   filters: LedgerFilters;
   walletBalances: WalletBalancesResult;
   wallets: WalletChipOption[];
-  walletActivity: Record<string, number>;
   currentParams: ExpensesSearchParams;
 };
 
@@ -63,7 +62,6 @@ export async function TransactionLedgerPage({
   filters,
   walletBalances,
   wallets,
-  walletActivity,
   currentParams,
 }: Props) {
   const [result, categories, tags, analysis] = await Promise.all([
@@ -89,7 +87,6 @@ export async function TransactionLedgerPage({
         net={result.monthTotalIncome - result.monthTotalExpense}
         balance={balance}
         wallets={wallets}
-        walletActivity={walletActivity}
         selectedWalletId={filters.walletId}
         currentParams={currentParams}
       />

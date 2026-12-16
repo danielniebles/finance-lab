@@ -152,6 +152,8 @@ function CardsSection({
 type Props = {
   month: number;
   year: number;
+  /** The running financial month (MonthNav's "Today"). */
+  currentMonth: { month: number; year: number };
   allInstallments: InstallmentRow[];
   summary: MonthSummary;
   cards: CreditCardSummary[];
@@ -165,6 +167,7 @@ type Props = {
 export function InstallmentsDashboard({
   month,
   year,
+  currentMonth,
   allInstallments,
   summary,
   cards,
@@ -192,8 +195,8 @@ export function InstallmentsDashboard({
           <>
             {/* Filters both tables (To pay, All installments), not the hero. */}
             <WhoseControl value={filters.whose} onChange={filters.setWhose} counts={filters.counts} className="max-sm:hidden" />
+            <MonthNav month={month} year={year} current={currentMonth} />
             <PrivacyToggle on={privacyMode} onToggle={() => setPrivacyMode((prev) => !prev)} />
-            <MonthNav month={month} year={year} />
           </>
         }
         action={<InstallmentActions formCards={formCards} formDebtors={formDebtors} formAccounts={formAccounts} />}

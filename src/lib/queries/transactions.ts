@@ -365,22 +365,3 @@ export async function getTransactionList(
     scopeCount: walletScopedItems.length,
   };
 }
-
-/**
- * Transactions per wallet id over one financial month, ignoring every ledger
- * filter — drives which wallets get a quick-filter chip (walletChips).
- */
-export async function getWalletActivity(month: number, year: number): Promise<Record<string, number>> {
-  const startDay = parseInt(process.env.FINANCIAL_MONTH_START_DAY ?? "1", 10);
-  const { start, end } = getFinancialPeriodBounds(month, year, startDay);
-  const rows = await db.transaction.groupBy({
-    by: ["walletId"],
-    where: { date: { gte: start, lt: end }, walletId: { not: null } },
-    _count: { _all: true },
-  });
-  const activity: Record<string, number> = {};
-  for (const row of rows) {
-    if (row.walletId) activity[row.walletId] = row._count._all;
-  }
-  return activity;
-}

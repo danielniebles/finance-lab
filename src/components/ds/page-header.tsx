@@ -8,7 +8,9 @@ import { cn } from "@/lib/utils";
  * - `controls`: page controls in outline — month navigation, privacy, a
  *   secondary action. Left of the action from `lg` up; below lg (phones, tablets) a
  *   full-width row under the description; a control that should stretch
- *   across it (a month nav, Transfer) sets `max-lg:flex-1` itself.
+ *   across it (a month nav, Transfer) sets `max-lg:flex-1` itself, and one
+ *   that needs a line of its own (a view switch) sets `max-lg:basis-full`.
+ *   Order: view · scope (month, wallet) · toggles, then the action.
  *
  * Section-level actions (Manage cards, Add account…) belong in that
  * section's SectionHeader, not here.
@@ -41,7 +43,7 @@ export function PageHeader({
         </p>
       )}
       {controls && (
-        <div className="col-span-2 row-start-3 flex items-center gap-2 lg:col-span-1 lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:self-end">
+        <div className="col-span-2 row-start-3 flex items-center gap-2 max-lg:flex-wrap lg:col-span-1 lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:self-end">
           {controls}
         </div>
       )}

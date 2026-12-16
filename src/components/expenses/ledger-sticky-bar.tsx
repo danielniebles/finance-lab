@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import type { ExpensesSearchParams } from "@/lib/build-expenses-url";
 import type { WalletChipOption } from "@/lib/expenses-ledger-display";
-import { WalletQuickFilter } from "@/components/expenses/wallet-quick-filter";
+import { WalletMenu } from "@/components/expenses/wallet-menu";
 
 /** Fired by the bar's search button; the ledger toolbar opens and focuses its search. */
 export const OPEN_LEDGER_SEARCH = "ledger:open-search";
@@ -20,7 +20,6 @@ type Props = {
   net: number;
   balance: number;
   wallets: WalletChipOption[];
-  walletActivity: Record<string, number>;
   selectedWalletId: string | undefined;
   currentParams: ExpensesSearchParams;
 };
@@ -46,7 +45,7 @@ function monthLabel(month: number, year: number): string {
 
 /**
  * Phones only: once the summary card scrolls away, a bar slides in at the
- * top with the wallet chips (the same WalletQuickFilter, compact) and a
+ * top with the title, the wallet (the same WalletMenu, compact) and a
  * one-line summary that scrolls back to the card.
  */
 export function LedgerStickyBar({
@@ -57,7 +56,6 @@ export function LedgerStickyBar({
   net,
   balance,
   wallets,
-  walletActivity,
   selectedWalletId,
   currentParams,
 }: Props) {
@@ -72,14 +70,23 @@ export function LedgerStickyBar({
       aria-hidden={!shown}
       inert={!shown}
       className={cn(
-        "fixed inset-x-0 top-0 z-30 flex flex-col gap-2 border-b border-border/60 bg-background/95 px-4 pt-[max(0.5rem,env(safe-area-inset-top))] pb-2 backdrop-blur transition-transform duration-200 sm:hidden",
+        "fixed inset-x-0 top-0 z-30 flex flex-col gap-2 border-b border-border/60 material-bar px-4 pt-[max(0.5rem,env(safe-area-inset-top))] pb-2 transition-transform duration-200 sm:hidden",
         !shown && "-translate-y-full",
       )}
     >
-      <div className="flex items-center justify-between gap-2">
-        <span className="font-heading text-sm font-semibold">
+      <div className="flex items-center gap-2">
+        <span className="min-w-0 flex-1 truncate font-heading text-sm font-semibold">
           Expenses · <span className="text-muted-foreground">{monthLabel(month, year)}</span>
         </span>
+        <WalletMenu
+          compact
+          wallets={wallets}
+          selectedId={selectedWalletId}
+          month={month}
+          year={year}
+          currentParams={currentParams}
+          className="max-w-40"
+        />
         <Button
           type="button"
           variant="ghost"
@@ -90,16 +97,6 @@ export function LedgerStickyBar({
           <SearchIcon aria-hidden />
         </Button>
       </div>
-      <WalletQuickFilter
-        compact
-        wallets={wallets}
-        activity={walletActivity}
-        selectedId={selectedWalletId}
-        month={month}
-        year={year}
-        currentParams={currentParams}
-        className="-mx-4 px-4"
-      />
       <button
         type="button"
         onClick={backToSummary}

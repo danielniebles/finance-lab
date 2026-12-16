@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { ChevronLeftIcon, ChevronRightIcon } from "@/lib/icons";
 import { Button } from "@/components/ui/button";
 import { MONTH_NAMES } from "@/lib/format";
-import { StatusChip } from "@/components/ds";
+import { MonthStatusSlot } from "@/components/shared/month-status-slot";
 import { buildExpensesUrl, type ExpensesSearchParams } from "@/lib/build-expenses-url";
 
 function currentFinancialMonth(startDay: number): { month: number; year: number } {
@@ -19,11 +19,17 @@ function currentFinancialMonth(startDay: number): { month: number; year: number 
   return { month, year };
 }
 
-function periodRangeLabel(month: number, year: number, startDay: number): string {
+/**
+ * "25 de nov – 24 de dic"; compact drops the "de" ("25 nov – 24 dic") so it
+ * fits one line on phones, beside the wallet menu.
+ */
+function periodRangeLabel(month: number, year: number, startDay: number, compact = false): string {
   const start = new Date(year, month - 2, startDay);
   const end = new Date(year, month - 1, startDay - 1);
   const fmt = (d: Date) =>
-    d.toLocaleDateString("es-CO", { month: "short", day: "numeric" });
+    compact
+      ? `${d.getDate()} ${d.toLocaleDateString("es-CO", { month: "short" }).replace(".", "")}`
+      : d.toLocaleDateString("es-CO", { month: "short", day: "numeric" });
   return `${fmt(start)} – ${fmt(end)}`;
 }
 
@@ -90,14 +96,11 @@ export function PeriodSelector({
   const hasPrev = availableMonths ? !!prevEntry : true;
   const hasNext = availableMonths ? !!nextEntry : true;
 
-  // The running financial month is always in progress now that transactions
-  // are logged directly (MoneyLover import batch status is legacy, ADR-049).
-  const isInProgress = isCurrentMonth;
-
   return (
     // Fills the controls row on phones; a fixed width beside the header
-    // action from lg up.
-    <div className="flex items-center gap-2 max-lg:flex-1 lg:w-80">
+    // action from lg up. "In progress" and "Today" share one slot
+    // (MonthStatusSlot), so the label never shifts.
+    <div className="flex min-w-0 items-center gap-2 max-lg:flex-1 lg:w-80">
       <Button
         variant="outline"
         size="icon-lg"
@@ -111,16 +114,24 @@ export function PeriodSelector({
 
       <div className="min-w-0 flex-1 text-center">
         <div className="flex items-center justify-center gap-2">
-          <span className="font-heading text-sm font-semibold">
-            {MONTH_NAMES[selectedMonth - 1]} {selectedYear}
+          <span className="font-heading text-sm font-semibold whitespace-nowrap">
+            <span className="sm:hidden">{MONTH_NAMES[selectedMonth - 1].slice(0, 3)}</span>
+            <span className="max-sm:hidden">{MONTH_NAMES[selectedMonth - 1]}</span> {selectedYear}
           </span>
-          {isInProgress && (
-            <StatusChip tone="info">In progress</StatusChip>
-          )}
+          <MonthStatusSlot
+            isCurrent={isCurrentMonth}
+            currentLabel={`${MONTH_NAMES[current.month - 1]} ${current.year}`}
+            onToday={() =>
+              router.push(
+                buildExpensesUrl(currentParams, { month: String(current.month), year: String(current.year) }),
+              )
+            }
+          />
         </div>
         {startDay > 1 && (
-          <div className="mt-0.5 text-xs text-muted-foreground">
-            {periodRangeLabel(selectedMonth, selectedYear, startDay)}
+          <div className="mt-0.5 text-xs whitespace-nowrap text-muted-foreground">
+            <span className="sm:hidden">{periodRangeLabel(selectedMonth, selectedYear, startDay, true)}</span>
+            <span className="max-sm:hidden">{periodRangeLabel(selectedMonth, selectedYear, startDay)}</span>
           </div>
         )}
       </div>
@@ -136,20 +147,6 @@ export function PeriodSelector({
         <ChevronRightIcon className="size-5" />
       </Button>
 
-      {!isCurrentMonth && (
-        <Button
-          variant="ghost"
-          size="sm"
-          className="shrink-0 text-muted-foreground"
-          onClick={() =>
-            router.push(
-              buildExpensesUrl(currentParams, { month: String(current.month), year: String(current.year) }),
-            )
-          }
-        >
-          Today
-        </Button>
-      )}
     </div>
   );
 }

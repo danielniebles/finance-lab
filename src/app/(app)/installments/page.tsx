@@ -37,6 +37,7 @@ export default async function InstallmentsPage({
     <InstallmentsDashboard
       month={month}
       year={year}
+      currentMonth={current}
       allInstallments={allInstallments}
       summary={summary}
       cards={cards}

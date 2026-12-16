@@ -1,4 +1,4 @@
-// Display rules for the Expenses ledger: wallet quick-filter chips, the
+// Display rules for the Expenses ledger: the wallet menu's options, the
 // remembered default wallet, and the filter-state labels. Pure, tested.
 
 export type WalletChipOption = { id: string; name: string; color: string | null };
@@ -7,30 +7,6 @@ export type WalletChipOption = { id: string; name: string; color: string | null 
 export const LEDGER_WALLET_COOKIE = "ledger_wallet";
 /** Explicit "All wallets" value, in the URL and the cookie, so it beats the remembered wallet. */
 export const ALL_WALLETS = "all";
-
-/**
- * Which wallets get a chip and which go under "N more". Wallets with
- * transactions this period come first (most transactions first), then the
- * rest in their given order (account, then sortOrder). The selected wallet is
- * always visible: if it would fall into "more", it takes the last chip slot.
- */
-export function walletChips(
-  wallets: WalletChipOption[],
-  activity: Record<string, number>,
-  selectedId: string | undefined,
-  max = 4,
-): { visible: WalletChipOption[]; more: WalletChipOption[] } {
-  const ordered = wallets
-    .map((wallet, index) => ({ wallet, index, count: activity[wallet.id] ?? 0 }))
-    .sort((a, b) => b.count - a.count || a.index - b.index)
-    .map((entry) => entry.wallet);
-  const visible = ordered.slice(0, max);
-  const selected = ordered.find((w) => w.id === selectedId);
-  if (selected && !visible.includes(selected) && max > 0) {
-    visible[visible.length - 1] = selected;
-  }
-  return { visible, more: ordered.filter((w) => !visible.includes(w)) };
-}
 
 /**
  * The wallet the ledger is scoped to: the URL wins (`all` = none), else the

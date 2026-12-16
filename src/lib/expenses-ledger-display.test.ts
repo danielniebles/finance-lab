@@ -4,38 +4,7 @@ import {
   moreFiltersCount,
   resolveLedgerWallet,
   transactionCountLabel,
-  walletChips,
-  type WalletChipOption,
 } from "./expenses-ledger-display";
-
-const w = (id: string): WalletChipOption => ({ id, name: id, color: null });
-const WALLETS = ["a", "b", "c", "d", "e", "f"].map(w);
-const ids = (list: WalletChipOption[]) => list.map((x) => x.id);
-
-describe("walletChips", () => {
-  it("keeps the given order when nothing has activity", () => {
-    const { visible, more } = walletChips(WALLETS, {}, undefined);
-    expect(ids(visible)).toEqual(["a", "b", "c", "d"]);
-    expect(ids(more)).toEqual(["e", "f"]);
-  });
-
-  it("puts active wallets first, most transactions first, ties in given order", () => {
-    const { visible } = walletChips(WALLETS, { f: 9, c: 2, e: 2 }, undefined);
-    expect(ids(visible)).toEqual(["f", "c", "e", "a"]);
-  });
-
-  it("keeps the selected wallet visible even when it would fall under more", () => {
-    const { visible, more } = walletChips(WALLETS, {}, "f");
-    expect(ids(visible)).toEqual(["a", "b", "c", "f"]);
-    expect(ids(more)).toEqual(["d", "e"]);
-  });
-
-  it("has no more list when everything fits", () => {
-    const { visible, more } = walletChips(WALLETS.slice(0, 3), {}, "b");
-    expect(ids(visible)).toEqual(["a", "b", "c"]);
-    expect(more).toEqual([]);
-  });
-});
 
 describe("resolveLedgerWallet", () => {
   const known = ["daily", "nequi"];

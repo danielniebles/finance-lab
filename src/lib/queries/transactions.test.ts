@@ -13,7 +13,7 @@ vi.mock("@/lib/db", () => ({
 }));
 
 import { db } from "@/lib/db";
-import { getTransactionList, getWalletActivity, type TransactionListResult } from "./transactions";
+import { getTransactionList, type TransactionListResult } from "./transactions";
 
 const dbMock = db as unknown as {
   transaction: { findMany: ReturnType<typeof vi.fn>; groupBy: ReturnType<typeof vi.fn> };
@@ -306,18 +306,5 @@ describe("getTransactionList — date-range selection", () => {
     expect(call.where.date.gte).toEqual(new Date(2026, 1, 25));
     expect(call.where.date.lt).toEqual(new Date(2026, 2, 25));
     expect(call.where.batch).toBeUndefined();
-  });
-});
-
-describe("getWalletActivity", () => {
-  it("maps each wallet id to its transaction count for the period", async () => {
-    dbMock.transaction.groupBy.mockResolvedValue([
-      { walletId: "wlt_daily", _count: { _all: 12 } },
-      { walletId: "wlt_nequi", _count: { _all: 3 } },
-    ]);
-    expect(await getWalletActivity(7, 2026)).toEqual({ wlt_daily: 12, wlt_nequi: 3 });
-    const where = dbMock.transaction.groupBy.mock.calls[0][0].where;
-    expect(where.walletId).toEqual({ not: null });
-    expect(where.date.gte).toEqual(new Date(2026, 6, 1));
   });
 });

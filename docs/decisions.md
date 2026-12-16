@@ -784,3 +784,13 @@ Two supporting changes. `tool_choice: {type:"any"}` on the **first** model call 
 - **Not changed.** Grouped lists, chevrons and form rows were mocked and rejected: they are layout changes, and they would apply to one family only. Vault card tiles and other icon tiles outside ListRow keep the soft tint for now.
 
 **Why:** A theme family should be a skin over the same app. Mocked first on the canvas (row "Theme · Native — layer 4": components board, phone board, material vs Liquid Glass board). Tokens keep the change visible in one place per value; slots keep the rare redraws in the family's own file.
+
+## ADR-079 — One header order; wallet scope as a menu; Today in the month slot
+
+**Decision:** Every `PageHeader` orders its controls view · scope · toggles · primary action (DESIGN.md §7 "Page actions").
+- **Wallet scope.** The wallet chip row on Expenses and Trends Pace (ADR-059, ADR-063) becomes `WalletMenu` in the header: an outline button with the wallet's dot and name, opening every wallet in account order with a check on the current one. The phone sticky bar uses the same menu, compact. The remembered wallet (`LEDGER_WALLET_COOKIE`) and `walletId=all` are unchanged; the "Opens on" line moves into the menu as a footnote. The chips' activity ordering went with them (`walletChips`, `getWalletActivity` removed).
+- **Expenses view.** Analysis/Ledger moves from under the chips into the header as its first control; on phones it is the controls' first line, month + wallet the second.
+- **Today.** Month navigation (Expenses' `PeriodSelector`, Installments' `MonthNav`) has one slot beside the label, `MonthStatusSlot`: "In progress" on the running month, a "Today" capsule on any other month, in the same place so nothing shifts. Installments shows nothing on its running month. On phones the month name is short and "In progress" is hidden.
+- **Installments order.** Whose · month · privacy · Add installment.
+
+**Why:** Chips took a row of their own, hid wallets under "N more" and put "Opens on" on its own; the header already held scope (the month), so the wallet belongs beside it. The old Today button appeared after the next chevron and pushed the row. Mocked first on the canvas (row "Page header · wallet filter + one control order").
