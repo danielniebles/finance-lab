@@ -62,7 +62,7 @@ export function DateField({
     <div className="flex flex-col gap-2">
       <div
         className={cn(
-          "relative flex h-10 w-full items-center justify-between gap-2 rounded-lg border border-input bg-transparent px-3 text-base transition-colors md:text-sm dark:bg-input/30",
+          "relative flex h-10 w-full items-center justify-between gap-2 rounded-lg border control-surface px-3 text-base transition-colors md:text-sm",
           "hover:bg-input/50 has-[input:focus-visible]:border-ring has-[input:focus-visible]:ring-3 has-[input:focus-visible]:ring-ring/50",
           disabled && "cursor-not-allowed opacity-50",
         )}

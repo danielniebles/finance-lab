@@ -52,7 +52,7 @@ export function TagInput({
       <div
         onClick={() => inputRef.current?.focus()}
         className={cn(
-          "flex min-h-10 w-full cursor-text flex-wrap items-center gap-1.5 rounded-lg border border-input bg-transparent px-2 py-1.5 transition-colors dark:bg-input/30",
+          "flex min-h-10 w-full cursor-text flex-wrap items-center gap-1.5 rounded-lg border control-surface px-2 py-1.5 transition-colors",
           "focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/50",
         )}
       >

@@ -46,7 +46,7 @@ export function MobileBottomNav() {
     >
       <nav
         aria-label="Primary"
-        className="pointer-events-auto flex items-center gap-0.5 rounded-full border border-border/60 bg-card/70 p-1.5 shadow-xl backdrop-blur-xl supports-[backdrop-filter]:bg-card/60"
+        className="pointer-events-auto flex items-center gap-0.5 rounded-full material border p-1.5"
       >
         {items.map((item) => {
           const isActive = pathname.startsWith(item.href);
@@ -81,7 +81,7 @@ export function MobileBottomNav() {
       <button
         type="button"
         onClick={() => openAddTransaction(contextWalletId(pathname))}
-        className="pointer-events-auto flex size-15 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-xl transition-transform active:scale-95"
+        className="pointer-events-auto flex size-15 shrink-0 items-center justify-center rounded-full material-accent text-primary-foreground transition-transform active:scale-95"
       >
         <AddIcon className="size-6" aria-hidden="true" />
         <span className="sr-only">Add transaction</span>

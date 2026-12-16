@@ -161,7 +161,7 @@ export function FormDialog({
           "max-sm:max-h-[calc(var(--vv-height,100dvh)-1rem)] max-sm:transition-[top,max-height] max-sm:duration-150",
         )}
       >
-        <div aria-hidden className="mx-auto mt-2 h-1 w-10 shrink-0 touch-none rounded-full bg-border sm:hidden" />
+        <div aria-hidden data-slot="sheet-grabber" className="mx-auto mt-2 h-1 w-10 shrink-0 touch-none rounded-full bg-border sm:hidden" />
         {/* touch-none on the fixed parts: a swipe there must not scroll the page behind. */}
         <div className="shrink-0 touch-none px-5 pt-3 pb-3 pr-12 sm:pt-5">
           <DialogTitle className="font-heading text-lg font-semibold">{title}</DialogTitle>

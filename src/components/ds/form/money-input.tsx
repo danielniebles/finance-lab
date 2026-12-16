@@ -31,7 +31,7 @@ export function MoneyInput({
   return (
     <div
       className={cn(
-        "flex w-full min-w-0 items-center gap-2 rounded-lg border border-input bg-transparent px-3 transition-colors dark:bg-input/30",
+        "flex w-full min-w-0 items-center gap-2 rounded-lg border control-surface px-3 transition-colors",
         "focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/50",
         invalid && "border-destructive ring-3 ring-destructive/20",
         size === "lg" ? "h-13" : "h-10",

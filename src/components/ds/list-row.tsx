@@ -29,6 +29,8 @@ export function ListRow({
     <>
       {Icon && (
         <span
+          data-slot="icon-tile"
+          data-tone={iconTone}
           className={cn(
             "flex size-9 shrink-0 items-center justify-center rounded-lg",
             TONE_CLASSES[iconTone].soft,

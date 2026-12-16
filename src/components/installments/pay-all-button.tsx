@@ -167,7 +167,7 @@ export function PayAllButton({ items, walletOptions, categories, onPaid }: Props
             value={note}
             onChange={(e) => setNote(e.target.value)}
             rows={3}
-            className="w-full min-w-0 resize-none rounded-lg border border-input bg-transparent px-3 py-2 text-base transition-colors outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 md:text-sm dark:bg-input/30"
+            className="w-full min-w-0 resize-none rounded-lg border control-surface px-3 py-2 text-base transition-colors outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 md:text-sm"
           />
         </Field>
       </FormDialog>

@@ -73,7 +73,7 @@ function NativeSelect({
   return (
     <div
       className={cn(
-        "relative flex h-10 w-full items-center justify-between gap-2 rounded-lg border border-input bg-transparent pr-2 pl-3 text-base dark:bg-input/30",
+        "relative flex h-10 w-full items-center justify-between gap-2 rounded-lg border control-surface pr-2 pl-3 text-base",
         "has-[select:focus-visible]:border-ring has-[select:focus-visible]:ring-3 has-[select:focus-visible]:ring-ring/50",
         invalid && "border-destructive",
         disabled && "opacity-50",

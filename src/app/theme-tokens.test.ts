@@ -19,7 +19,7 @@ function tokensOf(selector: string): Set<string> {
   return new Set([...body.matchAll(/(--[\w-]+)\s*:/g)].map((m) => m[1]));
 }
 
-const THEMES = [":root", ".dark", ".signal", ".dark.signal"] as const;
+const THEMES = [":root, .light", ".dark", ".signal", ".dark.signal", ".native", ".dark.native"] as const;
 
 // Non-color tokens a theme may deliberately inherit from :root (the theme
 // classes sit on <html> together with :root, so they cascade). Colors are
@@ -47,7 +47,7 @@ describe("theme tokens", () => {
       .map((m) => m[1])
       // Fonts come from next/font variables on <html>, not from theme blocks.
       .filter((v) => !v.startsWith("--font-"));
-    const undefinedTokens = referenced.filter((v) => !sets[":root"].has(v)).sort();
+    const undefinedTokens = referenced.filter((v) => !sets[":root, .light"].has(v)).sort();
     expect(undefinedTokens).toEqual([]);
   });
 });

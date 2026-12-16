@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
 import { ExpensesIcon, InstallmentsIcon, LoansIcon, VaultIcon, SettingsIcon, ChevronDownIcon, AdvisorIcon, TrendsIcon, LightThemeIcon, DarkThemeIcon, OverviewIcon, IncomeIcon } from "@/lib/icons";
 import {
   Sidebar,
@@ -25,6 +25,7 @@ import {
   CollapsibleContent,
   CollapsibleTrigger,
 } from "@/components/ui/collapsible";
+import { setTheme, useTheme } from "@/components/theme/use-theme";
 
 const navItems = [
   { title: "Overview", href: "/overview", icon: OverviewIcon },
@@ -44,14 +45,13 @@ const settingsItems = [
   // Legacy: only maps categories of historical MoneyLover imports (import is deprecated).
   { title: "Legacy mappings", href: "/settings/mappings" },
   { title: "Rules", href: "/settings/rules" },
+  { title: "Appearance", href: "/settings/appearance" },
 ];
 
 export function AppSidebar() {
   const pathname = usePathname();
   const { isMobile, setOpenMobile } = useSidebar();
-  const [theme, setThemeState] = useState<"dark" | "light">(() =>
-    typeof document !== "undefined" && document.documentElement.classList.contains("light") ? "light" : "dark"
-  );
+  const { mode: theme, family } = useTheme();
 
   // Close the mobile sheet whenever the route changes — nothing else does
   // this today, so a nav click on mobile navigates but leaves the sheet open.
@@ -61,11 +61,7 @@ export function AppSidebar() {
   }, [pathname]);
 
   function toggleTheme() {
-    const next = theme === "dark" ? "light" : "dark";
-    setThemeState(next);
-    document.documentElement.classList.toggle("dark", next === "dark");
-    document.documentElement.classList.toggle("light", next === "light");
-    document.cookie = `theme=${next};path=/;max-age=31536000;SameSite=Lax`;
+    setTheme(theme === "dark" ? "light" : "dark", family);
   }
 
   return (

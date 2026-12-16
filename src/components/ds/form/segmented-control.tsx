@@ -81,7 +81,7 @@ export function SegmentedControl<T extends string>({
       role="radiogroup"
       aria-label={ariaLabel}
       className={cn(
-        "group/seg relative flex gap-0.5 rounded-lg border border-border/60 bg-muted p-0.5",
+        "group/seg relative flex gap-0.5 rounded-lg border border-(--segment-border) bg-muted p-0.5",
         size === "md" && "w-full",
         className,
       )}
@@ -89,7 +89,7 @@ export function SegmentedControl<T extends string>({
       <span
         ref={pillRef}
         aria-hidden
-        className="pointer-events-none absolute inset-y-0.5 left-0 rounded-md bg-card opacity-0 shadow-sm transition-[transform,width] duration-500 ease-spring"
+        className="pointer-events-none absolute inset-y-0.5 left-0 rounded-md bg-(--segment-thumb) opacity-0 shadow-(--segment-thumb-shadow) transition-[transform,width] duration-500 ease-spring"
       />
       {options.map((o) => {
         const selected = o.value === value;
@@ -104,7 +104,7 @@ export function SegmentedControl<T extends string>({
               "relative flex flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-md font-medium transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring/60 [&_svg]:size-3.5",
               size === "md" ? "h-8 text-sm" : "h-6 px-2.5 text-xs",
               selected
-                ? "bg-card text-foreground shadow-sm group-data-ready/seg:bg-transparent group-data-ready/seg:shadow-none"
+                ? "bg-(--segment-thumb) text-foreground shadow-(--segment-thumb-shadow) group-data-ready/seg:bg-transparent group-data-ready/seg:shadow-none"
                 : "text-muted-foreground hover:text-foreground",
             )}
           >

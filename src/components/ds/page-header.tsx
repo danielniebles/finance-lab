@@ -34,7 +34,7 @@ export function PageHeader({
         className,
       )}
     >
-      <h1 className="col-start-1 row-start-1 min-w-0 font-heading text-2xl font-semibold">{title}</h1>
+      <h1 data-slot="page-title" className="col-start-1 row-start-1 min-w-0 font-heading text-2xl font-semibold">{title}</h1>
       {description && (
         <p className="col-span-2 row-start-2 max-w-prose text-sm text-muted-foreground lg:col-span-1 lg:col-start-1">
           {description}

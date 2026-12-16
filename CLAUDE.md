@@ -12,7 +12,7 @@ Personal finance tracking application for a single user. All amounts in COP (Col
 - **Charts**: Recharts 3
 - **Tests**: Vitest (`npx vitest run`); lint gate: `npx eslint src` (complexity 12, cognitive 15, max 120 lines per function; grandfathered hits in `eslint-suppressions.json`)
 - **Fonts**: Sora (headings) · DM Sans (body) · JetBrains Mono (numbers)
-- **Theme**: four theme blocks — default/Signal × light/dark (`theme` cookie + `THEME_FAMILY` env). Dark by default.
+- **Theme**: six theme blocks — Default/Signal/Native × light/dark, chosen in Settings › Appearance (`theme` + `theme-family` cookies, read on the server; `THEME_FAMILY` env is only the fallback). Dark by default.
 - **Hosting**: Local (Docker Compose) + Vercel (frontend) + Supabase (PostgreSQL)
 
 ## shadcn/ui version notes
@@ -43,7 +43,8 @@ This project uses the **base-nova** style of shadcn which uses `@base-ui/react` 
 src/
 ├── app/
 │   ├── page.tsx                  # Redirects to /overview
-│   ├── globals.css               # Theme tokens: :root, .dark, .signal, .dark.signal
+│   ├── globals.css               # Theme tokens: :root/.light, .dark, .signal, .dark.signal, .native, .dark.native
+│   ├── themes/native.css         # Native family: data-slot redraws a token can't express (switch, solid tile, large title, sheet); ADR-078
 │   └── (app)/                    # Sidebar shell
 │       ├── overview/             # Home: balance, Safe to spend, month snapshot, wallets, vaults, obligations, insights
 │       ├── expenses/             # Ledger + Analysis views (?view=ledger|analysis)
@@ -53,7 +54,7 @@ src/
 │       ├── income/               # Declared income schedules + split on approval (ADR-069)
 │       ├── trends/               # Pace (default: this period vs same days last period) + Months (health score, income vs spending, category trends)
 │       ├── chat/                 # Advisor (agent)
-│       └── settings/             # categories, rules, tags, wallets, mappings (legacy), design-system (dev only)
+│       └── settings/             # categories, rules, tags, wallets, mappings (legacy), appearance, design-system (dev only)
 ├── components/
 │   ├── ds/                       # Design system: PageHeader, HeaderAction, Money, StatusChip, Meter, StatCard, SectionHeader, ListRow, ReadingGrid, ColorDot; ds/form: FormDialog, Field, MoneyInput, DateField, OptionSelect, SegmentedControl, TagInput, ColorPicker, CheckField
 │   ├── ui/                       # shadcn primitives (don't restyle here)
@@ -78,7 +79,8 @@ Read `DESIGN.md` before building UI; §7 maps it to code. `/settings/design-syst
 - Status colours only through `src/lib/status.ts`: map the domain state to a `Tone` with a `toneFor…` helper, then use `StatusChip` / `Meter` / `Money tone` or `TONE_CLASSES[tone]`. Add a new `toneFor…` helper instead of picking classes in a component.
 - Chart series use `chart-1…8`, never status colours.
 - User-chosen colours (accounts, cards, wallets) render with `<ColorDot color={…}>`. Category hues come from `lib/category-style.ts`.
-- New tokens go in **all four** theme blocks in `globals.css` (`theme-tokens.test.ts` enforces it).
+- Components never style per family (no `native:`/`signal:` classes; `theme-slots.test.ts`): a family shape is a token, or a `data-slot` drawn in `src/app/themes/<family>.css`.
+- New tokens go in **all six** theme blocks in `globals.css` (`theme-tokens.test.ts` enforces it).
 
 **Components and patterns**
 - Icons: only from `@/lib/icons` by semantic name (`AddIcon`, `VaultIcon`); never import `@phosphor-icons/react` directly (ESLint fails; Phosphor regular, Fill for the current state, ADR-076). New icons are added there.
@@ -92,10 +94,10 @@ Read `DESIGN.md` before building UI; §7 maps it to code. `/settings/design-syst
 - Server components can't call client-only helpers (e.g. `buttonVariants`); use plain classes on `Link`.
 
 **Building or changing a screen**
-0. Mockups first, before code: add the screen's boards (desktop + phone, e.g. `TrendsPace` + `TrendsPacePhone`) as a new titled row on the mockup canvas **Finance Lab Home** (https://claude.ai/artifact/S5dE8QJ5YB8R6sV2oZEiHa), built from the **Finance Lab** design-system artifact (https://claude.ai/artifact/MvomguAM8P5TJVb4mREE5V: tokens in 4 themes, fonts, static component previews). Both are references for mockups only and don't auto-sync; the code follows DESIGN.md and the guard tests.
+0. Mockups first, before code: add the screen's boards (desktop + phone, e.g. `TrendsPace` + `TrendsPacePhone`) as a new titled row on the mockup canvas **Finance Lab Home** (https://claude.ai/artifact/S5dE8QJ5YB8R6sV2oZEiHa), built from the **Finance Lab** design-system artifact (https://claude.ai/artifact/MvomguAM8P5TJVb4mREE5V: tokens in 6 themes, fonts, static component previews). Both are references for mockups only and don't auto-sync; the code follows DESIGN.md and the guard tests.
 1. Check DESIGN.md §7 and an already-migrated screen (Home, Expenses, Vaults, Installments, Loans, Trends, Settings › Wallets).
 2. Build from `components/ds` + tones; no new colour classes.
-3. Check it at 1440px and 390px wide, light and dark, and with `THEME_FAMILY=signal`.
+3. Check it at 1440px and 390px wide, light and dark, in all three families (Settings › Appearance).
 4. Run `npx tsc --noEmit`, `npx eslint src`, `npx vitest run`.
 
 ## Data model summary

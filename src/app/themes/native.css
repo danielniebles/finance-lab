@@ -1,0 +1,76 @@
+/* ─── Native family: component shapes a token can't express ─────────────────
+   Layer 4 (ADR-078). Components never mention a family: they expose a
+   `data-slot` (and state attributes) and this file draws it under `.native`.
+   Shapes that are just a value (button radius, outline fill, input fill,
+   segment thumb, glass) are tokens in globals.css instead, set in all six
+   theme blocks. Unlayered on purpose: these rules replace the component's
+   own utilities, so they must win over them. Layouts never change here —
+   same markup, same order, same row heights. */
+
+/* CheckField: the checkbox draws as an iOS switch, left of the label as
+   today. Still a checkbox to the code and to assistive tech. */
+.native [data-slot="field"] > [data-slot="checkbox"] {
+  position: relative;
+  width: 2.625rem;
+  height: 1.625rem;
+  margin-top: -0.125rem;
+  border-color: transparent;
+  border-radius: 9999px;
+  background-color: var(--input);
+  transition: background-color 200ms;
+}
+.native [data-slot="field"] > [data-slot="checkbox"]::after {
+  content: "";
+  position: absolute;
+  top: 1px;
+  left: 1px;
+  width: 1.375rem;
+  height: 1.375rem;
+  border-radius: 9999px;
+  background-color: #fff; /* the thumb is white in light and dark, as on iOS */
+  box-shadow: 0 2px 6px rgb(0 0 0 / 18%), 0 0 1px rgb(0 0 0 / 12%);
+  transition: transform 450ms var(--ease-spring);
+}
+.native [data-slot="field"] > [data-slot="checkbox"][data-checked] {
+  background-color: var(--success);
+}
+.native [data-slot="field"] > [data-slot="checkbox"][data-checked]::after {
+  transform: translateX(1rem);
+}
+.native [data-slot="field"] > [data-slot="checkbox"] > [data-slot="checkbox-indicator"] {
+  display: none;
+}
+
+/* Icon tile (ListRow): solid tone with a white glyph instead of the soft
+   tint. Neutral uses the system grey. */
+.native [data-slot="icon-tile"] {
+  background-color: var(--tile-tone, var(--muted-foreground));
+  color: #fff;
+}
+.native [data-slot="icon-tile"][data-tone="positive"] { --tile-tone: var(--success); }
+.native [data-slot="icon-tile"][data-tone="caution"] { --tile-tone: var(--warning); }
+.native [data-slot="icon-tile"][data-tone="danger"] { --tile-tone: var(--destructive); }
+.native [data-slot="icon-tile"][data-tone="unplanned"] { --tile-tone: var(--unplanned); }
+.native [data-slot="icon-tile"][data-tone="info"] { --tile-tone: var(--info); }
+
+@media (width < 40rem) {
+  /* Page title: iOS large title on phones; desktop keeps 24px. */
+  .native [data-slot="page-title"] {
+    font-size: 2.125rem;
+    font-weight: 700;
+    line-height: 1.1;
+    letter-spacing: -0.02em;
+  }
+
+  /* FormDialog bottom sheet: bigger top corners and the iOS grabber. */
+  .native [data-slot="dialog-content"]:has(> [data-slot="sheet-grabber"]) {
+    border-top-left-radius: 1.625rem;
+    border-top-right-radius: 1.625rem;
+  }
+  .native [data-slot="sheet-grabber"] {
+    width: 2.25rem;
+    height: 0.3125rem;
+    margin-top: 0.375rem;
+    background-color: var(--scrollbar);
+  }
+}

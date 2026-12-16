@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import localFont from "next/font/local";
 import { cookies } from "next/headers";
 import { Toaster } from "sonner";
+import { FAMILY_COOKIE, MODE_COOKIE, parseFamily, parseMode, themeClasses } from "@/lib/theme";
 import "./globals.css";
 
 // Self-hosted (src/app/fonts) rather than next/font/google: the Google
@@ -51,16 +52,16 @@ export default async function RootLayout({
   children: React.ReactNode;
 }>) {
   const cookieStore = await cookies();
-  const theme = cookieStore.get("theme")?.value === "light" ? "light" : "dark";
-  // Deployment-level "skin" choice, not a per-user preference — unlike the
-  // light/dark cookie above, this never needs a runtime toggle, so a plain
-  // server-only env var read once here is enough. Left unset, this is a no-op.
-  const family = process.env.THEME_FAMILY === "signal" ? "signal" : "";
+  // Mode and family are read here, on the server, so the first frame already
+  // has the right classes (no flash). THEME_FAMILY only sets the family until
+  // the user picks one in Settings › Appearance (lib/theme.ts, ADR-077).
+  const mode = parseMode(cookieStore.get(MODE_COOKIE)?.value);
+  const family = parseFamily(cookieStore.get(FAMILY_COOKIE)?.value, process.env.THEME_FAMILY);
 
   return (
     <html
       lang="en"
-      className={`${theme} ${family} ${sora.variable} ${dmSans.variable} ${jetbrainsMono.variable} h-full antialiased`}
+      className={`${themeClasses(mode, family).join(" ")} ${sora.variable} ${dmSans.variable} ${jetbrainsMono.variable} h-full antialiased`}
     >
       <body className="h-full">
         {children}

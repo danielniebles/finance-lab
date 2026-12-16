@@ -121,7 +121,7 @@ function Fields({ recipient, onRecipientChange, note, onNoteChange, wide }: Pick
           onChange={(e) => onNoteChange(e.target.value)}
           rows={wide ? 1 : 2}
           placeholder={wide ? "Payment details, a due date…" : undefined}
-          className="w-full min-w-0 resize-none rounded-lg border border-input bg-transparent px-3 py-2 text-base transition-colors outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 md:text-sm dark:bg-input/30"
+          className="w-full min-w-0 resize-none rounded-lg border control-surface px-3 py-2 text-base transition-colors outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 md:text-sm"
         />
       </Field>
     </div>

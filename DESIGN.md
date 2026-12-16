@@ -276,18 +276,28 @@ This section maps the rules above to code. Use it when building or migrating a s
 
 ### Themes
 
-Four theme blocks in `src/app/globals.css`: `:root` (default light), `.dark` (default dark), `.signal` (Signal light), `.dark.signal` (Signal dark). Light/dark comes from the `theme` cookie; the family comes from `THEME_FAMILY`. **Every theme block defines every color token** — `src/app/theme-tokens.test.ts` fails CI if one is missing (only `--radius` may be inherited from `:root`).
+Six theme blocks in `src/app/globals.css`, three families × light/dark: `:root, .light` / `.dark` (Default), `.signal` / `.dark.signal` (Signal), `.native` / `.dark.native` (Native, Apple-style). Both choices live in cookies (`theme`, `theme-family`) and are picked in **Settings › Appearance**; the root layout reads them on the server, so the first frame has the right classes and nothing flashes. `THEME_FAMILY` is only the family used before the cookie exists. Helpers: `lib/theme.ts` (parse, classes) and `components/theme/use-theme.ts` (`useTheme`, `setTheme`). ADR-077. **Every theme block defines every token** — `src/app/theme-tokens.test.ts` fails CI if one is missing (only `--radius` may be inherited from `:root`).
 
-To add a token: define it in all four blocks, map it in `@theme inline` as `--color-<name>`, then use it as a Tailwind class (`bg-<name>`, `text-<name>`).
+To add a token: define it in all six blocks, map it in `@theme inline` as `--color-<name>`, then use it as a Tailwind class (`bg-<name>`, `text-<name>`).
+
+Fonts are tokens too: `--font-body`, `--font-display` and `--font-num` back `font-sans`, `font-heading` and `font-mono`. Default and Signal keep DM Sans / Sora / JetBrains Mono; Native puts the system font first (`-apple-system, BlinkMacSystemFont` = SF on Apple devices) and falls back to those same three everywhere else. Numbers stay `tabular-nums` through `<Money>` in every family.
+
+**Family shapes (layer 4, ADR-078).** Components never know the family. A shape that is a value is a token above, defined in all six blocks with Default/Signal keeping today's look. A shape a value can't express is drawn by the family's own stylesheet, `src/app/themes/<family>.css`, from the component's `data-slot` hooks: Native draws `[data-slot=field] > [data-slot=checkbox]` (CheckField) as a switch, `[data-slot=icon-tile][data-tone]` (ListRow) as a solid tile with a white glyph, `[data-slot=page-title]` as a 34px large title on phones and the FormDialog sheet (`[data-slot=sheet-grabber]`) with 26px corners and the iOS grabber. Layouts never change per family. `native:` / `signal:` variants in a className fail `src/app/theme-slots.test.ts`.
+
+To preview another theme inside the page, wrap it in `themeClasses(mode, family)` (Settings › Appearance does): every token inside resolves to that theme. Use `font-heading` / `font-sans` on text inside, since `font-family` is inherited as a computed value.
 
 | Token | Use |
 |---|---|
 | `background` / `card` / `muted` / `popover` | The Four Floors (§4) |
 | `success` / `warning` / `destructive` | Positive / caution / danger status |
-| `unplanned` | Spend with no budget (amber in default, indigo in Signal) |
+| `unplanned` | Spend with no budget (amber in default, indigo in Signal and Native) |
 | `info` | Informational status, neither good nor bad |
 | `meter-track` | Unfilled part of meters and progress bars |
 | `surface-glow` | Optional decorative wash for hero cards (`.surface-glow`); a theme sets `none` to opt out |
+| `material` / `material-filter` / `material-sheen` / `material-edge` / `material-highlight` / `material-shadow` | Floating chrome over content: `.material` (phone nav), `.material-accent` (the "+" button, plus `material-accent*`), `.material-bar` (phone sticky bars, plus `material-bar*`). Default/Signal: flat frosted pill. Native: Liquid Glass (6px blur + saturate, sheen, specular rim, lift). No refraction. Never on cards or over data |
+| `button-radius` / `button-radius-sm` / `button-outline-*` / `button-quiet-fg` | Button shape: radius, outline fill/border/text, ghost text. Native: capsule, grey fill with blue text, blue ghost |
+| `control-fill` / `control-border` | Text-entry surface (`.control-surface`: inputs, selects, date/money/tag fields, textareas). Native: grey fill, no border |
+| `segment-border` / `segment-thumb` / `segment-thumb-shadow` | SegmentedControl frame and sliding thumb |
 | `chart-1` … `chart-8` | Data series. Never status colors. |
 
 ### Status → color: `lib/status.ts`
