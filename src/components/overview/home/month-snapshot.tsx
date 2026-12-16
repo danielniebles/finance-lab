@@ -38,7 +38,7 @@ export function MonthSnapshot({ data }: { data: MonthSnapshotData }) {
   return (
     <Panel className="flex flex-col gap-5">
       <div className="flex items-center justify-between gap-3">
-        <h2 className="text-sm font-medium text-muted-foreground font-sans">This month · {dayLabel}</h2>
+        <h2 className="text-sm font-medium text-muted-foreground">This month · {dayLabel}</h2>
         <Link
           href="/expenses?view=analysis"
           className="flex items-center gap-1 text-xs text-muted-foreground transition-colors hover:text-foreground"

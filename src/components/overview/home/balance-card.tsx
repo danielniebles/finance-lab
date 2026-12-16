@@ -48,7 +48,7 @@ export function BalanceCard({
   return (
     <Panel glow className="flex flex-col gap-5">
       <div className="flex items-center justify-between gap-3">
-        <h2 className="text-sm font-medium text-muted-foreground font-sans">Available balance</h2>
+        <h2 className="text-sm font-medium text-muted-foreground">Available balance</h2>
         {liquidity && (
           <StatusChip tone={liquidity.tone}>
             Liquidity {liquidity.label} · {liquidityRatio!.toFixed(1)}%
