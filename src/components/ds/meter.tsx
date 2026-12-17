@@ -17,12 +17,50 @@ function MeterFill({ pct, tone }: { pct: number; tone: Tone }) {
   );
 }
 
+function MeterTarget({ pct }: { pct: number }) {
+  return (
+    <div
+      aria-hidden
+      data-slot="meter-target"
+      className="absolute -inset-y-1 w-0.5 -translate-x-1/2 rounded-full bg-foreground"
+      style={{ left: `${pct}%` }}
+    />
+  );
+}
+
+function MeterMarker({ pct }: { pct: number }) {
+  return (
+    <div
+      aria-hidden
+      data-slot="meter-marker"
+      className={cn(
+        "absolute top-1/2 size-2.5 -translate-x-1/2 -translate-y-1/2 rotate-45 rounded-[2px] border-2 border-card",
+        TONE_CLASSES.caution.fill,
+      )}
+      style={{ left: `${pct}%` }}
+    />
+  );
+}
+
+const SIZE_CLASS = { sm: "h-1.5", md: "h-2" } as const;
+
+function MeterTicks({ target, marker, max }: { target?: number; marker?: number; max: number }) {
+  return (
+    <>
+      {target !== undefined && <MeterTarget pct={percentOf(target, max)} />}
+      {marker !== undefined && <MeterMarker pct={percentOf(marker, max)} />}
+    </>
+  );
+}
+
 /**
  * Horizontal progress meter on the themed `meter-track`.
  *
  * - `value` / `max` set the fill (clamped to the track).
  * - `target` (same unit as value) draws a tick, e.g. the 20% savings target
  *   on a 0–40% scale.
+ * - `marker` (same unit) draws a diamond, e.g. a recent average to compare
+ *   the fill and the target with.
  * - `label` is required: it names the meter for screen readers.
  * - `masked` (privacy mode) keeps the grey track and drops the fill, so the
  *   layout doesn't jump when privacy toggles.
@@ -31,6 +69,7 @@ export function Meter({
   value,
   max = 100,
   target,
+  marker,
   tone = "positive",
   label,
   size = "md",
@@ -40,6 +79,7 @@ export function Meter({
   value: number;
   max?: number;
   target?: number;
+  marker?: number;
   tone?: Tone;
   label: string;
   size?: "sm" | "md";
@@ -47,7 +87,6 @@ export function Meter({
   className?: string;
 }) {
   const pct = percentOf(value, max);
-  const targetPct = target === undefined || masked ? null : percentOf(target, max);
 
   return (
     <div
@@ -59,19 +98,12 @@ export function Meter({
       aria-valuetext={masked ? "Hidden" : undefined}
       className={cn(
         "relative w-full rounded-full bg-meter-track",
-        size === "sm" ? "h-1.5" : "h-2",
+        SIZE_CLASS[size],
         className,
       )}
     >
       {!masked && <MeterFill pct={pct} tone={tone} />}
-      {targetPct !== null && (
-        <div
-          aria-hidden
-          data-slot="meter-target"
-          className="absolute -inset-y-1 w-0.5 -translate-x-1/2 rounded-full bg-foreground"
-          style={{ left: `${targetPct}%` }}
-        />
-      )}
+      {!masked && <MeterTicks target={target} marker={marker} max={max} />}
     </div>
   );
 }

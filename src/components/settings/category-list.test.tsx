@@ -46,6 +46,7 @@ function makeCategory(overrides: Partial<Category> = {}): Category {
     name: CATEGORY_NAME,
     icon: null,
     color: null,
+    block: "ESSENTIAL",
     budgetItems: [],
     _count: { mappings: 1 },
     ...overrides,
@@ -210,5 +211,49 @@ describe("BudgetItemDialog", () => {
     await user.click(screen.getByRole("button", { name: "Save changes" }));
 
     expect(updateBudgetItemMock).toHaveBeenCalledWith("bi-1", { name: "Rent", amount: 1500000, budgetType: "FIXED", isBill: true });
+  });
+});
+
+describe("CategoryList — blocks (ADR-082)", () => {
+  const item = (id: string, amount: number, isBill = false) => ({ id, name: id, amount, budgetType: "FIXED" as const, isBill });
+
+  it("lists unsorted categories first, then each block with its monthly total", () => {
+    render(
+      <CategoryList
+        categories={[
+          makeCategory({ id: "a", name: "Supermarket", block: "ESSENTIAL", budgetItems: [item("s", 1_200_000)] }),
+          makeCategory({ id: "b", name: "Education", block: null, budgetItems: [item("e", 350_000)] }),
+          makeCategory({ id: "c", name: "Phone Bill", block: "FIXED", budgetItems: [item("p", 60_000, true)] }),
+        ]}
+      />,
+    );
+    const headers = screen.getAllByRole("listitem").filter((li) => /· \d+ categor/.test(li.textContent ?? ""));
+    expect(headers.map((h) => h.textContent?.split("·")[0])).toEqual(["No block yet", "Fixed", "Essentials"]);
+    expect(screen.getByRole("button", { name: "Choose block" })).toBeInTheDocument();
+  });
+
+  it("filters to one block", async () => {
+    const user = userEvent.setup();
+    render(
+      <CategoryList
+        categories={[
+          makeCategory({ id: "a", name: "Supermarket", block: "ESSENTIAL" }),
+          makeCategory({ id: "c", name: "Phone Bill", block: "FIXED" }),
+        ]}
+      />,
+    );
+    await user.click(screen.getByRole("radio", { name: "Fixed" }));
+    expect(screen.queryByText("Supermarket")).not.toBeInTheDocument();
+    expect(screen.getByText("Phone Bill")).toBeInTheDocument();
+  });
+
+  it("saves the block chosen in the edit dialog", async () => {
+    const user = userEvent.setup();
+    render(<CategoryList categories={[makeCategory({ block: null, budgetItems: [item("x", 350_000)] })]} />);
+    await user.click(screen.getByRole("button", { name: "Choose block" }));
+    const dialog = within(screen.getByRole("dialog"));
+    await user.click(dialog.getByRole("radio", { name: "Essentials" }));
+    await user.click(dialog.getByRole("button", { name: "Save changes" }));
+    expect(updateAppCategoryMock).toHaveBeenCalledWith("cat-1", { name: CATEGORY_NAME, block: "ESSENTIAL" });
   });
 });

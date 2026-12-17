@@ -21,7 +21,7 @@ export default async function CategoriesPage() {
     <div className="mx-auto flex max-w-4xl flex-col gap-6">
       <PageHeader
         title="Categories"
-        description="Each category's budget items set its monthly budget, the same every month."
+        description="Each category belongs to one block. Its budget items set its monthly budget."
         action={<AddCategoryButton />}
       />
       <CategoryList categories={categories} />

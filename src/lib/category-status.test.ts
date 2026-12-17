@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { categoryStatus, groupCategories, isEmptyCategory, meterTone, type CategoryStatusRow } from "./category-status";
+import { bySpend, categoryStatus, isEmptyCategory, meterTone, type CategoryStatusRow } from "./category-status";
 
 function row(o: Partial<CategoryStatusRow>): CategoryStatusRow {
   return { id: o.name ?? "x", name: "X", budgetType: "VARIABLE", spent: 0, budget: 0, control: 0, percentUsed: null, note: null, severity: "OK", ...o };
@@ -28,15 +28,9 @@ describe("meterTone", () => {
 });
 
 describe("grouping", () => {
-  it("splits fixed from variable/mixed and sorts by spend", () => {
-    const g = groupCategories([
-      row({ name: "a", budgetType: "FIXED", spent: 1 }),
-      row({ name: "b", budgetType: "MIXED", spent: 5 }),
-      row({ name: "c", spent: 9 }),
-      row({ name: "d", budgetType: "FIXED", spent: 3 }),
-    ]);
-    expect(g.fixed.map((r) => r.name)).toEqual(["d", "a"]);
-    expect(g.variable.map((r) => r.name)).toEqual(["c", "b"]);
+  it("sorts by spend, then budget", () => {
+    const rows = [row({ name: "a", spent: 1 }), row({ name: "b", spent: 5, budget: 1 }), row({ name: "c", spent: 5, budget: 9 })];
+    expect([...rows].sort(bySpend).map((r) => r.name)).toEqual(["c", "b", "a"]);
   });
   it("treats no-budget, no-spend rows as empty", () => {
     expect(isEmptyCategory({ budget: 0, spent: 0 })).toBe(true);

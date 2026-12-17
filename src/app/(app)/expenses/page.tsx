@@ -11,6 +11,7 @@ import { getAvailableMonths } from "@/lib/queries/expenses";
 import { currentFinancialMonth } from "@/lib/financial-period-utils";
 import { getWalletBalances, type WalletBalancesResult } from "@/lib/queries/wallets";
 import { PageHeader } from "@/components/ds";
+import { parseBlock } from "@/lib/spending-blocks";
 import { AddTransactionButton } from "@/components/expenses/add-transaction-button";
 import { LEDGER_WALLET_COOKIE, resolveLedgerWallet, type WalletChipOption } from "@/lib/expenses-ledger-display";
 
@@ -25,7 +26,8 @@ type Props = {
     walletId?: string;
     type?: string;
     search?: string;
-    groupFilter?: string;
+    block?: string;
+    analysis?: string;
     tagId?: string;
   }>;
 };
@@ -34,9 +36,6 @@ function parseType(value?: string): "expense" | "income" | undefined {
   return value === "expense" || value === "income" ? value : undefined;
 }
 
-function parseGroupFilter(value?: string): "FIXED" | "VARIABLE" | undefined {
-  return value === "FIXED" || value === "VARIABLE" ? value : undefined;
-}
 
 /**
  * Every wallet, account by account in sortOrder — the wallet menu's
@@ -138,7 +137,9 @@ export default async function ExpensesPage({ searchParams }: Props) {
             month={selectedMonth}
             year={selectedYear}
             walletId={walletId}
-            groupFilter={parseGroupFilter(params.groupFilter)}
+            view={params.analysis === "blocks" ? "blocks" : "categories"}
+            block={parseBlock(params.block)}
+            currentParams={params}
             walletOptions={walletOptions}
           />
         </Suspense>

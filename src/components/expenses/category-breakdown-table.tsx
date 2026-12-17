@@ -3,7 +3,8 @@
 import { useState, useTransition } from "react";
 import { getCategoryTransactions, type CategoryTransaction } from "@/lib/actions/expenses";
 import { FormDialog, Meter, Money, SectionHeader, StatusChip } from "@/components/ds";
-import { categoryStatus, groupCategories, isEmptyCategory, meterTone } from "@/lib/category-status";
+import { bySpend, categoryStatus, isEmptyCategory, meterTone } from "@/lib/category-status";
+import { BLOCK_META, groupByBlock, groupLabel, type GroupKey, type SpendingBlock } from "@/lib/spending-blocks";
 import { dateInputValue } from "@/lib/format";
 import { formatDateLabel } from "@/lib/form-format";
 import { cn } from "@/lib/utils";
@@ -18,7 +19,7 @@ function noteOrTagsLabel(note: string | null, tags: TagOption[]): string {
   return "—";
 }
 
-type CategoryRow = CategoryStatusRow;
+type CategoryRow = CategoryStatusRow & { block: SpendingBlock | null };
 
 type Props = {
   categoryBreakdown: CategoryRow[];
@@ -65,7 +66,7 @@ export function CategoryBreakdownTable({ categoryBreakdown, month, year, walletI
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
-// Grouped Fixed / Variable list with subtotals. Rows with no budget and no
+// Grouped by spending block (ADR-082) with subtotals. Rows with no budget and no
 // spend are hidden behind a toggle. One responsive grid row per category
 // (no separate mobile markup): on narrow screens Budget/Left drop out and
 // the meter + status wrap under the name.
@@ -81,7 +82,7 @@ function CategoryBreakdownCard({
   const [showEmpty, setShowEmpty] = useState(false);
   const emptyCount = categoryBreakdown.filter(isEmptyCategory).length;
   const visible = showEmpty ? categoryBreakdown : categoryBreakdown.filter((r) => !isEmptyCategory(r));
-  const { fixed, variable } = groupCategories(visible);
+  const groups = groupByBlock([...visible].sort(bySpend));
 
   return (
     <section aria-label="Spending by category" className="flex flex-col gap-3">
@@ -98,8 +99,9 @@ function CategoryBreakdownCard({
           <span className={HEAD}>Used</span>
           <span className={HEAD}>Status</span>
         </div>
-        <CategoryGroup title="Fixed" rows={fixed} onRowClick={onRowClick} />
-        <CategoryGroup title="Variable" rows={variable} onRowClick={onRowClick} />
+        {groups.map((g) => (
+          <CategoryGroup key={g.key} groupKey={g.key} rows={g.categories} onRowClick={onRowClick} />
+        ))}
         {emptyCount > 0 && (
           <button
             type="button"
@@ -120,12 +122,22 @@ const ROW_GRID =
   "grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1.5 px-5 py-3 xl:grid-cols-[minmax(140px,1.4fr)_repeat(3,minmax(96px,1fr))_minmax(110px,1fr)_120px]";
 const HEAD = "font-heading text-xs font-semibold uppercase tracking-wider text-muted-foreground";
 
+function GroupTitle({ groupKey }: { groupKey: GroupKey }) {
+  const dot = groupKey === "UNSORTED" || groupKey === "OUTSIDE" ? "bg-border" : BLOCK_META[groupKey].dot;
+  return (
+    <span className="flex items-center gap-2 text-sm font-semibold">
+      <span aria-hidden className={cn("size-2 shrink-0 rounded-sm", dot)} />
+      {groupLabel(groupKey).label}
+    </span>
+  );
+}
+
 function CategoryGroup({
-  title,
+  groupKey,
   rows,
   onRowClick,
 }: {
-  title: string;
+  groupKey: GroupKey;
   rows: CategoryRow[];
   onRowClick: (row: CategoryRow) => void;
 }) {
@@ -136,7 +148,7 @@ function CategoryGroup({
   return (
     <>
       <div className={cn(ROW_GRID, "border-t border-border/60 bg-muted/20 py-2.5")}>
-        <span className="text-sm font-semibold">{title}</span>
+        <GroupTitle groupKey={groupKey} />
         <Money value={spent} tone={left < 0 ? "danger" : undefined} className="text-right text-sm font-semibold" />
         <Money value={budget} className="text-right text-sm text-muted-foreground max-xl:hidden" />
         <Money value={left} tone={left < 0 ? "danger" : undefined} className="text-right text-sm text-muted-foreground max-xl:hidden" />

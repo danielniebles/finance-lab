@@ -1,4 +1,5 @@
 import { db } from "@/lib/db";
+import type { SpendingBlock } from "@/generated/prisma";
 import { getFinancialPeriodBounds, financialMonthYear } from "@/lib/financial-period-utils";
 
 export async function getImportBatches() {
@@ -204,6 +205,7 @@ type AnalysisAppCategory = {
   name: string;
   icon: string | null;
   color: string | null;
+  block: SpendingBlock | null;
   budgetItems: BudgetItemShape[];
 };
 
@@ -230,6 +232,7 @@ function buildCategoryBreakdown(
       name: cat.name,
       icon: cat.icon,
       color: cat.color,
+      block: cat.block,
       budgetType,
       fixedBudgetPortion,
       variableBudgetPortion,

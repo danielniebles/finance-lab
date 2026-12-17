@@ -52,6 +52,10 @@ model AppCategory {
   // user-created. getCategories() excludes these from every manual picker;
   // getMonthlyAnalysis/trends exclude them from budget/analysis entirely.
   isTransfer        Boolean            @default(false)
+  // Spending block (ADR-082): Fixed / Essentials / Flexible. Null = not
+  // sorted yet, or not spending at all (Income, Investment). Analysis groups
+  // spend by it; Settings › Categories lists categories under it.
+  block             SpendingBlock?
   mappings          CategoryMapping[]
   budgetItems       BudgetItem[]
   transactions      Transaction[]
@@ -159,6 +163,14 @@ model Transaction {
 enum BudgetType {
   FIXED
   VARIABLE
+}
+
+// Fixed: paid once a month, same amount (bills). Essentials: needed every
+// month, the amount moves. Flexible: optional, card and debit (ADR-082).
+enum SpendingBlock {
+  FIXED
+  ESSENTIAL
+  FLEXIBLE
 }
 
 enum RuleMatchType {

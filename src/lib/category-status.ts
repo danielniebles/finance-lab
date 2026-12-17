@@ -47,11 +47,7 @@ export function isEmptyCategory(row: Pick<CategoryStatusRow, "budget" | "spent">
   return row.budget === 0 && row.spent === 0;
 }
 
-/** Split into Fixed / Variable (Mixed goes with Variable), biggest spend first. */
-export function groupCategories<T extends CategoryStatusRow>(rows: T[]): { fixed: T[]; variable: T[] } {
-  const bySpend = (a: T, b: T) => b.spent - a.spent || b.budget - a.budget;
-  return {
-    fixed: rows.filter((r) => r.budgetType === "FIXED").sort(bySpend),
-    variable: rows.filter((r) => r.budgetType !== "FIXED").sort(bySpend),
-  };
+/** Biggest spend first, then biggest budget. */
+export function bySpend<T extends { spent: number; budget: number }>(a: T, b: T): number {
+  return b.spent - a.spent || b.budget - a.budget;
 }

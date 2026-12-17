@@ -1,36 +1,52 @@
 import Link from "next/link";
 import { ArrowRightIcon, CloseIcon } from "@/lib/icons";
 import { getMonthlyAnalysis } from "@/lib/queries/expenses";
-import { getFinancialPeriodBounds } from "@/lib/financial-period-utils";
+import { appToday, getFinancialPeriodBounds } from "@/lib/financial-period-utils";
 import { periodProgress } from "@/lib/forecast-utils";
 import { buildHomeInsights } from "@/lib/home-insights";
 import { unpaidBills } from "@/lib/bill-display";
-import { getBills } from "@/lib/queries/bills";
+import { getBills, type BillsForMonth } from "@/lib/queries/bills";
+import { getCategoryAverages, getFlexibleNextInputs } from "@/lib/queries/spending-blocks";
+import { cardLandings, ENDING_WINDOW, flexibleNext, periodPlan } from "@/lib/block-plan";
+import { shiftMonth } from "@/lib/period-comparison-utils";
+import { MONTH_NAMES } from "@/lib/format";
+import { PlanHero } from "@/components/expenses/analysis/plan-hero";
+import { FlexibleNextCard } from "@/components/expenses/analysis/flexible-next";
+import { CARD_PAYMENT_CATEGORY } from "@/lib/queries/safe-to-spend";
+import { BLOCK_META, essentialRows, overBudgetIn, periodRangeLabel, splitFlexible, summarizeBlocks, type BlockTotals, type SpendingBlock } from "@/lib/spending-blocks";
+import { Money, SectionHeader } from "@/components/ds";
 import type { WalletOption } from "@/components/shared/wallet-select";
 import { CategoryBreakdownTable } from "@/components/expenses/category-breakdown-table";
 import { AttentionCards } from "@/components/expenses/analysis/attention-cards";
-import { GroupCard } from "@/components/expenses/analysis/group-card";
+import { BlockCard, type BlockDetail } from "@/components/expenses/analysis/block-card";
+import { EssentialsTrend } from "@/components/expenses/analysis/essentials-trend";
 import { SavingsHero } from "@/components/expenses/analysis/savings-hero";
+import { AnalysisViewTabs, type AnalysisView } from "@/components/expenses/analysis/analysis-view-tabs";
+import type { ExpensesSearchParams } from "@/lib/build-expenses-url";
 
-type GroupFilter = "FIXED" | "VARIABLE";
+type Props = {
+  month: number;
+  year: number;
+  walletId?: string;
+  view: AnalysisView;
+  block?: SpendingBlock;
+  walletOptions: WalletOption[];
+  currentParams: ExpensesSearchParams;
+};
 
-type Props = { month: number; year: number; walletId?: string; groupFilter?: GroupFilter; walletOptions: WalletOption[] };
-
-// Same-page filter (not a separate view) — clicking a Fixed/Variable card
-// re-renders this server component with ?groupFilter=FIXED|VARIABLE, which
-// narrows the category table. Preserves view=analysis + month/year/walletId.
-function buildAnalysisUrl(month: number, year: number, walletId?: string, groupFilter?: GroupFilter): string {
+// Categories view (the default): a block card narrows the table to its block
+// (?block=…); clicking it again, or the chip, clears it. Keeps month, year and wallet.
+function buildAnalysisUrl(month: number, year: number, walletId?: string, block?: SpendingBlock): string {
   const params = new URLSearchParams({ view: "analysis", month: String(month), year: String(year) });
   if (walletId) params.set("walletId", walletId);
-  if (groupFilter) params.set("groupFilter", groupFilter);
-  return `/expenses?${params.toString()}#category-breakdown`;
+  if (block) params.set("block", block);
+  return `/expenses?${params.toString()}`;
 }
 
-function GroupFilterChip({ groupFilter, clearHref }: { groupFilter: GroupFilter; clearHref: string }) {
-  const label = groupFilter === "FIXED" ? "Fixed expenses only" : "Variable expenses only";
+function BlockFilterChip({ block, clearHref }: { block: SpendingBlock; clearHref: string }) {
   return (
     <div className="flex w-fit items-center gap-1.5 rounded-full border border-primary/30 bg-primary/10 py-1 pl-3 pr-1.5 text-xs font-medium text-primary">
-      {label}
+      {BLOCK_META[block].label} only
       <Link
         href={clearHref}
         aria-label="Clear filter"
@@ -42,18 +58,8 @@ function GroupFilterChip({ groupFilter, clearHref }: { groupFilter: GroupFilter;
   );
 }
 
-function topBy<T extends { spent: number }>(rows: T[], pick: (r: T) => boolean): T[] {
-  return rows.filter((r) => pick(r) && r.spent > 0).sort((a, b) => b.spent - a.spent).slice(0, 3);
-}
-
 type Analysis = Awaited<ReturnType<typeof getMonthlyAnalysis>>;
 type Row = Analysis["categoryBreakdown"][number];
-
-function filterByGroup(rows: Row[], groupFilter?: GroupFilter): Row[] {
-  if (groupFilter === "FIXED") return rows.filter((c) => c.budgetType === "FIXED");
-  if (groupFilter === "VARIABLE") return rows.filter((c) => c.budgetType !== "FIXED");
-  return rows;
-}
 
 function periodDays(month: number, year: number) {
   const startDay = parseInt(process.env.FINANCIAL_MONTH_START_DAY ?? "1", 10);
@@ -62,51 +68,130 @@ function periodDays(month: number, year: number) {
   return { daysElapsed: progress?.daysElapsed ?? null, daysInPeriod: progress?.daysInPeriod ?? null };
 }
 
-type UrlProps = { month: number; year: number; walletId?: string; groupFilter?: GroupFilter };
+type Loaded = { data: Analysis; bills: BillsForMonth };
 
-function GroupCards({ data, month, year, walletId, groupFilter }: UrlProps & { data: Analysis }) {
+type UrlProps = { month: number; year: number; walletId?: string; block?: SpendingBlock };
+
+const dash = <span className="text-muted-foreground">—</span>;
+
+function fixedDetails(totals: BlockTotals, bills: BillsForMonth): BlockDetail[] {
+  const paid = bills.bills.filter((b) => b.paid).length;
+  const details: BlockDetail[] = [{ label: "Bills paid", value: `${paid} of ${bills.bills.length}` }];
+  if (totals.over > 0) details.push({ label: "Over budget", value: <Money value={totals.over} tone="caution" /> });
+  return details;
+}
+
+function essentialDetails(rows: Row[]): BlockDetail[] {
+  const over = overBudgetIn(rows, "ESSENTIAL");
+  if (over.names.length === 0) return [{ label: "Every category within budget", value: dash }];
+  return [{ label: `Over · ${over.names.join(", ")}`, value: <Money value={over.amount} tone="caution" /> }];
+}
+
+function flexibleDetails(rows: Row[]): BlockDetail[] {
+  const { card, debit, debitCategories } = splitFlexible(rows, CARD_PAYMENT_CATEGORY);
+  return [
+    { label: "Card payments", value: <Money value={card} />, dot: "bg-chart-5" },
+    { label: `Debit · ${debitCategories} ${debitCategories === 1 ? "category" : "categories"}`, value: <Money value={debit} />, dot: "bg-chart-5/50" },
+  ];
+}
+
+function BlockCards({ data, bills, month, year, walletId, block }: UrlProps & Loaded) {
   const rows = data.categoryBreakdown;
-  const unplannedNames = rows.filter((c) => c.severity === "Unplanned" && c.spent > 0).map((c) => c.name);
-  const toggle = (g: GroupFilter) => buildAnalysisUrl(month, year, walletId, groupFilter === g ? undefined : g);
+  const { blocks } = summarizeBlocks(rows);
+  const toggle = (b: SpendingBlock) => buildAnalysisUrl(month, year, walletId, block === b ? undefined : b);
+  const details: Record<SpendingBlock, BlockDetail[]> = {
+    FIXED: fixedDetails(blocks[0], bills),
+    ESSENTIAL: essentialDetails(rows),
+    FLEXIBLE: flexibleDetails(rows),
+  };
   return (
-    <section className="grid gap-4 lg:grid-cols-2">
-      <GroupCard
-        title="Fixed · essential"
-        actual={data.fixedActual}
-        budget={data.fixedBudget}
-        top={topBy(rows, (r) => r.budgetType === "FIXED")}
-        href={toggle("FIXED")}
-        active={groupFilter === "FIXED"}
+    <section aria-label="By block" className="flex flex-col gap-3">
+      <SectionHeader
+        title="By block"
+        trailing={<span className="text-xs text-muted-foreground max-sm:hidden">Click a block to show only its categories</span>}
       />
-      <GroupCard
-        title="Variable · discretionary"
-        actual={data.variableActual}
-        budget={data.variableBudget}
-        top={topBy(rows, (r) => r.budgetType !== "FIXED")}
-        unplanned={data.unplannedSpendTotal > 0 ? { total: data.unplannedSpendTotal, names: unplannedNames } : undefined}
-        href={toggle("VARIABLE")}
-        active={groupFilter === "VARIABLE"}
-      />
+      <div className="grid gap-4 md:grid-cols-3">
+        {blocks.map((t) => (
+          <BlockCard key={t.block} totals={t} details={details[t.block]} href={toggle(t.block)} active={block === t.block} />
+        ))}
+      </div>
     </section>
   );
 }
 
-function CategorySection({ rows, month, year, walletId, groupFilter }: UrlProps & { rows: Row[] }) {
+function CategorySection({ rows, month, year, walletId, block }: UrlProps & { rows: Row[] }) {
   return (
     <div id="category-breakdown" className="flex scroll-mt-4 flex-col gap-2">
-      {groupFilter && <GroupFilterChip groupFilter={groupFilter} clearHref={buildAnalysisUrl(month, year, walletId)} />}
+      {block && <BlockFilterChip block={block} clearHref={buildAnalysisUrl(month, year, walletId)} />}
       <CategoryBreakdownTable
-        categoryBreakdown={filterByGroup(rows, groupFilter)}
+        categoryBreakdown={block ? rows.filter((r) => r.block === block) : rows}
         month={month}
         year={year}
         walletId={walletId}
-        titleSuffix={groupFilter === "FIXED" ? "Fixed" : groupFilter === "VARIABLE" ? "Variable" : undefined}
+        titleSuffix={block ? BLOCK_META[block].label : undefined}
       />
     </div>
   );
 }
 
-export async function AnalysisDashboard({ month, year, walletId, groupFilter, walletOptions }: Props) {
+function CategoriesView({ data, bills, month, year, walletId, block, walletOptions }: UrlProps & Loaded & { walletOptions: WalletOption[] }) {
+  const rows = data.categoryBreakdown;
+  // Pay bills is for the running month only; a past month's unpaid bill is history.
+  const unpaid = bills.open ? unpaidBills(bills.bills) : [];
+  return (
+    <>
+      <SavingsHero
+        savingsRate={data.savingsRate}
+        realSavings={data.realSavings}
+        totalIncome={data.totalIncome}
+        totalExpenses={data.totalExpenses}
+        totalBudget={data.totalBudget}
+        pendingFixed={unpaid.reduce((s, b) => s + b.amount, 0)}
+        {...periodDays(month, year)}
+      />
+      <AttentionCards insights={buildHomeInsights(rows, unpaid)} payBills={{ bills, walletOptions }} />
+      <BlockCards data={data} bills={bills} month={month} year={year} walletId={walletId} block={block} />
+      <CategorySection rows={rows} month={month} year={year} walletId={walletId} block={block} />
+    </>
+  );
+}
+
+// The plan by block (ADR-082): the period's plan, Flexible's next period and
+// Essentials against their recent average.
+async function BlocksView({ data, month, year, walletId }: UrlProps & { data: Analysis }) {
+  const startDay = parseInt(process.env.FINANCIAL_MONTH_START_DAY ?? "1", 10);
+  const [history, nextInputs] = await Promise.all([getCategoryAverages(month, year, walletId), getFlexibleNextInputs(month, year)]);
+  const rows = data.categoryBreakdown;
+  const { blocks, unassigned } = summarizeBlocks(rows);
+  const { daysElapsed, daysInPeriod } = periodDays(month, year);
+  const open = daysElapsed !== null && daysInPeriod !== null;
+  const plan = periodPlan({
+    income: data.totalIncome,
+    spent: data.totalExpenses,
+    budget: data.totalBudget,
+    blocks,
+    outside: unassigned,
+    open,
+  });
+  const next = shiftMonth(month, year, 1);
+  const flexBudget = blocks.find((b) => b.block === "FLEXIBLE")?.budget ?? 0;
+  return (
+    <>
+      <PlanHero plan={plan} daysLeft={open ? daysInPeriod - daysElapsed : null} />
+      <div className="grid items-start gap-4 lg:grid-cols-2">
+        <FlexibleNextCard
+          next={flexibleNext(nextInputs.slots, flexBudget)}
+          month={next.month}
+          endingBy={MONTH_NAMES[shiftMonth(next.month, next.year, ENDING_WINDOW - 1).month - 1]}
+          cards={open ? cardLandings(nextInputs.cards, appToday(), startDay) : []}
+        />
+        <EssentialsTrend rows={essentialRows(rows, history.averages)} rangeLabel={periodRangeLabel(history.from, history.to)} />
+      </div>
+    </>
+  );
+}
+
+export async function AnalysisDashboard({ month, year, walletId, view, block, walletOptions, currentParams }: Props) {
   const [data, bills] = await Promise.all([getMonthlyAnalysis(month, year, walletId), getBills(month, year)]);
 
   if (data.totalIncome === 0 && data.totalExpenses === 0) {
@@ -117,12 +202,12 @@ export async function AnalysisDashboard({ month, year, walletId, groupFilter, wa
     );
   }
 
-  const rows = data.categoryBreakdown;
-  // Pay bills is for the running month only; a past month's unpaid bill is history.
-  const unpaid = bills.open ? unpaidBills(bills.bills) : [];
-
   return (
     <div className="flex flex-col gap-6">
+      <div className="flex justify-end">
+        <AnalysisViewTabs view={view} currentParams={currentParams} />
+      </div>
+
       {/* Legacy: only appears for historical MoneyLover rows whose category isn't mapped. */}
       {data.uncategorizedCount > 0 && (
         <div className="rounded-xl border border-warning/20 bg-warning/10 px-4 py-3 text-sm text-warning">
@@ -133,21 +218,11 @@ export async function AnalysisDashboard({ month, year, walletId, groupFilter, wa
         </div>
       )}
 
-      <SavingsHero
-        savingsRate={data.savingsRate}
-        realSavings={data.realSavings}
-        totalIncome={data.totalIncome}
-        totalExpenses={data.totalExpenses}
-        totalBudget={data.totalBudget}
-        pendingFixed={unpaid.reduce((s, b) => s + b.amount, 0)}
-        {...periodDays(month, year)}
-      />
-
-      <AttentionCards insights={buildHomeInsights(rows, unpaid)} payBills={{ bills, walletOptions }} />
-
-      <GroupCards data={data} month={month} year={year} walletId={walletId} groupFilter={groupFilter} />
-
-      <CategorySection rows={rows} month={month} year={year} walletId={walletId} groupFilter={groupFilter} />
+      {view === "blocks" ? (
+        <BlocksView data={data} month={month} year={year} walletId={walletId} />
+      ) : (
+        <CategoriesView data={data} bills={bills} month={month} year={year} walletId={walletId} block={block} walletOptions={walletOptions} />
+      )}
 
       <Link
         href={`/expenses?view=ledger&month=${month}&year=${year}`}

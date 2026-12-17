@@ -1,21 +1,26 @@
 "use server";
 
 import { db } from "@/lib/db";
-import { BudgetType } from "@/generated/prisma";
+import { BudgetType, type SpendingBlock } from "@/generated/prisma";
+import { DEFAULT_BLOCK, parseBlock } from "@/lib/spending-blocks";
 import { revalidatePath } from "next/cache";
 import { CATEGORY_ICON_KEYS, CATEGORY_COLOR_KEYS } from "@/lib/category-keys";
 import { categoryDeleteBlocker } from "@/lib/settings-forms";
 
 const CATEGORIES_PATH = "/settings/categories";
 
-export async function createAppCategory(data: { name: string }) {
-  await db.appCategory.create({ data });
+// The block is validated against the enum here: the dialog sends a string.
+export async function createAppCategory(data: { name: string; block?: SpendingBlock }) {
+  await db.appCategory.create({ data: { name: data.name, block: parseBlock(data.block) ?? DEFAULT_BLOCK } });
   revalidatePath(CATEGORIES_PATH);
+  revalidatePath("/expenses");
 }
 
-export async function updateAppCategory(id: string, data: { name: string }) {
-  await db.appCategory.update({ where: { id }, data });
+export async function updateAppCategory(id: string, data: { name: string; block?: SpendingBlock }) {
+  const block = parseBlock(data.block);
+  await db.appCategory.update({ where: { id }, data: { name: data.name, ...(block ? { block } : {}) } });
   revalidatePath(CATEGORIES_PATH);
+  revalidatePath("/expenses");
 }
 
 // Closed key lists for AppCategory.icon/color (Category icon & color picker).
