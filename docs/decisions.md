@@ -794,3 +794,12 @@ Two supporting changes. `tool_choice: {type:"any"}` on the **first** model call 
 - **Installments order.** Whose · month · privacy · Add installment.
 
 **Why:** Chips took a row of their own, hid wallets under "N more" and put "Opens on" on its own; the header already held scope (the month), so the wallet belongs beside it. The old Today button appeared after the next chevron and pushed the row. Mocked first on the canvas (row "Page header · wallet filter + one control order").
+
+## ADR-080 — Undo a recurring expense's latest Pay or Skip
+
+**Decision:** The recurring expense detail shows its latest payment ("Last paid" / "Skipped", the due date it was for) with Undo, confirmed in the footer like Skip cycle. `undoRecurringPayment(id, paymentId)` deletes that `RecurringExpensePayment`, deletes its vault withdrawal if any (`deleteMany`: it may already be gone from the vault ledger; its `VaultEarmark`s cascade, so the money is back in the expense's envelope, ADR-072) and sets `nextDueDate` back to the payment's `dueDate`, in one transaction.
+- Only the latest payment, one at a time; the action refuses if `paymentId` is no longer the latest (stale dialog).
+- A Skip (0 payment) or a payment not made from the vault only moves the date.
+- Due dates in the dialog are read as UTC days (they are stored at UTC midnight; Bogotá read them as the day before).
+
+**Why:** A wrong Pay or Skip left the due date a cycle ahead and the withdrawal to be found by hand; payments were written but never shown. Mocked first on the canvas (row "Vaults · Recurring · undo the last payment").

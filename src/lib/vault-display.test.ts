@@ -4,6 +4,7 @@ import type { RecurringExpenseRow } from "@/lib/queries/recurring";
 import {
   coveragePlace,
   deadlinePlan,
+  lastPaymentCopy,
   daysUntil,
   needsMoney,
   nextDueByVault,
@@ -125,5 +126,26 @@ describe("coveragePlace", () => {
 
   it("is 0 of 0 without a vault", () => {
     expect(coveragePlace([skin], { ...skin, fundingVaultId: null })).toEqual({ place: 0, of: 0 });
+  });
+});
+
+describe("lastPaymentCopy", () => {
+  const paid = { id: "p1", amount: 980_000, dueDate: new Date(2026, 11, 3), paidAt: new Date(2026, 11, 3), fromVault: true };
+
+  it("undoes a vault payment back into the envelope", () => {
+    expect(lastPaymentCopy(paid, true)).toEqual({ title: "Last paid", action: "Undo payment", refund: "vault" });
+  });
+
+  it("moves no money for a payment made outside the vault", () => {
+    expect(lastPaymentCopy({ ...paid, fromVault: false }, true).refund).toBe("outside");
+    expect(lastPaymentCopy(paid, false).refund).toBe("outside");
+  });
+
+  it("reads a 0 payment as a skip", () => {
+    expect(lastPaymentCopy({ ...paid, amount: 0, fromVault: false }, true)).toEqual({
+      title: "Skipped",
+      action: "Undo skip",
+      refund: "none",
+    });
   });
 });

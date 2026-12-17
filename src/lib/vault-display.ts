@@ -2,7 +2,7 @@
 // imports), so the urgency ordering and "next due" lookup are unit-testable.
 
 import type { VaultWithMetrics } from "@/lib/queries/vaults";
-import type { RecurringExpenseRow } from "@/lib/queries/recurring";
+import type { LastRecurringPayment, RecurringExpenseRow } from "@/lib/queries/recurring";
 import { monthsLeft, type VaultPeriod, type VaultStatus } from "@/lib/vault-utils";
 import { compareCoverage } from "@/lib/vault-allocation";
 
@@ -115,4 +115,18 @@ export function vaultSiblings(items: RecurringExpenseRow[], item: RecurringExpen
 export function coveragePlace(items: RecurringExpenseRow[], item: RecurringExpenseRow): { place: number; of: number } {
   const siblings = [...vaultSiblings(items, item)].sort(compareCoverage);
   return { place: siblings.findIndex((i) => i.id === item.id) + 1, of: siblings.length };
+}
+
+/**
+ * Words for an expense's latest Pay / Skip and for undoing it. A skip is a
+ * 0 payment. `refund`: what Undo gives back — "vault" (the amount returns to
+ * its envelope; the component renders it with <Money>), "none" for a skip,
+ * "outside" when it wasn't paid from a vault.
+ */
+export function lastPaymentCopy(
+  p: LastRecurringPayment,
+  hasVault: boolean,
+): { title: string; action: string; refund: "vault" | "none" | "outside" } {
+  if (p.amount === 0) return { title: "Skipped", action: "Undo skip", refund: "none" };
+  return { title: "Last paid", action: "Undo payment", refund: p.fromVault && hasVault ? "vault" : "outside" };
 }

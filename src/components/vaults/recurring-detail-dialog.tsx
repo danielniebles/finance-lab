@@ -3,16 +3,24 @@
 import { useState, useTransition } from "react";
 import { ArrowDownIcon, ArrowUpIcon } from "@/lib/icons";
 import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 import { FormDialog, FormFooter, Money, ReadingGrid, StatusChip } from "@/components/ds";
-import { moveRecurringPriority, skipRecurringCycle } from "@/lib/actions/recurring";
+import { moveRecurringPriority, skipRecurringCycle, undoRecurringPayment } from "@/lib/actions/recurring";
 import { TONE_CLASSES, toneForRecurringStatus } from "@/lib/status";
-import { cadenceLabel, coveragePlace } from "@/lib/vault-display";
+import { cadenceLabel, coveragePlace, lastPaymentCopy } from "@/lib/vault-display";
 import { rollCycle } from "@/lib/recurring-utils";
 import { CoverageCell, statusLabel } from "./recurring-coverage";
-import type { RecurringExpenseRow } from "@/lib/queries/recurring";
+import type { LastRecurringPayment, RecurringExpenseRow } from "@/lib/queries/recurring";
 
+type Confirming = "skip" | "undo" | null;
+
+function shortDate(d: Date): string {
+  return new Date(d).toLocaleDateString("en-US", { month: "short", day: "numeric" });
+}
+
+/** Due dates are stored at UTC midnight: read the UTC day, or Bogotá shows the day before. */
 function dueLabel(d: Date): string {
-  return new Date(d).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
+  return new Date(d).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
 }
 
 /**
@@ -34,7 +42,7 @@ export function RecurringDetailDialog({
 }) {
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
-  const [confirmingSkip, setConfirmingSkip] = useState(false);
+  const [confirming, setConfirming] = useState<Confirming>(null);
 
   // Reset per opened expense.
   const [lastId, setLastId] = useState<string | null>(null);
@@ -42,7 +50,7 @@ export function RecurringDetailDialog({
   if (id !== lastId) {
     setLastId(id);
     setError(null);
-    setConfirmingSkip(false);
+    setConfirming(null);
   }
 
   function run(action: () => Promise<unknown>, after?: () => void) {
@@ -59,16 +67,20 @@ export function RecurringDetailDialog({
 
   if (!expense) return null;
   const place = coveragePlace(items, expense);
+  const lastLine = (boxed: boolean) => (
+    <LastPaymentLine expense={expense} boxed={boxed} confirming={confirming} pending={pending} onUndo={() => setConfirming("undo")} />
+  );
   const errorHint = error ? <span className={TONE_CLASSES.danger.text}>{error}</span> : undefined;
 
   const footer = (
     <DetailFooter
       expense={expense}
-      confirmingSkip={confirmingSkip}
-      setConfirmingSkip={setConfirmingSkip}
+      confirming={confirming}
+      setConfirming={setConfirming}
       pending={pending}
       errorHint={errorHint}
       onSkip={() => run(() => skipRecurringCycle(expense.id), onClose)}
+      onUndo={(paymentId) => run(() => undoRecurringPayment(expense.id, paymentId), () => setConfirming(null))}
       onPay={() => onPay(expense)}
       onEdit={() => onEdit(expense)}
     />
@@ -88,7 +100,7 @@ export function RecurringDetailDialog({
       <ReadingGrid
         items={[
           { label: "Total", value: <Money value={expense.estimatedAmount} /> },
-          { label: "Next due", value: dueLabel(expense.nextDueDate) },
+          { label: "Next due", value: dueLabel(nextDueShown(expense, confirming)) },
           {
             label: "Set aside",
             value: (
@@ -114,8 +126,10 @@ export function RecurringDetailDialog({
               onMove={(direction) => run(() => moveRecurringPriority(expense.id, direction))}
             />
           )}
+          {lastLine(false)}
         </div>
       )}
+      {!expense.fundingVaultId && lastLine(true)}
     </FormDialog>
   );
 }
@@ -123,28 +137,42 @@ export function RecurringDetailDialog({
 
 function DetailFooter({
   expense,
-  confirmingSkip,
-  setConfirmingSkip,
+  confirming,
+  setConfirming,
   pending,
   errorHint,
   onSkip,
+  onUndo,
   onPay,
   onEdit,
 }: {
   expense: RecurringExpenseRow;
-  confirmingSkip: boolean;
-  setConfirmingSkip: (v: boolean) => void;
+  confirming: Confirming;
+  setConfirming: (v: Confirming) => void;
   pending: boolean;
   errorHint: React.ReactNode;
   onSkip: () => void;
+  onUndo: (paymentId: string) => void;
   onPay: () => void;
   onEdit: () => void;
 }) {
-  if (confirmingSkip) {
+  if (confirming === "undo" && expense.lastPayment) {
+    return (
+      <UndoFooter
+        payment={expense.lastPayment}
+        vaultName={expense.fundingVaultName}
+        pending={pending}
+        errorHint={errorHint}
+        onCancel={() => setConfirming(null)}
+        onUndo={onUndo}
+      />
+    );
+  }
+  if (confirming === "skip") {
     const next = rollCycle(new Date(expense.nextDueDate), expense.cadenceMonths);
     return (
       <FormFooter hint={errorHint ?? `Moves it to ${dueLabel(next)} without a payment. Its envelope keeps what it holds.`}>
-        <Button type="button" variant="outline" onClick={() => setConfirmingSkip(false)} disabled={pending}>
+        <Button type="button" variant="outline" onClick={() => setConfirming(null)} disabled={pending}>
           Cancel
         </Button>
         <Button type="button" disabled={pending} onClick={onSkip}>
@@ -158,7 +186,7 @@ function DetailFooter({
       <Button type="button" variant="ghost" className="sm:mr-auto" onClick={onEdit} disabled={pending}>
         Edit
       </Button>
-      <Button type="button" variant="outline" onClick={() => setConfirmingSkip(true)} disabled={pending}>
+      <Button type="button" variant="outline" onClick={() => setConfirming("skip")} disabled={pending}>
         Skip cycle
       </Button>
       <Button type="button" onClick={onPay} disabled={pending}>
@@ -208,5 +236,103 @@ function PriorityControls({
         </Button>
       </span>
     </div>
+  );
+}
+
+/** While confirming Undo, the due date it goes back to. */
+function nextDueShown(expense: RecurringExpenseRow, confirming: Confirming): Date {
+  return confirming === "undo" && expense.lastPayment ? expense.lastPayment.dueDate : expense.nextDueDate;
+}
+
+/**
+ * The latest Pay or Skip, with Undo (only that one can be taken back).
+ * `boxed` when it stands alone (an expense with no funding vault).
+ */
+function LastPaymentLine({
+  expense,
+  boxed,
+  confirming,
+  pending,
+  onUndo,
+}: {
+  expense: RecurringExpenseRow;
+  boxed: boolean;
+  confirming: Confirming;
+  pending: boolean;
+  onUndo: () => void;
+}) {
+  const payment = expense.lastPayment;
+  if (!payment) return null;
+  const vaultName = expense.fundingVaultName;
+  const dimmed = confirming === "undo";
+  const copy = lastPaymentCopy(payment, !!vaultName);
+  const fromVault = payment.fromVault && vaultName ? ` · from ${vaultName}` : "";
+  return (
+    <div
+      className={cn(
+        "flex items-center justify-between gap-3 border-t border-border/60 pt-3",
+        boxed && "rounded-xl border p-4",
+        dimmed && "opacity-55",
+      )}
+    >
+      <span className="flex min-w-0 flex-col text-sm">
+        <span>
+          {copy.title}{" "}
+          {payment.amount > 0 && <Money value={payment.amount} className="font-semibold" />}
+          <span className="text-muted-foreground">
+            {payment.amount > 0 ? " · " : ""}
+            {shortDate(payment.paidAt)}
+            {fromVault}
+          </span>
+        </span>
+        <span className="text-xs text-muted-foreground">For the {dueLabel(payment.dueDate)} due date</span>
+      </span>
+      {!dimmed && (
+        <Button type="button" variant="outline" size="sm" disabled={pending || confirming !== null} onClick={onUndo}>
+          Undo
+        </Button>
+      )}
+    </div>
+  );
+}
+
+/** Confirms Undo: where the due date goes back to and what money returns. */
+function UndoFooter({
+  payment,
+  vaultName,
+  pending,
+  errorHint,
+  onCancel,
+  onUndo,
+}: {
+  payment: LastRecurringPayment;
+  vaultName: string | null;
+  pending: boolean;
+  errorHint: React.ReactNode;
+  onCancel: () => void;
+  onUndo: (paymentId: string) => void;
+}) {
+  const copy = lastPaymentCopy(payment, !!vaultName);
+  const hint = (
+    <>
+      Back to due {dueLabel(payment.dueDate)}.{" "}
+      {copy.refund === "vault" && (
+        <>
+          <Money value={payment.amount} /> returns to its envelope in {vaultName}.
+        </>
+      )}
+      {copy.refund === "none" && "No money moved."}
+      {copy.refund === "outside" && "It wasn't paid from a vault, so no money moves."}
+    </>
+  );
+  return (
+    <FormFooter hint={errorHint ?? hint}>
+      <Button type="button" variant="outline" onClick={onCancel} disabled={pending}>
+        Cancel
+      </Button>
+      <Button type="button" disabled={pending} onClick={() => onUndo(payment.id)}>
+        {pending ? "Undoing…" : copy.action}
+      </Button>
+    </FormFooter>
   );
 }

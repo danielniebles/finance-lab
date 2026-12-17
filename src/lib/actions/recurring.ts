@@ -224,3 +224,29 @@ export async function payRecurringExpense(
 
   revalidatePaths();
 }
+
+/**
+ * Takes back an expense's latest Pay or Skip: deletes the payment and its
+ * vault withdrawal (its earmarks go with it, so the money is back in the
+ * envelope) and puts the due date back to the one it was for. `paymentId`
+ * must still be the latest, so a stale dialog can't undo an older one.
+ */
+export async function undoRecurringPayment(id: string, paymentId: string) {
+  await db.$transaction(async (tx) => {
+    const last = await tx.recurringExpensePayment.findFirst({
+      where: { recurringExpenseId: id },
+      orderBy: { paidAt: "desc" },
+    });
+    if (!last || last.id !== paymentId) {
+      throw new Error("Only the latest payment can be undone. Reopen the expense and try again.");
+    }
+    await tx.recurringExpensePayment.delete({ where: { id: last.id } });
+    if (last.vaultEntryId) {
+      // deleteMany: the withdrawal may already be gone from the vault ledger.
+      await tx.vaultEntry.deleteMany({ where: { id: last.vaultEntryId } });
+    }
+    await tx.recurringExpense.update({ where: { id }, data: { nextDueDate: last.dueDate } });
+  });
+
+  revalidatePaths();
+}

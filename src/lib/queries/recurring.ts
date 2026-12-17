@@ -32,9 +32,28 @@ export type RecurringExpenseRow = {
   setAsideThisMonth: number;
   dueThisMonth: boolean;
   status: "Funded" | "Underfunded" | "DueSoon" | "Overdue";
+  /** The latest Pay or Skip (amount 0), the one Undo takes back; null before the first. */
+  lastPayment: LastRecurringPayment | null;
+};
+
+export type LastRecurringPayment = {
+  id: string;
+  amount: number;
+  /** The due date it was for: Undo puts nextDueDate back here. */
+  dueDate: Date;
+  paidAt: Date;
+  /** Paid out of the funding vault (a withdrawal Undo deletes). */
+  fromVault: boolean;
 };
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
+
+function toLastPayment(
+  p: { id: string; amount: number; dueDate: Date; paidAt: Date; vaultEntryId: string | null } | undefined,
+): LastRecurringPayment | null {
+  if (!p) return null;
+  return { id: p.id, amount: p.amount, dueDate: p.dueDate, paidAt: p.paidAt, fromVault: !!p.vaultEntryId };
+}
 
 function isOverdue(nextDueDate: Date, month: number, year: number, startDay: number): boolean {
   const { month: dMonth, year: dYear } = financialMonthYear(nextDueDate, startDay);
@@ -80,6 +99,11 @@ export async function getRecurringExpenses(
       fundingVault: { select: { id: true, name: true, entries: { select: { amount: true } } } },
       appCategory: { select: { name: true } },
       earmarks: { select: { amount: true, vaultEntry: { select: { vaultId: true, date: true } } } },
+      payments: {
+        orderBy: { paidAt: "desc" },
+        take: 1,
+        select: { id: true, amount: true, dueDate: true, paidAt: true, vaultEntryId: true },
+      },
     },
   });
 
@@ -124,6 +148,7 @@ export async function getRecurringExpenses(
       setAsideThisMonth: line.setAside,
       dueThisMonth: dueInMonth,
       status,
+      lastPayment: toLastPayment(r.payments[0]),
     };
   });
 
