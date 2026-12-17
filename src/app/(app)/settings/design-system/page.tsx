@@ -5,10 +5,11 @@ import { ColorDot, ListRow, Meter, Money, ReadingGrid, SectionHeader, StatCard, 
 import { SAVINGS_RATE_TARGET, TONE_CLASSES, type Tone } from "@/lib/status";
 import { cn } from "@/lib/utils";
 import { FormsShowcase } from "./forms-showcase";
+import { MotionShowcase } from "./motion-showcase";
 
 // Living reference for the design system: every token and ds/ component in
-// every state. Toggle light/dark from the sidebar (and THEME_FAMILY=signal
-// for the Signal skin) to check a change across all four themes.
+// every state. Switch theme and family in Settings › Appearance to check a
+// change across all six themes.
 // Dev-only — it ships no user data and isn't linked from the nav.
 
 const TONES: Tone[] = ["positive", "caution", "danger", "unplanned", "info", "neutral"];
@@ -123,6 +124,8 @@ export default function DesignSystemPage() {
           />
         </div>
       </section>
+
+      <MotionShowcase />
 
       <section className="space-y-4">
         <SectionHeader title="List rows" href="/vaults" linkLabel="Vaults" />

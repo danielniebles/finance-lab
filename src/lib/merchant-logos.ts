@@ -5,7 +5,10 @@
 //
 // Matching is on the lowercased note, first rule wins, so a more specific
 // name goes before one it contains ("apple tv" before "apple"). Merchants
-// with no logo available (Amazon, Rappi, Mercado Libre…) keep the category icon.
+// with no logo in Simple Icons (checked 16.41.0: Amazon, Rappi, Mercado Libre,
+// Google Workspace, Disney/Disney+) keep the category icon. Mercado Pago has
+// one but is left out on purpose: it is the payment rail in most notes
+// ("Mercado Pago Laika", "Disney+ - Mercadopago"), not the merchant.
 
 import type { MERCHANT_LOGO_PATHS } from "@/lib/icon-paths";
 

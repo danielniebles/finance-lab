@@ -1,5 +1,6 @@
 "use client";
 
+import { IncomeSplitIcon } from "@/lib/icons";
 import { useState, useTransition } from "react";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -157,6 +158,16 @@ function approveInput(occurrence: IncomeOccurrence, schedule: IncomeScheduleRow,
   };
 }
 
+/** Approve split carries the Income split glyph; plain Mark received when there are no rules. */
+function ApproveButton({ split, disabled }: { split: boolean; disabled: boolean }) {
+  return (
+    <Button type="submit" disabled={disabled}>
+      {split && <IncomeSplitIcon aria-hidden="true" />}
+      {split ? "Approve split" : "Mark received"}
+    </Button>
+  );
+}
+
 /** "Split your prima": confirm what landed and approve the moves (ADR-069). Nothing moves before Approve. */
 export function ApproveDialog({
   open,
@@ -216,9 +227,7 @@ export function ApproveDialog({
           <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
             Not now
           </Button>
-          <Button type="submit" disabled={pending}>
-            {hasRules ? "Approve split" : "Mark received"}
-          </Button>
+          <ApproveButton split={hasRules} disabled={pending} />
         </FormFooter>
       }
     >

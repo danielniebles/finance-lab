@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { ChevronRightIcon } from "@/lib/icons";
+import { ChevronRightIcon, IncomeSplitIcon } from "@/lib/icons";
 import { Button } from "@/components/ui/button";
 import { HeaderAction, Money, PageHeader, SectionHeader, StatusChip } from "@/components/ds";
 import { skipIncome, stopIncome } from "@/lib/actions/income";
@@ -51,7 +51,10 @@ function LandedCard({ o, s, onReview }: { o: IncomeOccurrence; s: IncomeSchedule
       </p>
       <SplitBar percents={s.rules.map((r) => r.percent)} />
       <div className="flex flex-wrap gap-2 max-sm:[&>*]:h-11 max-sm:[&>*]:flex-1">
-        <Button onClick={onReview}>Review split</Button>
+        <Button onClick={onReview}>
+          <IncomeSplitIcon aria-hidden="true" />
+          Review split
+        </Button>
       </div>
     </section>
   );

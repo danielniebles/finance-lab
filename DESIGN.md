@@ -221,6 +221,8 @@ Left-anchored collapsible sidebar. Sidebar background is Slate Sidebar (`oklch(0
 - **Nav items:** Icon + label, `text-sm`. Default: transparent, Medium Contrast text. Hover: Slate Raised at 50% opacity, foreground text. Active: Slate Raised, Signal Teal text — active state is color only, no indicator strip.
 - **Section labels:** `text-xs uppercase tracking-wider text-muted-foreground` (Section Label scale). Grouped items sit under them.
 - **Collapsible sub-items:** Indented, `text-xs`. Same hover/active pattern.
+- **Icons are 20px open and collapsed** (the collapsed rail keeps them at 20px inside its 32px buttons). The footer's Light/Dark mode toggle is a nav item like the others, with a tooltip when collapsed.
+- **Rail from lg (1024px) only.** Below lg the shell is the phone one on tablets too: no rail, the bottom nav and "+" button, and the sidebar opens as a sheet from "More" (`useIsMobile`, `MOBILE_BREAKPOINT = 1024`). Shell classes use `lg:`, never `md:`, so the CSS and the hook agree.
 
 ### StatCard (Signature Component)
 
@@ -317,11 +319,12 @@ Domain states never pick classes themselves. Map the state to a `Tone` (`positiv
 | `ListRow` | Icon tile + title/subtitle + trailing rows (vaults, installments, debtors) |
 | `ReadingGrid` | Label + amount readings that wrap instead of overflowing with long COP values |
 | `ColorDot` | Dot in a user-chosen colour (account, card); muted token when there's none |
+| `Masked` | Privacy masking: `MASK` ("•••", from `ds/mask.ts`) while `masked`, the children otherwise; fades the new state in on toggle. See "Privacy mode" below. |
 
 ### Icons: `lib/icons.ts`
 
 - **Set: Phosphor** (ADR-076; replaces Lucide). **Regular** weight everywhere; **Fill** only for the current or selected state (active sidebar item, current bottom-nav tab). **Bold** only for a glyph on a coloured fill (the colour-swatch check). No other weights.
-- **Sizes:** 16px inline (buttons, rows, `size-4`), 14px in chips, 22–24px in the phone bottom nav and the "+" button. **In a tile** (a coloured square behind the icon) the icon is about 60% of the tile: 22px in a 36px tile (`size-9` → `size-5.5`), 20px in 32px, 18px in 28px. Smaller reads blurry: Phosphor regular's stroke is 1/16 of the icon, so below ~20px it lands on fractions of a pixel. Colour is `currentColor`; tone comes from the parent (`TONE_CLASSES`, `text-muted-foreground`), never a colour on the icon itself.
+- **Sizes:** 16px inline (buttons, rows, `size-4`), 14px in chips, 20px in the sidebar (open and collapsed), 22–24px in the phone bottom nav and the "+" button. **In a tile** (a coloured square behind the icon) the icon is about 60% of the tile: 22px in a 36px tile (`size-9` → `size-5.5`), 20px in 32px, 18px in 28px. Smaller reads blurry: Phosphor regular's stroke is 1/16 of the icon, so below ~20px it lands on fractions of a pixel. Colour is `currentColor`; tone comes from the parent (`TONE_CLASSES`, `text-muted-foreground`), never a colour on the icon itself.
 - **Metaphors:** one icon per concept, reused (one delete, one transfer, one "more"). Avoid stock AI/fintech clichés (sparkles, magic wands, rockets, generic dashboards) for new concepts; when no glyph fits a domain concept, propose a custom one drawn to Phosphor regular's grid and weight instead of a near miss.
 - Import icons only from `@/lib/icons`, by semantic name: the role where there is one (`AddIcon`, `DeleteIcon`, `VaultIcon`, `TransferIcon`), the object otherwise (category icons, chevrons, arrows). It is the only module that imports the icon library; ESLint `no-restricted-imports` fails anywhere else, `components/ui` included.
 - Need a new icon? Add an export there under a semantic name, reusing an existing one when the meaning is the same (one delete icon, one transfer icon).
@@ -329,6 +332,29 @@ Domain states never pick classes themselves. Map the state to a `Tone` (`positiv
 - **Own glyphs** (Installments, Advisor, Income split, Subscription) are drawn on Phosphor's 256 grid with a 16-unit round stroke, path data in `lib/icon-paths.ts`, and take the same props as a Phosphor icon. A new one is drawn the same way and audited at 16px against its Phosphor neighbours before it goes in.
 - **Category icons:** one per kind of category; two unrelated categories never share an icon, and a category should not end on the Tag fallback. Add the key, the registry entry and a name rule, ordered before any rule whose keyword the name also contains.
 - **Merchant logos** (`lib/merchant-logos.ts`, `MERCHANT_ICONS`) replace the category icon on a ledger row whose note names the merchant. Always in the row's category colour, never brand colours.
+
+### Motion
+
+The app moves little, and only to explain a change: something moved to a new place, a value changed, something appeared. No decorative motion, no entrance animations on page load, no bounce on data.
+
+| Token (Tailwind) | Curve | Use |
+|---|---|---|
+| `ease-spring` | Spring k260/c24, ~480ms, ~3% overshoot | Something that moves to a new place: the `SegmentedControl` thumb. |
+| `ease-glide` | Spring k400/c40, ~430ms, no overshoot | Values that must never read past their target: `Meter` fills (`duration-500`), fades (`Masked`, `duration-300`). |
+
+- Both are CSS `linear()` samples of a spring, defined once in a plain `@theme {}` block in `globals.css` (not `@theme inline`, which `theme-tokens.test.ts` requires in every theme block). Same in every theme.
+- Never `transition-all` on layout, never `linear` or the generic `ease` for anything physical. Hover/colour changes keep Tailwind's default `transition-colors`.
+- **Reduced motion:** `prefers-reduced-motion: reduce` sets every animation and transition to 0.01ms in `globals.css` (`@layer base`). Spinners (`.animate-spin`) keep turning: they mean "still working".
+- Measure the DOM in `useLayoutEffect` and write styles there (the SegmentedControl thumb); no state per frame. Guard `ResizeObserver` (jsdom has none).
+
+### Privacy mode
+
+Privacy mode (`PrivacyToggle`) hides amounts without moving anything: the layout is the same with it on or off.
+
+- Amounts: `<Masked masked>` around the `<Money>` (or `Money` inside a component that takes `masked`).
+- Bars: `Meter masked` keeps the grey track and drops the fill; composition bars keep the track only.
+- Chips and percentages stay and are masked (a liquidity chip turns `neutral` with "•••"), instead of `{!masked && …}`, which removes the element and makes the card jump.
+- Rows can't be opened while masked (no edit dialog), so nothing hidden can be read from a form.
 
 ### Page actions
 
@@ -361,7 +387,7 @@ Every modal form is built from these; no hand-rolled label or dialog styles.
 
 Labels are sentence case; uppercase is only for group headings. Primary actions are named for what they do ("Add expense", "Create expense", "Save changes").
 
-Reference page: `/settings/design-system` (dev only) renders every token and component. Check it in light and dark, and with `THEME_FAMILY=signal`, after any token change.
+Reference page: `/settings/design-system` (dev only) renders every token and component, motion and privacy masking included. Check it in all six themes (Settings › Appearance) after any token change.
 
 ### Rules
 

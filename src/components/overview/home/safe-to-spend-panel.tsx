@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { SafeToSpendIcon } from "@/lib/icons";
 import { PayBills } from "@/components/bills/pay-bills";
 import { Money, StatusChip } from "@/components/ds";
 import type { WalletOption } from "@/components/shared/wallet-select";
@@ -323,10 +324,20 @@ function Breakdown({
   );
 }
 
+/** The card's label; the gauge marks the reading (DESIGN.md §7 "Icons"). */
+function SafeToSpendTitle() {
+  return (
+    <h2 className="flex items-center gap-1.5 text-sm font-medium text-muted-foreground">
+      <SafeToSpendIcon className="size-4 shrink-0" aria-hidden="true" />
+      Safe to spend until payday
+    </h2>
+  );
+}
+
 function SetupPrompt() {
   return (
     <Panel className="flex flex-col gap-2">
-      <h2 className="text-sm font-medium text-muted-foreground">Safe to spend until payday</h2>
+      <SafeToSpendTitle />
       <p className="text-sm text-muted-foreground">
         Mark your day-to-day wallets as Spending in{" "}
         <Link href="/settings/wallets" className="text-primary hover:underline">
@@ -348,7 +359,7 @@ export function SafeToSpendPanel({ data, payBills }: { data: SafeToSpendResult; 
     <Panel className="grid gap-x-10 gap-y-5 md:grid-cols-2">
       <div className="flex min-w-0 flex-col gap-4">
         <div className="flex items-center justify-between gap-3">
-          <h2 className="text-sm font-medium text-muted-foreground">Safe to spend until payday</h2>
+          <SafeToSpendTitle />
           <StatusChip tone={status.tone}>{status.label}</StatusChip>
         </div>
         <div className="flex flex-wrap items-baseline gap-x-3.5 gap-y-1.5">

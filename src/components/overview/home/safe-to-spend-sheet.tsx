@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronRightIcon } from "@/lib/icons";
+import { ChevronRightIcon, SafeToSpendIcon } from "@/lib/icons";
 import Link from "next/link";
 import { useState } from "react";
 import { PayBills } from "@/components/bills/pay-bills";
@@ -35,7 +35,10 @@ export function SafeToSpendSheet({
         <SheetContent side="bottom" className="top-24 gap-0 rounded-t-3xl bg-card p-0">
           <div aria-hidden="true" className="mx-auto mt-2.5 h-1 w-10 rounded-full bg-border" />
           <SheetHeader className="px-5 pt-3 pb-2">
-            <SheetTitle className="font-heading text-lg font-semibold">How it&apos;s worked out</SheetTitle>
+            <SheetTitle className="flex items-center gap-2 font-heading text-lg font-semibold">
+              <SafeToSpendIcon className="size-5 shrink-0 text-muted-foreground" aria-hidden="true" />
+              How it&apos;s worked out
+            </SheetTitle>
             <SheetDescription>Until payday · {period}</SheetDescription>
           </SheetHeader>
           <div className="min-h-0 flex-1 overflow-y-auto px-5 pb-4">{children}</div>

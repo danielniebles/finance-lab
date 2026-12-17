@@ -27,5 +27,8 @@ describe("merchantForNote", () => {
     expect(merchantForNote("  ")).toBeNull();
     expect(merchantForNote("Rappi Pro")).toBeNull();
     expect(merchantForNote("Amazon Prime")).toBeNull();
+    // Mercado Pago is how it was paid, not who: the row keeps its category icon.
+    expect(merchantForNote("Mercado Pago Laika")).toBeNull();
+    expect(merchantForNote("Disney+ - Mercadopago")).toBeNull();
   });
 });
