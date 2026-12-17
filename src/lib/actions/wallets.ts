@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { db } from "@/lib/db";
 import { walletDeleteBlocker } from "@/lib/wallet-settings-display";
+import { appTodayStored } from "@/lib/financial-period-utils";
 
 // Wallet balances and flags show on Home, Savings & Loans and the ledger's
 // wallet filter, not only on the settings screen.
@@ -58,7 +59,7 @@ export async function createWallet(accountId: string, input: WalletInput): Promi
           ...fields,
           sortOrder: (last?.sortOrder ?? -1) + 1,
           openingBalance: fields.openingBalance ?? 0,
-          openingDate: fields.openingDate ?? new Date(),
+          openingDate: fields.openingDate ?? appTodayStored(),
         },
       });
       if (input.makeDefault) {

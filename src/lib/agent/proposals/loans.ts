@@ -4,12 +4,13 @@
 import { getLoansOverview } from "@/lib/queries/loans";
 import { formatCOP } from "@/lib/format";
 import { blockingProposal, buildResolvedProposal, type ResolvedProposal } from "./shared";
+import { appTodayISO } from "@/lib/financial-period-utils";
 
 export async function resolveCreateLoan(input: Record<string, unknown>): Promise<ResolvedProposal> {
   const amount = Number(input.amount);
   const debtorName = input.debtorName as string;
   const fundingAccountName = input.fundingAccountName as string;
-  const date = (input.date as string | undefined) ?? new Date().toISOString().slice(0, 10);
+  const date = (input.date as string | undefined) ?? appTodayISO();
   const expectedBy = input.expectedBy as string | undefined;
   const notes = input.notes as string | undefined;
 
@@ -57,7 +58,7 @@ export async function resolveCreateLoan(input: Record<string, unknown>): Promise
 export async function resolveRecordLoanPayment(input: Record<string, unknown>): Promise<ResolvedProposal> {
   const debtorName = input.debtorName as string;
   const amount = Number(input.amount);
-  const date = (input.date as string | undefined) ?? new Date().toISOString().slice(0, 10);
+  const date = (input.date as string | undefined) ?? appTodayISO();
   const notes = input.notes as string | undefined;
 
   const overview = await getLoansOverview();

@@ -97,7 +97,7 @@ describe("autoRecordFromRule", () => {
 
     expect(createTransactionMock).toHaveBeenCalledWith({
       amount: -45_000,
-      date: new Date(TEST_DATE),
+      date: new Date(Date.UTC(2026, 6, 6, 12)), // stored at UTC noon of that day (ADR-081)
       appCategoryId: "cat-pets",
       wallet: "Investments",
       walletId: undefined,

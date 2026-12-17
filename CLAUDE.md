@@ -62,7 +62,7 @@ src/
 └── lib/
     ├── status.ts                 # Domain state → Tone → classes (TONE_CLASSES)
     ├── *-display.ts / *-utils.ts # Pure, tested display rules per module (vault-display, installment-display, loan-display, trend-utils, health-score-utils, category-status, home-insights, safe-to-spend-display, income-display, vault-allocation …)
-    ├── financial-period-utils.ts # financialMonthYear, getFinancialPeriodBounds
+    ├── financial-period-utils.ts # financialMonthYear, getFinancialPeriodBounds (UTC days); appToday / currentFinancialMonth for "today" (Bogotá), ADR-081
     ├── queries/                  # Server reads (Prisma)
     ├── actions/                  # Server Actions
     └── agent/, telegram/         # Advisor + Telegram capture

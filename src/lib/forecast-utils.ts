@@ -1,6 +1,8 @@
 // Pure math utilities for the Forecasting module — client-safe, no DB imports.
 // Mirror of vault-utils.ts pattern.
 
+import { appToday, utcDayNumber } from "@/lib/financial-period-utils";
+
 export const MIN_MONTHS = 3;
 
 export type Prediction = {
@@ -73,11 +75,12 @@ export function periodProgress(
   start: Date,
   end: Date,
 ): { daysElapsed: number; daysInPeriod: number } | null {
-  if (now < start || now >= end) return null;
-  const DAY = 24 * 60 * 60 * 1000;
-  const daysInPeriod = Math.round((end.getTime() - start.getTime()) / DAY);
+  // Today's date in APP_TIME_ZONE against the UTC-midnight bounds (ADR-081).
+  const today = appToday(now);
+  if (today < start || today >= end) return null;
+  const daysInPeriod = utcDayNumber(end) - utcDayNumber(start);
   // Today counts as elapsed: on the period's first day, 1 of N days have passed.
-  const daysElapsed = Math.min(daysInPeriod, Math.floor((now.getTime() - start.getTime()) / DAY) + 1);
+  const daysElapsed = Math.min(daysInPeriod, utcDayNumber(today) - utcDayNumber(start) + 1);
   return { daysElapsed, daysInPeriod };
 }
 

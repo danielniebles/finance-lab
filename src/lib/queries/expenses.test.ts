@@ -93,8 +93,8 @@ describe("getMonthlyAnalysis — MANUAL + MONEYLOVER aggregation", () => {
     await getMonthlyAnalysis(3, 2026);
 
     const call = dbMock.transaction.findMany.mock.calls[0][0];
-    expect(call.where.date.gte).toEqual(new Date(2026, 1, 25));
-    expect(call.where.date.lt).toEqual(new Date(2026, 2, 25));
+    expect(call.where.date.gte).toEqual(new Date(Date.UTC(2026, 1, 25)));
+    expect(call.where.date.lt).toEqual(new Date(Date.UTC(2026, 2, 25)));
     expect(call.where.batch).toBeUndefined();
   });
 });

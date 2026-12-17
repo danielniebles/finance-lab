@@ -1,5 +1,5 @@
 import { MONTH_NAMES } from "@/lib/format";
-import { financialMonthYear } from "@/lib/financial-period-utils";
+import { currentFinancialMonth } from "@/lib/financial-period-utils";
 import {
   HEALTH_RULES, metricValues, scoreMetric, tierFor, totalScore,
   type HealthInputs, type HealthScoreTier, type MetricKey, type MetricStatus,
@@ -58,7 +58,7 @@ async function inputsFor(m: MonthKey, liquidityRatio: number | null): Promise<He
  */
 export async function getHealthScore(now: Date = new Date()): Promise<HealthScore | null> {
   const startDay = parseInt(process.env.FINANCIAL_MONTH_START_DAY ?? "1", 10);
-  const current = financialMonthYear(now, startDay);
+  const current = currentFinancialMonth(startDay, now);
   const month = shiftMonth(current, -1);
   const prev = shiftMonth(current, -2);
 

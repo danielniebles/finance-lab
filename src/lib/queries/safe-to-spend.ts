@@ -1,5 +1,10 @@
 import { db } from "@/lib/db";
-import { financialMonthYear, getFinancialPeriodBounds } from "@/lib/financial-period-utils";
+import {
+  appToday,
+  currentFinancialMonth,
+  getFinancialPeriodBounds,
+  utcDayNumber,
+} from "@/lib/financial-period-utils";
 import { getBills } from "@/lib/queries/bills";
 import { getDeclaredIncome } from "@/lib/queries/income";
 import { getMonthSummary } from "@/lib/queries/installments";
@@ -7,6 +12,7 @@ import { isForDebtor } from "@/lib/installment-display";
 import { slotInterest } from "@/lib/installment-utils";
 import { getVaultObligations } from "@/lib/queries/vaults";
 import { getWalletBalances } from "@/lib/queries/wallets";
+import { shiftMonth } from "@/lib/trend-utils";
 import {
   averagePerDay,
   computeSafeToSpend,
@@ -44,14 +50,14 @@ function startDayFromEnv(): number {
 /** This period first, then the USUAL_PERIODS before it. */
 function recentPeriods(month: number, year: number, startDay: number): Period[] {
   return Array.from({ length: USUAL_PERIODS + 1 }, (_, i) => {
-    const d = new Date(year, month - 1 - i, 1);
-    return getFinancialPeriodBounds(d.getMonth() + 1, d.getFullYear(), startDay);
+    const p = shiftMonth({ month, year }, -i);
+    return getFinancialPeriodBounds(p.month, p.year, startDay);
   });
 }
 
+/** Calendar days from the period start to the date's UTC day (ADR-081). */
 function dayIndex(date: Date, start: Date): number {
-  const d = new Date(date.getFullYear(), date.getMonth(), date.getDate());
-  return Math.round((d.getTime() - start.getTime()) / DAY_MS);
+  return utcDayNumber(date) - utcDayNumber(start);
 }
 
 function toOccurrence(t: { id: string; date: Date; amount: number; note: string | null }, periods: Period[]): FlowOccurrence | null {
@@ -297,7 +303,8 @@ async function spendingWalletsNow() {
 
 export async function getSafeToSpend(now: Date = new Date()): Promise<SafeToSpendResult> {
   const startDay = startDayFromEnv();
-  const { month, year } = financialMonthYear(now, startDay);
+  const { month, year } = currentFinancialMonth(startDay, now);
+  const today = appToday(now);
   const periods = recentPeriods(month, year, startDay);
   const current = periods[0];
 
@@ -334,11 +341,11 @@ export async function getSafeToSpend(now: Date = new Date()): Promise<SafeToSpen
     spendingWallets,
     commitments: [...bills, ...installments.commitments, ...vaults.committed, ...fixed.commitments, ...cardCommitments, ...recurring],
     walletNames: new Map(allWallets.map((w) => [w.id, w.label])),
-    today: now,
+    today,
     periodEnd: current.end,
     usualDailySpend: usual,
     // Declared schedules win; inference is the fallback (ADR-069).
-    expectedIncome: declared ?? inferExpectedIncome(income, dayIndex(now, current.start), current.start),
+    expectedIncome: declared ?? inferExpectedIncome(income, dayIndex(today, current.start), current.start),
     optional: vaults.optional,
   });
   return { ...result, periodEnd: current.end, spendingWalletNames: spendingWallets.map((w) => w.name),

@@ -78,7 +78,7 @@ describe("get_transactions", () => {
 
     // Start day 25 → financial October 2026 = [Sep 25, Oct 25).
     const args = dbMock.transaction.findMany.mock.calls[0][0];
-    expect(args.where.date).toEqual({ gte: new Date(2026, 8, 25), lt: new Date(2026, 9, 25) });
+    expect(args.where.date).toEqual({ gte: new Date(Date.UTC(2026, 8, 25)), lt: new Date(Date.UTC(2026, 9, 25)) });
     expect(args.where.batchId).toBeUndefined();
     expect(args.take).toBe(201);
     expect(dbMock.importBatch.findFirst).not.toHaveBeenCalled();
@@ -93,7 +93,7 @@ describe("get_transactions", () => {
     await runReadTool("get_transactions", {});
     await runReadTool("get_transactions", { month: 13, year: 2026 });
 
-    const nov = { gte: new Date(2026, 9, 25), lt: new Date(2026, 10, 25) };
+    const nov = { gte: new Date(Date.UTC(2026, 9, 25)), lt: new Date(Date.UTC(2026, 10, 25)) };
     expect(dbMock.transaction.findMany.mock.calls[0][0].where.date).toEqual(nov);
     expect(dbMock.transaction.findMany.mock.calls[1][0].where.date).toEqual(nov);
   });
@@ -193,10 +193,10 @@ describe("get_installments", () => {
 });
 
 describe("get_wallet_balances", () => {
-  it("asOf is the END of that local day — the cutoff is the next midnight", async () => {
+  it("asOf is the END of that day — the cutoff is the next UTC midnight (ADR-081)", async () => {
     await runReadTool("get_wallet_balances", { asOf: "2026-09-14" });
 
-    expect(getWalletBalances).toHaveBeenCalledWith(new Date(2026, 8, 15));
+    expect(getWalletBalances).toHaveBeenCalledWith(new Date(Date.UTC(2026, 8, 15)));
   });
 
   it("no asOf → current balances", async () => {

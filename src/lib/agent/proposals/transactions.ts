@@ -18,6 +18,7 @@ import { formatCOP } from "@/lib/format";
 import { blockingProposal, buildResolvedProposal, type ResolvedProposal } from "./shared";
 import type { EditableOption } from "../types";
 import { autoRecordFromRule, isConfidentTransaction } from "../auto-record-transaction";
+import { appTodayISO } from "@/lib/financial-period-utils";
 
 const OTHER_OPTION: EditableOption = { id: "__other__", label: "Other…" };
 const SHORTLIST_SIZE = 5; // resolved guess + up to 4 more, then __other__
@@ -274,7 +275,7 @@ export async function resolveAddTransaction(
   channel = "web",
 ): Promise<ResolvedProposal> {
   const amount = Number(input.amount);
-  const date = (input.date as string | undefined) ?? new Date().toISOString().slice(0, 10);
+  const date = (input.date as string | undefined) ?? appTodayISO();
   const wallet = (input.wallet as string | undefined) ?? "—";
   const note = deriveFallbackNote(input, input.note as string | undefined);
   const { tagNames, categoryOverrideId } = await resolveTags(input.tags);

@@ -11,13 +11,14 @@ import {
 } from "./spending-pace-display";
 import type { CategorizedFlow, CategoryDelta } from "./period-comparison-utils";
 
-const start = new Date(2026, 8, 25, 0, 0, 0);
-const at = (day: number, hour = 12) => new Date(2026, 8, 24 + day, hour);
+// Stored dates and period bounds sit on their UTC day (ADR-081).
+const start = new Date(Date.UTC(2026, 8, 25));
+const at = (day: number, hour = 12) => new Date(Date.UTC(2026, 8, 24 + day, hour));
 const flow = (date: Date, amount: number, isTransfer = false): CategorizedFlow => ({ date, amount, category: "Food", isTransfer });
 
 describe("periodLength", () => {
   it("counts calendar days, end exclusive", () => {
-    expect(periodLength(start, new Date(2026, 9, 25))).toBe(30);
+    expect(periodLength(start, new Date(Date.UTC(2026, 9, 25)))).toBe(30);
   });
 });
 
@@ -55,8 +56,8 @@ describe("pacePercent", () => {
 
 describe("formatWindowRange", () => {
   it("shows the last included day", () => {
-    expect(formatWindowRange(new Date(2026, 9, 25), new Date(2026, 10, 4))).toBe("Oct 25 – Nov 3");
-    expect(formatWindowRange(new Date(2026, 9, 25), new Date(2026, 9, 26))).toBe("Oct 25");
+    expect(formatWindowRange(new Date(Date.UTC(2026, 9, 25)), new Date(Date.UTC(2026, 10, 4)))).toBe("Oct 25 – Nov 3");
+    expect(formatWindowRange(new Date(Date.UTC(2026, 9, 25)), new Date(Date.UTC(2026, 9, 26)))).toBe("Oct 25");
   });
 });
 

@@ -23,6 +23,7 @@ import { formatCOP } from "@/lib/format";
 import { blockingProposal, buildResolvedProposal, type ResolvedProposal } from "./shared";
 import { findCategoryByName, resolveFallbackCategory } from "./transactions";
 import type { BatchDescriptor, BatchItem } from "../types";
+import { currentFinancialMonth } from "@/lib/financial-period-utils";
 
 const OTHER_CARD_OPTION = { id: "__other__", label: "Other…" };
 
@@ -86,8 +87,8 @@ async function resolveBatchItem(
 async function buildCardLabelOptions(
   defaultLabel: string,
 ): Promise<{ id: string; label: string }[]> {
-  const now = new Date();
-  const cards = await getCardSummaries(now.getMonth() + 1, now.getFullYear());
+  const { month, year } = currentFinancialMonth(parseInt(process.env.FINANCIAL_MONTH_START_DAY ?? "1", 10));
+  const cards = await getCardSummaries(month, year);
 
   if (cards.length > 0) {
     const options = cards.map((c) => ({ id: c.name, label: c.name }));

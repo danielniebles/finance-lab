@@ -16,6 +16,7 @@ import { bumpCounterpartyRuleMatch, type CounterpartyRuleRow } from "@/lib/queri
 import { getCategories } from "@/lib/queries/expenses";
 import { formatCOP } from "@/lib/format";
 import type { EditableField } from "./types";
+import { toStoredDay } from "@/lib/financial-period-utils";
 
 const SHORTLIST_SIZE = 5; // mirrors proposals/transactions.ts's buildCategoryShortlist
 
@@ -81,7 +82,7 @@ export async function autoRecordFromRule(args: {
 
   const created = await createTransaction({
     amount,
-    date: new Date(date),
+    date: toStoredDay(date),
     appCategoryId: rule.appCategoryId,
     wallet: rule.wallet,
     // Bypasses the collision-prone name-based resolveWalletId() whenever the

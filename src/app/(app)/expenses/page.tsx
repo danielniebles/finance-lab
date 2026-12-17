@@ -8,6 +8,7 @@ import { ViewTabs } from "@/components/expenses/view-tabs";
 import { TransactionLedgerPage } from "@/components/expenses/transaction-ledger";
 import { RememberLedgerWallet, WalletMenu } from "@/components/expenses/wallet-menu";
 import { getAvailableMonths } from "@/lib/queries/expenses";
+import { currentFinancialMonth } from "@/lib/financial-period-utils";
 import { getWalletBalances, type WalletBalancesResult } from "@/lib/queries/wallets";
 import { PageHeader } from "@/components/ds";
 import { AddTransactionButton } from "@/components/expenses/add-transaction-button";
@@ -28,18 +29,6 @@ type Props = {
     tagId?: string;
   }>;
 };
-
-function currentFinancialMonth(startDay: number) {
-  const today = new Date();
-  const day = today.getDate();
-  let month = today.getMonth() + 1;
-  let year = today.getFullYear();
-  if (day >= startDay) {
-    month++;
-    if (month > 12) { month = 1; year++; }
-  }
-  return { month, year };
-}
 
 function parseType(value?: string): "expense" | "income" | undefined {
   return value === "expense" || value === "income" ? value : undefined;

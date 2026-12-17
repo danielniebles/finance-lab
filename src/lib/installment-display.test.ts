@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { CreditCardSummary, DueThisMonth, InstallmentRow } from "@/lib/queries/installments";
 import { boughtLabel, cardStatus, dueLabel, filterByWhose, installmentLoanNote, interestSummary, isForDebtor, overdueLabel, nextCardDue, payAllGroup, sortInstallments, splitDues, whoseCounts } from "./installment-display";
 
-const today = new Date(2026, 9, 5); // 5 Oct 2026
+const today = new Date(2026, 9, 5, 12); // noon 5 Oct 2026: the same day in Bogotá from any TZ (ADR-081)
 
 function due(cardId: string | null, amount: number, paid: boolean): DueThisMonth {
   return {
@@ -27,10 +27,10 @@ describe("dueLabel", () => {
     expect(dueLabel(10, 11, 2026, today)).toEqual({ label: "Due Nov 10", tone: "neutral" });
   });
   it("uses relative wording for a due date in the next days of the next month", () => {
-    const oct30 = new Date(2026, 9, 30);
+    const oct30 = new Date(2026, 9, 30, 12);
     expect(dueLabel(1, 11, 2026, oct30)).toEqual({ label: "Due in 2 days", tone: "caution" });
     expect(dueLabel(10, 11, 2026, oct30)).toEqual({ label: "Due Nov 10", tone: "neutral" });
-    const dec30 = new Date(2026, 11, 30);
+    const dec30 = new Date(2026, 11, 30, 12);
     expect(dueLabel(2, 1, 2027, dec30)).toEqual({ label: "Due in 3 days", tone: "caution" });
   });
 });
@@ -153,8 +153,8 @@ describe("interestSummary", () => {
 
 describe("boughtLabel", () => {
   it("shows the purchase date, with the year only when it isn't this one", () => {
-    expect(boughtLabel(new Date(2026, 2, 22), today)).toBe("bought Mar 22");
-    expect(boughtLabel(new Date(2025, 10, 3), today)).toBe("bought Nov 3, 2025");
+    expect(boughtLabel(new Date(Date.UTC(2026, 2, 22, 12)), today)).toBe("bought Mar 22");
+    expect(boughtLabel(new Date(Date.UTC(2025, 10, 3, 12)), today)).toBe("bought Nov 3, 2025");
     expect(boughtLabel(null, today)).toBeNull();
   });
 });

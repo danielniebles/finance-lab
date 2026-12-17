@@ -5,11 +5,11 @@ import { getVaults, getVaultObligations } from "@/lib/queries/vaults";
 import { getRecurringExpenses } from "@/lib/queries/recurring";
 import { getWalletBalances } from "@/lib/queries/wallets";
 import { getCategories } from "@/lib/queries/expenses";
-import { financialMonthYear } from "@/lib/financial-period-utils";
+import { currentFinancialMonth } from "@/lib/financial-period-utils";
 
 export default async function VaultsPage() {
   const startDay = parseInt(process.env.FINANCIAL_MONTH_START_DAY ?? "1", 10);
-  const { month, year } = financialMonthYear(new Date(), startDay);
+  const { month, year } = currentFinancialMonth(startDay);
 
   const [vaults, obligations, recurringData, walletBalances, categories] = await Promise.all([
     getVaults(),

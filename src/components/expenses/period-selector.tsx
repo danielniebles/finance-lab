@@ -6,18 +6,7 @@ import { Button } from "@/components/ui/button";
 import { MONTH_NAMES } from "@/lib/format";
 import { MonthStatusSlot } from "@/components/shared/month-status-slot";
 import { buildExpensesUrl, type ExpensesSearchParams } from "@/lib/build-expenses-url";
-
-function currentFinancialMonth(startDay: number): { month: number; year: number } {
-  const today = new Date();
-  const day = today.getDate();
-  let month = today.getMonth() + 1;
-  let year = today.getFullYear();
-  if (day >= startDay) {
-    month++;
-    if (month > 12) { month = 1; year++; }
-  }
-  return { month, year };
-}
+import { currentFinancialMonth } from "@/lib/financial-period-utils";
 
 /**
  * "25 de nov – 24 de dic"; compact drops the "de" ("25 nov – 24 dic") so it

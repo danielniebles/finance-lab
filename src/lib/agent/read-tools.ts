@@ -8,7 +8,7 @@ import type { Prisma } from "@/generated/prisma";
 import { getFinancialSnapshot } from "@/lib/queries/chat";
 import { getHealthScore } from "@/lib/queries/health-score";
 import { getAvailableMonths, getMonthlyAnalysis, getCategories } from "@/lib/queries/expenses";
-import { financialMonthYear, getFinancialPeriodBounds } from "@/lib/financial-period-utils";
+import { addUTCDays, currentFinancialMonth, getFinancialPeriodBounds } from "@/lib/financial-period-utils";
 import { getTrends } from "@/lib/queries/trends";
 import { getAllInstallments, getMonthSummary } from "@/lib/queries/installments";
 import { interestSummary, isForDebtor } from "@/lib/installment-display";
@@ -67,7 +67,7 @@ function financialStartDay(): number {
 // "This month" = the current FINANCIAL month, matching Overview and the health
 // score (never the server's calendar month — UTC on Vercel).
 async function fetchInstallments(): Promise<unknown> {
-  const { month, year } = financialMonthYear(new Date(), financialStartDay());
+  const { month, year } = currentFinancialMonth(financialStartDay());
   const [installments, monthSummary] = await Promise.all([
     getAllInstallments(),
     getMonthSummary(month, year),
@@ -101,7 +101,7 @@ function requestedMonth(input: Record<string, unknown>, startDay: number): { mon
   const year = Number(input.year);
   const valid = Number.isInteger(month) && month >= 1 && month <= 12 && Number.isInteger(year);
   if (valid) return { month, year };
-  return financialMonthYear(new Date(), startDay);
+  return currentFinancialMonth(startDay);
 }
 
 type AgentTransactionRow = Prisma.TransactionGetPayload<{
@@ -172,7 +172,8 @@ async function fetchWalletBalances(input: Record<string, unknown>): Promise<unkn
   if (input.asOf === undefined) return { asOf: null, ...(await getWalletBalances()) };
   const day = parseISODate(String(input.asOf));
   if (!day) return { error: `Invalid asOf "${String(input.asOf)}" — expected YYYY-MM-DD.` };
-  const endOfDay = new Date(day.getFullYear(), day.getMonth(), day.getDate() + 1);
+  // Stored dates sit on their UTC day (ADR-081), so the day ends at the next UTC midnight.
+  const endOfDay = addUTCDays(day, 1);
   return { asOf: String(input.asOf), ...(await getWalletBalances(endOfDay)) };
 }
 

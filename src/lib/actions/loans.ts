@@ -11,6 +11,7 @@ import {
   shrinkTransaction,
   type RepaymentSplit,
 } from "@/lib/loan-ledger";
+import { appTodayStored } from "@/lib/financial-period-utils";
 
 const PATH = "/loans";
 
@@ -36,7 +37,7 @@ export async function createAccount(data: {
   initialDate?: Date;
 }) {
   const { initialBalance, initialDate, includeInAvailable, ...accountData } = data;
-  const openingDate = initialDate ?? new Date();
+  const openingDate = initialDate ?? appTodayStored();
 
   await db.$transaction(async (tx) => {
     const account = await tx.savingsAccount.create({ data: accountData });

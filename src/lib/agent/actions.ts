@@ -57,6 +57,7 @@ import type {
 } from "@/generated/prisma";
 import type { BatchDescriptor } from "./types";
 import { formatCOP } from "@/lib/format";
+import { toStoredDay } from "@/lib/financial-period-utils";
 
 const CREATED_ID_MISSING_MSG = "Cannot undo: createdId not recorded.";
 
@@ -125,7 +126,7 @@ async function executeVaultContribution(
   params: Record<string, unknown>,
 ): Promise<void> {
   await addVaultEntry(params.vaultId as string, Number(params.amount), {
-    date: params.date != null ? new Date(params.date as string) : undefined,
+    date: params.date != null ? toStoredDay(params.date as string) : undefined,
     notes: params.notes as string | undefined,
     sourceAccountId: (params.sourceAccountId as string | undefined) ?? null,
   });
@@ -135,7 +136,7 @@ async function executeVaultWithdrawal(
   params: Record<string, unknown>,
 ): Promise<void> {
   await addVaultEntry(params.vaultId as string, -Number(params.amount), {
-    date: params.date != null ? new Date(params.date as string) : undefined,
+    date: params.date != null ? toStoredDay(params.date as string) : undefined,
     notes: params.notes as string | undefined,
     sourceAccountId: (params.sourceAccountId as string | undefined) ?? null,
   });
@@ -248,7 +249,7 @@ async function executeMarkPayment(
   await markPayment(
     params.installmentId as string,
     Number(params.installmentNum),
-    params.paidAt ? new Date(params.paidAt as string) : new Date(),
+    toStoredDay(params.paidAt as string | undefined),
   );
   return { createdId: `${params.installmentId}:${params.installmentNum}` };
 }
@@ -297,7 +298,7 @@ async function executeCreateLoan(
     debtorId: debtorId as string,
     accountId: loanParams.accountId as string,
     amount: Number(loanParams.amount),
-    date: new Date(loanParams.date as string),
+    date: toStoredDay(loanParams.date as string),
     expectedBy: loanParams.expectedBy
       ? new Date(loanParams.expectedBy as string)
       : undefined,
@@ -333,7 +334,7 @@ async function executeRecordLoanPayment(
   const created = await recordLoanPayment({
     loanId: params.loanId as string,
     amount: Number(params.amount),
-    date: params.date ? new Date(params.date as string) : new Date(),
+    date: toStoredDay(params.date as string | undefined),
     notes: params.notes as string | undefined,
   });
   // Store createdId so the proposal row has it after approve
@@ -367,7 +368,7 @@ async function executeAccountAdjustment(
     accountId: params.accountId as string,
     type: "ADJUSTMENT" as EntryType,
     amount: Number(params.amount),
-    date: new Date(params.date as string),
+    date: toStoredDay(params.date as string),
     notes: (params.notes as string | undefined) ?? undefined,
   });
   return { createdId: created.id };
@@ -388,7 +389,7 @@ async function executeTransfer(
     fromAccountId: params.fromAccountId as string,
     toAccountId: params.toAccountId as string,
     amount: Number(params.amount),
-    date: new Date(params.date as string),
+    date: toStoredDay(params.date as string),
     notes: (params.notes as string | undefined) ?? undefined,
   });
   return { createdId: created.id };
@@ -410,7 +411,7 @@ async function executeAddTransaction(
 ): Promise<Record<string, unknown>> {
   const created = await createTransaction({
     amount: Number(params.amount),
-    date: new Date(params.date as string),
+    date: toStoredDay(params.date as string),
     appCategoryId: params.appCategoryId as string,
     wallet: params.wallet as string,
     note: (params.note as string | undefined) ?? undefined,
@@ -472,7 +473,7 @@ async function executeAddTransactionsBatch(
       const created = await tx.transaction.create({
         data: {
           amount: -Math.abs(item.amount),
-          date: item.date ? new Date(item.date) : new Date(),
+          date: toStoredDay(item.date),
           appCategoryId: item.appCategoryId,
           wallet: batch.cardLabel,
           walletId,

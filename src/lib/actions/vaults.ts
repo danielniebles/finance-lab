@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { db } from "@/lib/db";
 import { VaultKind, VaultGoalType, TransactionSource } from "@/generated/prisma";
 import { earmarksForEntry } from "@/lib/queries/vault-envelopes";
+import { appToday, appTodayStored, utcDayNumber } from "@/lib/financial-period-utils";
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -47,9 +48,8 @@ export async function createVault(data: {
     if (!data.targetDate) {
       throw new Error("FIXED_DEADLINE vaults require a targetDate.");
     }
-    const now = new Date();
-    now.setHours(0, 0, 0, 0);
-    if (data.targetDate <= now) {
+    // Day comparison in APP_TIME_ZONE terms (ADR-081).
+    if (utcDayNumber(data.targetDate) <= utcDayNumber(appToday())) {
       throw new Error("targetDate must be in the future.");
     }
   }
@@ -216,7 +216,7 @@ export async function addVaultEntry(
     }
   }
 
-  const entryDate = date ?? new Date();
+  const entryDate = date ?? appTodayStored();
 
   if (walletId && appCategoryId && amount > 0) {
     await fundContributionFromWallet(vaultId, amount, entryDate, { walletId, appCategoryId, notes });

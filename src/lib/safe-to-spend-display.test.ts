@@ -82,7 +82,7 @@ describe("computeSafeToSpend", () => {
     expect(r.daysLeft).toBe(18);
     expect(Math.round(r.perDay)).toBe(48_198);
     expect(r.state).toBe("tight");
-    expect(r.runsOutOn).toEqual(new Date(2026, 11, 20));
+    expect(r.runsOutOn).toEqual(new Date(Date.UTC(2026, 11, 20)));
     expect(r.groups.map((g) => g.kind)).toEqual(["bill", "installment", "vault", "recurring"]);
   });
 

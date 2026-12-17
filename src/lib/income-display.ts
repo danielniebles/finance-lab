@@ -5,6 +5,7 @@
 // as UTC calendar days (ADR-055); "today" is the caller's local day. Every
 // day is compared as a UTC-midnight timestamp from dayValue / todayValue.
 
+import { appToday } from "@/lib/financial-period-utils";
 import type { ExpectedFlow } from "./safe-to-spend-flows";
 
 export type IncomeKindValue = "SALARY" | "PRIMA" | "BONUS" | "OTHER";
@@ -70,9 +71,9 @@ export function dayValue(d: Date): number {
   return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate());
 }
 
-/** The caller's local calendar day, as a UTC-midnight timestamp. */
+/** Today's calendar day in APP_TIME_ZONE, as a UTC-midnight timestamp (ADR-081). */
 export function todayValue(now: Date): number {
-  return Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
+  return appToday(now).getTime();
 }
 
 /** Stored form of a calendar day: UTC noon (same day on server and browser). */

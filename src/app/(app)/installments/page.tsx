@@ -7,7 +7,7 @@ import {
 } from "@/lib/queries/installments";
 import { listWalletOptions } from "@/lib/queries/wallets";
 import { getCategories } from "@/lib/queries/expenses";
-import { financialMonthYear } from "@/lib/financial-period-utils";
+import { currentFinancialMonth } from "@/lib/financial-period-utils";
 
 export const dynamic = "force-dynamic";
 
@@ -20,7 +20,7 @@ export default async function InstallmentsPage({
   // Default to the current FINANCIAL month, like Home and the Advisor: from the
   // start day on, salary already covers next month's installments.
   const startDay = parseInt(process.env.FINANCIAL_MONTH_START_DAY ?? "1", 10);
-  const current = financialMonthYear(new Date(), startDay);
+  const current = currentFinancialMonth(startDay);
   const month = params.month ? parseInt(params.month, 10) : current.month;
   const year = params.year ? parseInt(params.year, 10) : current.year;
 

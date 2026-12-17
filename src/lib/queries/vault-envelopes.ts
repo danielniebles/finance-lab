@@ -1,6 +1,6 @@
 import { db } from "@/lib/db";
 import type { Prisma } from "@/generated/prisma";
-import { financialMonthYear } from "@/lib/financial-period-utils";
+import { currentFinancialMonth } from "@/lib/financial-period-utils";
 import {
   envelopeTotals,
   readEnvelopes,
@@ -18,7 +18,7 @@ type Client = Prisma.TransactionClient | typeof db;
 
 export function currentFinancialPeriod(): Period & { startDay: number } {
   const startDay = parseInt(process.env.FINANCIAL_MONTH_START_DAY ?? "1", 10);
-  const { month, year } = financialMonthYear(new Date(), startDay);
+  const { month, year } = currentFinancialMonth(startDay);
   return { month, year, startDay };
 }
 

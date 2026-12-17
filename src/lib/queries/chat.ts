@@ -3,6 +3,7 @@ import { getLoansOverview } from "./loans";
 import { getAllInstallments } from "./installments";
 import type { LoansOverview } from "./loans";
 import type { InstallmentRow } from "./installments";
+import { APP_TIME_ZONE, appToday, currentFinancialMonth, utcDayNumber } from "@/lib/financial-period-utils";
 
 type MonthlyAnalysis = Awaited<ReturnType<typeof getMonthlyAnalysis>>;
 
@@ -131,7 +132,9 @@ async function buildExpensesSection(now: Date): Promise<string[]> {
   }
 
   const analyses = await Promise.all(months.map((m) => getMonthlyAnalysis(m.month, m.year)));
-  const isCurrentMonth = months[0].month === now.getMonth() + 1 && months[0].year === now.getFullYear();
+  // getAvailableMonths lists FINANCIAL months, so compare with today's (ADR-081).
+  const current = currentFinancialMonth(parseInt(process.env.FINANCIAL_MONTH_START_DAY ?? "1", 10), now);
+  const isCurrentMonth = months[0].month === current.month && months[0].year === current.year;
 
   return [
     ...buildLatestMonthLines(months[0], analyses[0], isCurrentMonth),
@@ -164,7 +167,7 @@ function buildActiveDebtorLines(debtor: LoansOverview["debtors"][number], now: D
   for (const loan of debtor.loans.filter((l) => l.isActive)) {
     const age = Math.floor((Date.now() - new Date(loan.date).getTime()) / (1000 * 60 * 60 * 24));
     const ageLabel = age >= 30 ? `${Math.floor(age / 30)} months` : `${age} days`;
-    const overdue = loan.expectedBy && new Date(loan.expectedBy) < now ? " ⚠ OVERDUE" : "";
+    const overdue = loan.expectedBy && utcDayNumber(new Date(loan.expectedBy)) < utcDayNumber(appToday(now)) ? " ⚠ OVERDUE" : "";
     const expected = loan.expectedBy
       ? `, expected by ${new Date(loan.expectedBy).toLocaleDateString("es-CO", { month: "short", year: "numeric" })}`
       : "";
@@ -234,7 +237,7 @@ export async function getFinancialSnapshot(): Promise<string> {
 
   const lines: string[] = [
     `# Financial Snapshot`,
-    `Date: ${now.toLocaleDateString("es-CO", { weekday: "long", year: "numeric", month: "long", day: "numeric" })}`,
+    `Date: ${now.toLocaleDateString("es-CO", { timeZone: APP_TIME_ZONE, weekday: "long", year: "numeric", month: "long", day: "numeric" })}`,
     `Currency: Colombian Peso (COP). All amounts in COP.`,
     ``,
     ...expensesLines,

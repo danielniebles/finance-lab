@@ -5,6 +5,7 @@
 import { getLoansOverview, type AccountWithBalance } from "@/lib/queries/loans";
 import { formatCOP } from "@/lib/format";
 import { blockingProposal, buildResolvedProposal, type ResolvedProposal } from "./shared";
+import { appTodayISO } from "@/lib/financial-period-utils";
 
 function findAccountByName(
   accounts: AccountWithBalance[],
@@ -24,7 +25,7 @@ export async function resolveAccountAdjustment(
 ): Promise<ResolvedProposal> {
   const accountName = input.accountName as string;
   const amount = Number(input.amount);
-  const date = (input.date as string | undefined) ?? new Date().toISOString().slice(0, 10);
+  const date = (input.date as string | undefined) ?? appTodayISO();
   const notes = input.notes as string | undefined;
 
   const overview = await getLoansOverview();
@@ -63,7 +64,7 @@ export async function resolveTransfer(
   const fromAccountName = input.fromAccountName as string;
   const toAccountName = input.toAccountName as string;
   const amount = Number(input.amount);
-  const date = (input.date as string | undefined) ?? new Date().toISOString().slice(0, 10);
+  const date = (input.date as string | undefined) ?? appTodayISO();
   const notes = input.notes as string | undefined;
 
   const overview = await getLoansOverview();

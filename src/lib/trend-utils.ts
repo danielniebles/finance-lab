@@ -1,6 +1,6 @@
 // Pure helpers for the Trends page and its queries — client-safe, no DB.
 
-import { financialMonthYear } from "@/lib/financial-period-utils";
+import { currentFinancialMonth } from "@/lib/financial-period-utils";
 
 export type MonthKey = { month: number; year: number };
 export type TrendSlot = MonthKey & { inProgress: boolean };
@@ -22,7 +22,7 @@ export function shiftMonth({ month, year }: MonthKey, delta: number): MonthKey {
  * every past month is complete by definition.
  */
 export function trendWindow(now: Date, n: number, startDay: number, includeCurrent = false): TrendSlot[] {
-  const current = financialMonthYear(now, startDay);
+  const current = currentFinancialMonth(startDay, now);
   const slots: TrendSlot[] = [];
   for (let back = n; back >= 1; back--) slots.push({ ...shiftMonth(current, -back), inProgress: false });
   if (includeCurrent) slots.push({ ...current, inProgress: true });

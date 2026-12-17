@@ -2,14 +2,13 @@
 // same days of the previous one. Pure and client-safe; the numbers come from
 // comparePeriodToDate (the Advisor's compare_period_to_date tool).
 
+import { addUTCDays, utcDayNumber } from "@/lib/financial-period-utils";
 import type { CategorizedFlow, CategoryDelta, WalletChange } from "@/lib/period-comparison-utils";
 
 const MONTHS_SHORT = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
-// Calendar-day index via UTC dates, so a DST shift can't skew it.
-function dayIndex(d: Date): number {
-  return Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 86_400_000;
-}
+// A stored date's calendar day is its UTC day (ADR-081).
+const dayIndex = utcDayNumber;
 
 /** Days in [start, end): a financial period's length. */
 export function periodLength(start: Date, end: Date): number {
@@ -69,8 +68,8 @@ export function paceLabel(delta: number): string {
 
 /** "Oct 25 – Nov 3" for a window whose `until` is exclusive. */
 export function formatWindowRange(from: Date, until: Date): string {
-  const last = new Date(until.getFullYear(), until.getMonth(), until.getDate() - 1);
-  const label = (d: Date) => `${MONTHS_SHORT[d.getMonth()]} ${d.getDate()}`;
+  const last = addUTCDays(until, -1);
+  const label = (d: Date) => `${MONTHS_SHORT[d.getUTCMonth()]} ${d.getUTCDate()}`;
   return last <= from ? label(from) : `${label(from)} – ${label(last)}`;
 }
 

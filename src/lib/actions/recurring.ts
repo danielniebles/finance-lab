@@ -5,6 +5,7 @@ import { db } from "@/lib/db";
 import { rollCycle } from "@/lib/recurring-utils";
 import { reprioritize } from "@/lib/vault-allocation";
 import { earmarksForEntry } from "@/lib/queries/vault-envelopes";
+import { appTodayStored } from "@/lib/financial-period-utils";
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -196,7 +197,7 @@ export async function payRecurringExpense(
         data: {
           vaultId: fromVaultId,
           amount: -amount,
-          date: new Date(),
+          date: appTodayStored(),
           notes: `Payment for: ${expense.name}`,
           earmarks: { create: earmarks },
         },

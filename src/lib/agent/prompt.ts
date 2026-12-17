@@ -1,6 +1,8 @@
 // src/lib/agent/prompt.ts — single source of truth for the model-facing system prompt.
 // Human-readable documentation lives in docs/agent.md. THIS file is what ships.
 
+import { APP_TIME_ZONE } from "@/lib/financial-period-utils";
+
 export type AgentPromptContext = { module?: string; focus?: unknown; entityId?: string };
 
 export function buildSystemPrompt(opts: {
@@ -9,7 +11,10 @@ export function buildSystemPrompt(opts: {
 }): string {
   const { now, context } = opts;
 
+  // Today in Bogotá, whatever the server's zone (ADR-081): after 7pm a UTC
+  // server would otherwise tell the model it's already tomorrow.
   const dateStr = now.toLocaleDateString("en-CO", {
+    timeZone: APP_TIME_ZONE,
     weekday: "long",
     year: "numeric",
     month: "long",

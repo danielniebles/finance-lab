@@ -1,6 +1,7 @@
 import { formatCOP } from "@/lib/format";
 import type { DueThisMonth } from "@/lib/queries/installments";
 import type { DebtorWithLoans } from "@/lib/queries/loans";
+import { appToday } from "@/lib/financial-period-utils";
 
 // A short "what you owe me" summary to send someone, as an image card or as
 // plain text. The recipient reads Spanish, so the copy here is Spanish.
@@ -34,12 +35,24 @@ const fullDate = (d: Date) => `${shortDate(d)} ${d.getFullYear()}`;
 /** "19 mar", plus the year when it isn't this year: "19 mar 2025". */
 const dateIn = (d: Date, today: Date) => (d.getFullYear() === today.getFullYear() ? shortDate(d) : fullDate(d));
 const startOfDay = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate());
+/**
+ * Today's date in APP_TIME_ZONE as a local calendar day, the form every date
+ * here is compared and printed in (stored dates go through storedDay, ADR-081).
+ */
+const localToday = (now: Date) => {
+  const t = appToday(now);
+  return new Date(t.getUTCFullYear(), t.getUTCMonth(), t.getUTCDate());
+};
 
 /** "vence 10 oct" / "venció 5 oct" (relative to today); "" with no due day. */
 export function dueText(dueDay: number | null, month: number, year: number, today: Date = new Date()): string {
+  return dueTextOn(dueDay, month, year, localToday(today));
+}
+
+function dueTextOn(dueDay: number | null, month: number, year: number, localDay: Date): string {
   if (dueDay === null) return "";
   const due = new Date(year, month - 1, dueDay);
-  return `${due < startOfDay(today) ? "venció" : "vence"} ${shortDate(due)}`;
+  return `${due < localDay ? "venció" : "vence"} ${shortDate(due)}`;
 }
 
 /** The debtor's name when every selected slot is linked to the same one, else "". */
@@ -60,9 +73,9 @@ export function installmentStatement(
     today?: Date;
   },
 ): ShareStatement {
-  const today = opts.today ?? new Date();
+  const today = localToday(opts.today ?? new Date());
   const lines = items.map((d) => {
-    const due = dueText(opts.dueDayOf(d), d.overdueFrom?.month ?? opts.month, d.overdueFrom?.year ?? opts.year, today);
+    const due = dueTextOn(opts.dueDayOf(d), d.overdueFrom?.month ?? opts.month, d.overdueFrom?.year ?? opts.year, today);
     const slot = `Cuota ${d.installmentNum} de ${d.installment.numInstallments}`;
     return { label: d.installment.description, detail: due ? `${slot} · ${due}` : slot, amount: d.amount };
   });
@@ -103,7 +116,7 @@ export function debtorStatement(
   debtor: Pick<DebtorWithLoans, "loans" | "totalOwed">,
   opts: { recipient: string; note: string; today?: Date; loanIds?: ReadonlySet<string> },
 ): ShareStatement {
-  const today = opts.today ?? new Date();
+  const today = localToday(opts.today ?? new Date());
   const all = debtor.loans.filter((l) => l.isActive);
   const active = all
     .filter((l) => !opts.loanIds || opts.loanIds.has(l.id))

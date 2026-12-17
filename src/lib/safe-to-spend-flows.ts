@@ -3,6 +3,8 @@
 // like installments. Pure and client-safe; the query layer builds the
 // occurrences from transactions.
 
+import { addUTCDays } from "@/lib/financial-period-utils";
+
 export type FlowOccurrence = {
   /** Transaction id, used to link past payments when making an installment. */
   id: string;
@@ -66,12 +68,6 @@ function byKey(occurrences: FlowOccurrence[]): Map<string, FlowOccurrence[]> {
   return map;
 }
 
-function addDays(d: Date, days: number): Date {
-  const r = new Date(d.getFullYear(), d.getMonth(), d.getDate());
-  r.setDate(r.getDate() + days);
-  return r;
-}
-
 /** Groups past occurrences whose day in the period is within the tolerance of the slot's first one. */
 function daySlots(past: FlowOccurrence[]): FlowOccurrence[][] {
   const slots: FlowOccurrence[][] = [];
@@ -96,7 +92,7 @@ function incomeFromSlot(slot: FlowOccurrence[], current: FlowOccurrence[], today
     name: slot[slot.length - 1].name,
     amount: median(slot.map((o) => o.amount)),
     dayInPeriod: day,
-    expectedOn: addDays(periodStart, day),
+    expectedOn: addUTCDays(periodStart, day),
     status: todayDay > day + LATE_AFTER_DAYS ? "late" : "expected",
   };
 }
@@ -138,7 +134,7 @@ export function inferCardPayments(occurrences: FlowOccurrence[], periodStart: Da
       name: latest.name,
       amount: median(totalsByPeriod(past)),
       dayInPeriod: day,
-      expectedOn: addDays(periodStart, day),
+      expectedOn: addUTCDays(periodStart, day),
       status: "expected",
     });
   }

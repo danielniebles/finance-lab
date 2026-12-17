@@ -38,19 +38,19 @@ describe("shiftMonth", () => {
 describe("periodToDateWindow", () => {
   it("day 20 of October (startDay 25) is Sep 25 → Oct 15 exclusive", () => {
     const w = periodToDateWindow(10, 2026, 20, START_DAY);
-    expect(w.start).toEqual(new Date(2026, 8, 25));
-    expect(w.end).toEqual(new Date(2026, 9, 15));
+    expect(w.start).toEqual(new Date(Date.UTC(2026, 8, 25)));
+    expect(w.end).toEqual(new Date(Date.UTC(2026, 9, 15)));
   });
 
   it("the previous period's day 20 has the same length", () => {
     const w = periodToDateWindow(9, 2026, 20, START_DAY);
-    expect(w.start).toEqual(new Date(2026, 7, 25));
-    expect(w.end).toEqual(new Date(2026, 8, 14));
+    expect(w.start).toEqual(new Date(Date.UTC(2026, 7, 25)));
+    expect(w.end).toEqual(new Date(Date.UTC(2026, 8, 14)));
   });
 
   it("caps at the period end when day exceeds the period length", () => {
     const w = periodToDateWindow(3, 2026, 31, START_DAY); // Feb 25 → Mar 25 is 28 days
-    expect(w.end).toEqual(new Date(2026, 2, 25));
+    expect(w.end).toEqual(new Date(Date.UTC(2026, 2, 25)));
   });
 });
 

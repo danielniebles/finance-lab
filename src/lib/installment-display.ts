@@ -4,15 +4,15 @@
 import type { CreditCardSummary, DueThisMonth, InstallmentRow } from "@/lib/queries/installments";
 import type { Tone } from "@/lib/status";
 import { interestLeft, slotInterest } from "@/lib/installment-utils";
+import { appToday, utcDayNumber } from "@/lib/financial-period-utils";
 
 const MONTHS_SHORT = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
 export type DueLabel = { label: string; tone: Tone };
 
-/** Whole calendar days from `today` to `date` (negative when past). */
-function daysUntil(date: Date, today: Date): number {
-  const start = new Date(today.getFullYear(), today.getMonth(), today.getDate());
-  return Math.round((date.getTime() - start.getTime()) / 86_400_000);
+/** Whole calendar days from today (in APP_TIME_ZONE) to a UTC-midnight day (negative when past, ADR-081). */
+function daysUntil(day: Date, now: Date): number {
+  return utcDayNumber(day) - utcDayNumber(appToday(now));
 }
 
 /**
@@ -25,8 +25,9 @@ function daysUntil(date: Date, today: Date): number {
 export function dueLabel(dueDay: number | null, month: number, year: number, today: Date = new Date()): DueLabel {
   if (dueDay === null) return { label: "This month", tone: "neutral" };
   const plain = `${MONTHS_SHORT[month - 1]} ${dueDay}`;
-  const isCurrent = today.getMonth() + 1 === month && today.getFullYear() === year;
-  const days = daysUntil(new Date(year, month - 1, dueDay), today);
+  const t = appToday(today);
+  const isCurrent = t.getUTCMonth() + 1 === month && t.getUTCFullYear() === year;
+  const days = daysUntil(new Date(Date.UTC(year, month - 1, dueDay)), today);
   if (!isCurrent && (days < 0 || days > 3)) return { label: `Due ${plain}`, tone: "neutral" };
   if (days < 0) return { label: `Was due ${plain}`, tone: "danger" };
   if (days === 0) return { label: "Due today", tone: "danger" };
@@ -175,7 +176,8 @@ export function interestSummary(rows: InstallmentRow[], dues: DueThisMonth[], wh
 /** Row meta for the purchase date: "bought Mar 22", with the year when it isn't this one. */
 export function boughtLabel(purchaseDate: Date | null, today: Date = new Date()): string | null {
   if (!purchaseDate) return null;
+  // A stored date reads as its UTC day; "this year" is today's in APP_TIME_ZONE (ADR-081).
   const d = new Date(purchaseDate);
-  const year = d.getFullYear() === today.getFullYear() ? "" : `, ${d.getFullYear()}`;
-  return `bought ${MONTHS_SHORT[d.getMonth()]} ${d.getDate()}${year}`;
+  const year = d.getUTCFullYear() === appToday(today).getUTCFullYear() ? "" : `, ${d.getUTCFullYear()}`;
+  return `bought ${MONTHS_SHORT[d.getUTCMonth()]} ${d.getUTCDate()}${year}`;
 }

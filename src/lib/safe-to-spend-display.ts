@@ -1,3 +1,4 @@
+import { addUTCDays } from "@/lib/financial-period-utils";
 import type { ExpectedFlow } from "./safe-to-spend-flows";
 
 // Safe to spend until payday (ADR-067, ADR-068). Pure and client-safe: the
@@ -73,8 +74,9 @@ const HISTORY = 3;
 const KIND_ORDER: CommitmentKind[] = ["bill", "installment", "vault", "fixed", "card", "recurring"];
 const DEBTORS_LABEL = "For debtors";
 
+/** UTC midnight of the date's UTC day: stored dates and period bounds live there (ADR-081). */
 function startOfDay(d: Date): Date {
-  return new Date(d.getFullYear(), d.getMonth(), d.getDate());
+  return addUTCDays(d, 0);
 }
 
 /** Majority wallet of the last 3 known payments; a tie goes to the most recent. */
@@ -110,9 +112,7 @@ function runsOutOn(safe: number, usual: number | null, today: Date, daysLeft: nu
   if (usual === null || usual <= 0 || safe < 0) return null;
   const days = Math.floor(safe / usual);
   if (days >= daysLeft) return null;
-  const d = startOfDay(today);
-  d.setDate(d.getDate() + days);
-  return d;
+  return addUTCDays(today, days);
 }
 
 function addTo<T extends { total: number; names: string[] }>(map: Map<string, T>, key: string, make: () => T, c: Commitment) {
@@ -202,9 +202,9 @@ export function namesSummary(names: string[], max = 3): string {
 
 const MONTHS_SHORT = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
-/** "Dec 21" — a local calendar day, as the period bounds are built. */
+/** "Dec 21" — the date's UTC calendar day, as stored dates and period bounds are built (ADR-081). */
 export function shortDayLabel(d: Date): string {
-  return `${MONTHS_SHORT[d.getMonth()]} ${d.getDate()}`;
+  return `${MONTHS_SHORT[d.getUTCMonth()]} ${d.getUTCDate()}`;
 }
 
 /** What a fixed, non-bill budget still has to cover this period: budget − spent, never below 0. */

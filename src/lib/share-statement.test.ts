@@ -12,7 +12,7 @@ function due(description: string, num: number, of: number, amount: number, debto
   };
 }
 
-const today = new Date(2026, 9, 7);
+const today = new Date(2026, 9, 7, 12); // noon: Oct 7 in Bogotá from any TZ (ADR-081)
 
 describe("dueText", () => {
   it("is empty without a due day", () => {

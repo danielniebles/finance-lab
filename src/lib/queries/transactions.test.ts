@@ -303,8 +303,8 @@ describe("getTransactionList — date-range selection", () => {
     await getTransactionList(3, 2026, "day");
 
     const call = dbMock.transaction.findMany.mock.calls[0][0];
-    expect(call.where.date.gte).toEqual(new Date(2026, 1, 25));
-    expect(call.where.date.lt).toEqual(new Date(2026, 2, 25));
+    expect(call.where.date.gte).toEqual(new Date(Date.UTC(2026, 1, 25)));
+    expect(call.where.date.lt).toEqual(new Date(Date.UTC(2026, 2, 25)));
     expect(call.where.batch).toBeUndefined();
   });
 });

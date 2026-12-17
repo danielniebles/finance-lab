@@ -22,7 +22,7 @@ import { getSafeToSpend } from "@/lib/queries/safe-to-spend";
 import { getIncomePlan } from "@/lib/queries/income";
 import { homeReminder } from "@/lib/income-display";
 import { unpaidBills } from "@/lib/bill-display";
-import { financialMonthYear, getFinancialPeriodBounds } from "@/lib/financial-period-utils";
+import { currentFinancialMonth, getFinancialPeriodBounds } from "@/lib/financial-period-utils";
 import { periodProgress } from "@/lib/forecast-utils";
 import { buildHomeInsights } from "@/lib/home-insights";
 import { MONTH_NAMES } from "@/lib/format";
@@ -33,7 +33,7 @@ import { MONTH_NAMES } from "@/lib/format";
 // spending + insights. See the "Home — refreshed" design artboard.
 export default async function OverviewPage() {
   const startDay = parseInt(process.env.FINANCIAL_MONTH_START_DAY ?? "1", 10);
-  const { month, year } = financialMonthYear(new Date(), startDay);
+  const { month, year } = currentFinancialMonth(startDay);
   const { start, end } = getFinancialPeriodBounds(month, year, startDay);
   const progress = periodProgress(new Date(), start, end);
   const monthLabel = MONTH_NAMES[month - 1];

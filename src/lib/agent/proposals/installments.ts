@@ -7,6 +7,7 @@ import { computeInstallmentDue, isDueInMonth } from "@/lib/installment-utils";
 import { formatCOP } from "@/lib/format";
 import { parseISODate } from "@/lib/form-format";
 import { blockingProposal, buildResolvedProposal, type ResolvedProposal } from "./shared";
+import { appTodayISO } from "@/lib/financial-period-utils";
 
 /** The named card: its id and closing day, or that the proposal will create it. */
 async function resolveCard(cardName: string | undefined, month: number, year: number) {
@@ -123,7 +124,7 @@ export async function resolveMarkInstallmentPaid(
     startDate: found.startDate,
     closingDay: found.cardClosingDay,
   });
-  const paidAt = new Date().toISOString();
+  const paidAt = appTodayISO();
 
   const params: Record<string, unknown> = {
     installmentId: found.id,

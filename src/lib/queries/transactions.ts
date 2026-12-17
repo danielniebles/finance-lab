@@ -159,6 +159,7 @@ function formatDayLabel(date: Date): string {
     weekday: "short",
     day: "numeric",
     month: "short",
+    timeZone: "UTC",
   }).formatToParts(date);
   const get = (type: string) => parts.find((p) => p.type === type)?.value ?? "";
   const weekday = get("weekday");
@@ -166,14 +167,10 @@ function formatDayLabel(date: Date): string {
   return `${capitalized} ${get("day")} ${get("month")}`;
 }
 
-// Sortable yyyy-mm-dd key from LOCAL date components (mirrors
-// financial-period-utils.ts's use of local Date construction) — avoids UTC
-// off-by-one-day drift.
+// Sortable yyyy-mm-dd key of the stored date's UTC calendar day, like the
+// period bounds (ADR-081), so grouping never depends on the server's zone.
 function dayKey(date: Date): string {
-  const y = date.getFullYear();
-  const m = String(date.getMonth() + 1).padStart(2, "0");
-  const d = String(date.getDate()).padStart(2, "0");
-  return `${y}-${m}-${d}`;
+  return date.toISOString().slice(0, 10);
 }
 
 function matchesCategory(item: LedgerItem, category?: string): boolean {

@@ -7,7 +7,13 @@
 // is Aug 25 → Sep 13: equal-length windows, never a month-to-date figure
 // against a whole month.
 
-import { financialMonthYear, getFinancialPeriodBounds } from "@/lib/financial-period-utils";
+import {
+  addUTCDays,
+  appToday,
+  financialMonthYear,
+  getFinancialPeriodBounds,
+  utcDayNumber,
+} from "@/lib/financial-period-utils";
 
 export const UNCATEGORIZED = "Uncategorized";
 
@@ -28,17 +34,19 @@ export function shiftMonth(month: number, year: number, by: number): { month: nu
 
 export function periodToDateWindow(month: number, year: number, day: number, startDay: number): PeriodWindow {
   const { start, end: periodEnd } = getFinancialPeriodBounds(month, year, startDay);
-  const cut = new Date(start.getFullYear(), start.getMonth(), start.getDate() + day);
+  const cut = addUTCDays(start, day);
   return { month, year, day, start, end: cut < periodEnd ? cut : periodEnd };
 }
 
-/** Today's financial month and which day of it today is (1-based, today included). */
+/**
+ * Today's financial month and which day of it today is (1-based, today
+ * included). "Today" is the calendar date in APP_TIME_ZONE (ADR-081).
+ */
 export function currentPeriodDay(now: Date, startDay: number): { month: number; year: number; day: number } {
-  const { month, year } = financialMonthYear(now, startDay);
+  const today = appToday(now);
+  const { month, year } = financialMonthYear(today, startDay);
   const { start } = getFinancialPeriodBounds(month, year, startDay);
-  // Calendar-day difference via UTC dates, so a DST shift can't skew it.
-  const toDays = (d: Date) => Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 86_400_000;
-  return { month, year, day: toDays(now) - toDays(start) + 1 };
+  return { month, year, day: utcDayNumber(today) - utcDayNumber(start) + 1 };
 }
 
 export type CategorizedFlow = {

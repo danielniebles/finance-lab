@@ -19,6 +19,7 @@ import { InfoPopover } from "./info-popover";
 import { InstallmentSuggestionLink } from "./make-installment-dialog";
 import { Panel } from "./panel";
 import { SafeToSpendSheet } from "./safe-to-spend-sheet";
+import { appToday } from "@/lib/financial-period-utils";
 
 // Chart series colours per commitment kind (DESIGN.md: never status colours).
 const KIND_CLASSES: Record<CommitmentKind, string> = {
@@ -82,7 +83,7 @@ function IncomeNotes({ data }: { data: SafeToSpendResult }) {
       {needsCoverUntilIncome(data) && first && (
         <p className={cn("text-sm leading-relaxed", TONE_CLASSES.danger.text)}>
           Until {first.name} lands you have <Money value={data.base} />: cover{" "}
-          {daysUntil(new Date(), first.expectedOn)} {daysUntil(new Date(), first.expectedOn) === 1 ? "day" : "days"} from
+          {daysUntil(appToday(), first.expectedOn)} {daysUntil(appToday(), first.expectedOn) === 1 ? "day" : "days"} from
           Savings.
         </p>
       )}
@@ -383,7 +384,7 @@ export function SafeToSpendPanel({ data, payBills }: { data: SafeToSpendResult; 
         </p>
         <IncomeNotes data={data} />
         <SafeToSpendSheet
-          period={`${shortDayLabel(new Date())} – ${shortDayLabel(data.periodEnd)}`}
+          period={`${shortDayLabel(appToday())} – ${shortDayLabel(data.periodEnd)}`}
           payBills={payBills}
         >
           <Breakdown data={data} baseLabel={baseLabel} payBills={payBills} inSheet />

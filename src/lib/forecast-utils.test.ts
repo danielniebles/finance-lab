@@ -105,12 +105,12 @@ describe("MIN_MONTHS constant", () => {
 });
 
 describe("periodProgress", () => {
-  const start = new Date(2026, 8, 25); // 25 Sep
-  const end = new Date(2026, 9, 25); // 25 Oct (exclusive) → 30-day period
+  const start = new Date(Date.UTC(2026, 8, 25)); // 25 Sep (bounds are UTC midnights, ADR-081)
+  const end = new Date(Date.UTC(2026, 9, 25)); // 25 Oct (exclusive) → 30-day period
 
   it("returns null outside the period", () => {
     expect(periodProgress(new Date(2026, 8, 24, 23), start, end)).toBeNull();
-    expect(periodProgress(end, start, end)).toBeNull();
+    expect(periodProgress(new Date(Date.UTC(2026, 9, 25, 17)), start, end)).toBeNull(); // noon Oct 25 in Bogotá
   });
 
   it("counts today as elapsed", () => {

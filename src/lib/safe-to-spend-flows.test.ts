@@ -45,7 +45,7 @@ describe("inferExpectedIncome", () => {
     const r = inferExpectedIncome(history, 12, periodStart);
     expect(r).toHaveLength(1);
     expect(r[0]).toMatchObject({ amount: 6_262_480, dayInPeriod: 16, status: "expected" });
-    expect(r[0].expectedOn).toEqual(new Date(2026, 11, 11));
+    expect(r[0].expectedOn).toEqual(new Date(Date.UTC(2026, 11, 11)));
   });
 
   it("is late 3+ days past its day", () => {

@@ -214,9 +214,15 @@ async function transferTargets(pairIds: string[]): Promise<Map<string, { id: str
   );
 }
 
+/** Today in APP_TIME_ZONE, HISTORY_MONTHS back, as UTC midnight. */
+function historyFrom(now: Date): Date {
+  const t = new Date(todayValue(now));
+  return new Date(Date.UTC(t.getUTCFullYear(), t.getUTCMonth() - HISTORY_MONTHS, t.getUTCDate()));
+}
+
 async function loadHistory(now: Date): Promise<IncomeHistoryRow[]> {
   const receipts = await db.incomeReceipt.findMany({
-    where: { dueOn: { gte: new Date(now.getFullYear(), now.getMonth() - HISTORY_MONTHS, now.getDate()) } },
+    where: { dueOn: { gte: historyFrom(now) } },
     orderBy: [{ dueOn: "desc" }],
     include: { allocations: { include: { vaultEntry: { select: { vault: { select: { id: true, name: true, color: true } } } } } } },
   });
@@ -243,7 +249,8 @@ async function loadHistory(now: Date): Promise<IncomeHistoryRow[]> {
 export async function getIncomePlan(now: Date = new Date()): Promise<IncomePlan> {
   const today = todayValue(now);
   const from = today - LOOKBACK_DAYS * DAY_MS;
-  const to = Date.UTC(now.getFullYear(), now.getMonth() + HORIZON_MONTHS, now.getDate());
+  const t = new Date(today);
+  const to = Date.UTC(t.getUTCFullYear(), t.getUTCMonth() + HORIZON_MONTHS, t.getUTCDate());
   const [schedules, options, history] = await Promise.all([loadSchedules(), targetOptions(), loadHistory(now)]);
   const occurrences = await occurrencesFor(schedules, from, to, now);
   return { schedules, occurrences, history, ...options };
@@ -258,8 +265,9 @@ export async function getDeclaredIncome(
   period: { start: Date; end: Date },
   now: Date = new Date(),
 ): Promise<ExpectedFlow[] | null> {
-  const start = Date.UTC(period.start.getFullYear(), period.start.getMonth(), period.start.getDate());
-  const end = Date.UTC(period.end.getFullYear(), period.end.getMonth(), period.end.getDate());
+  // Period bounds are UTC midnights already (ADR-081).
+  const start = period.start.getTime();
+  const end = period.end.getTime();
   const rows = await db.incomeSchedule.findMany({
     where: { walletId: { in: spendingWalletIds }, OR: [{ endedOn: null }, { endedOn: { gt: period.start } }] },
     select: { id: true, name: true, kind: true, amount: true, firstDate: true, cadenceMonths: true, endedOn: true, walletId: true, wallet: { select: { accountId: true } } },

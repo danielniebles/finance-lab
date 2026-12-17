@@ -30,6 +30,7 @@ export {
   resolveUpdateCounterpartyRule,
   resolveDeleteCounterpartyRule,
 } from "./counterparty-rules";
+import { currentFinancialMonth } from "@/lib/financial-period-utils";
 export type { ResolvedProposal, ProposalField } from "./shared";
 
 type ComplexResolver = (
@@ -74,8 +75,7 @@ export async function resolveComplexProposal(
   const resolver = RESOLVER_REGISTRY[toolName];
   if (!resolver) return null;
 
-  const now = new Date();
-  const currentMonth = now.getMonth() + 1;
-  const currentYear = now.getFullYear();
-  return resolver(input, currentMonth, currentYear, channel);
+  // The current FINANCIAL month, today in Bogotá (ADR-081).
+  const current = currentFinancialMonth(parseInt(process.env.FINANCIAL_MONTH_START_DAY ?? "1", 10));
+  return resolver(input, current.month, current.year, channel);
 }
