@@ -90,7 +90,7 @@ function CategoryBreakdownCard({
         trailing={<span className="text-xs text-muted-foreground max-sm:hidden">Click a category to see its transactions</span>}
       />
       <div className="overflow-hidden rounded-2xl border border-border/60 bg-card">
-        <div className={cn(ROW_GRID, "bg-muted/40 py-2.5 max-sm:hidden")}>
+        <div className={cn(ROW_GRID, "bg-muted/40 py-2.5 max-xl:hidden")}>
           <span className={HEAD}>Category</span>
           <span className={cn(HEAD, "text-right")}>Spent</span>
           <span className={cn(HEAD, "text-right")}>Budget</span>
@@ -117,7 +117,7 @@ function CategoryBreakdownCard({
 }
 
 const ROW_GRID =
-  "grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1.5 px-5 py-3 sm:grid-cols-[minmax(140px,1.4fr)_repeat(3,minmax(96px,1fr))_minmax(110px,1fr)_120px]";
+  "grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1.5 px-5 py-3 xl:grid-cols-[minmax(140px,1.4fr)_repeat(3,minmax(96px,1fr))_minmax(110px,1fr)_120px]";
 const HEAD = "font-heading text-xs font-semibold uppercase tracking-wider text-muted-foreground";
 
 function CategoryGroup({
@@ -138,8 +138,8 @@ function CategoryGroup({
       <div className={cn(ROW_GRID, "border-t border-border/60 bg-muted/20 py-2.5")}>
         <span className="text-sm font-semibold">{title}</span>
         <Money value={spent} tone={left < 0 ? "danger" : undefined} className="text-right text-sm font-semibold" />
-        <Money value={budget} className="text-right text-sm text-muted-foreground max-sm:hidden" />
-        <Money value={left} tone={left < 0 ? "danger" : undefined} className="text-right text-sm text-muted-foreground max-sm:hidden" />
+        <Money value={budget} className="text-right text-sm text-muted-foreground max-xl:hidden" />
+        <Money value={left} tone={left < 0 ? "danger" : undefined} className="text-right text-sm text-muted-foreground max-xl:hidden" />
       </div>
       <ul>
         {rows.map((row) => (
@@ -161,13 +161,13 @@ function CategoryRowItem({ row, onClick }: { row: CategoryRow; onClick: () => vo
           {row.budgetType === "MIXED" && <span className="shrink-0 text-xs text-muted-foreground">Mixed</span>}
         </span>
         <Money value={row.spent} className={cn("text-right", row.spent === 0 && "text-muted-foreground")} />
-        <span className="text-right text-muted-foreground max-sm:hidden">
+        <span className="text-right text-muted-foreground max-xl:hidden">
           {noBudget ? "—" : <Money value={row.budget} />}
         </span>
-        <span className="text-right max-sm:hidden">
+        <span className="text-right max-xl:hidden">
           <Money value={row.control} tone={row.control < 0 ? "danger" : undefined} />
         </span>
-        <span className="flex items-center gap-2 max-sm:col-span-1">
+        <span className="flex items-center gap-2 max-xl:col-span-1">
           <Meter
             label={`${row.name} budget used`}
             value={noBudget ? (row.spent > 0 ? 1 : 0) : row.percentUsed ?? 0}
@@ -179,7 +179,7 @@ function CategoryRowItem({ row, onClick }: { row: CategoryRow; onClick: () => vo
             {row.percentUsed !== null ? `${row.percentUsed.toFixed(0)}%` : "—"}
           </span>
         </span>
-        <span className="max-sm:justify-self-end">
+        <span className="max-xl:justify-self-end">
           <StatusChip tone={status.tone}>{status.label}</StatusChip>
         </span>
       </button>

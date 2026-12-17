@@ -45,9 +45,11 @@ export function NetWorthCard({
             Savings <Amount value={data.totalSavings} masked={masked} className="text-foreground" /> + vaults
           </p>
         </div>
-        {liquidity && !masked && (
-          <StatusChip tone={liquidity.tone}>
-            Liquidity {liquidity.label} · {data.liquidityRatio!.toFixed(1)}%
+        {/* Masked: a neutral chip of the same shape, so the header doesn't reflow. */}
+        {liquidity && (
+          <StatusChip tone={masked ? "neutral" : liquidity.tone}>
+            Liquidity{" "}
+            <Masked masked={masked}>{`${liquidity.label} · ${data.liquidityRatio!.toFixed(1)}%`}</Masked>
           </StatusChip>
         )}
       </div>
@@ -69,7 +71,7 @@ export function NetWorthCard({
             <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
               <span aria-hidden className={cn("size-2 shrink-0 rounded-full", p.fill)} />
               {p.label}
-              {!masked && <span className="font-mono">{Math.round(p.pct)}%</span>}
+              <Masked masked={masked} className="font-mono">{`${Math.round(p.pct)}%`}</Masked>
             </span>
             <Amount value={p.value} masked={masked} className="font-semibold sm:text-lg" />
             <span className="hidden text-xs text-muted-foreground sm:block">{subs[p.key]}</span>

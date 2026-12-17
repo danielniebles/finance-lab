@@ -1,6 +1,8 @@
 import * as React from "react"
 
-const MOBILE_BREAKPOINT = 768
+// Below lg (1024) the shell is the phone one: sheet sidebar + bottom nav.
+// At tablet widths a 256px rail left ~450px of content (see Loans privacy).
+const MOBILE_BREAKPOINT = 1024
 
 export function useIsMobile() {
   const [isMobile, setIsMobile] = React.useState<boolean | undefined>(undefined)

@@ -35,7 +35,7 @@ export function LoanList({
         <span className="text-right">Age</span>
         <span className="text-right">Status</span>
       </div>
-      <ul className="sm:border-t sm:border-border/40">
+      <ul className="xl:border-t xl:border-border/40">
         {shown.map((loan) => (
           <LoanRow key={loan.id} loan={loan} accounts={accounts} debtors={debtors} masked={masked} />
         ))}

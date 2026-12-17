@@ -132,16 +132,20 @@ export function AppSidebar() {
         </SidebarGroup>
       </SidebarContent>
 
-      <SidebarFooter className="px-3 py-3">
-        <button
-          onClick={toggleTheme}
-          className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-xs text-muted-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground transition-colors group-data-[collapsible=icon]:justify-center"
-        >
-          {theme === "dark" ? <LightThemeIcon className="size-4" /> : <DarkThemeIcon className="size-4" />}
-          <span className="group-data-[collapsible=icon]:hidden">
-            {theme === "dark" ? "Light mode" : "Dark mode"}
-          </span>
-        </button>
+      <SidebarFooter>
+        {/* Same button as the nav items, so the icon is 20px open and collapsed. */}
+        <SidebarMenu>
+          <SidebarMenuItem>
+            <SidebarMenuButton
+              onClick={toggleTheme}
+              tooltip={theme === "dark" ? "Light mode" : "Dark mode"}
+              className="text-muted-foreground"
+            >
+              {theme === "dark" ? <LightThemeIcon /> : <DarkThemeIcon />}
+              <span>{theme === "dark" ? "Light mode" : "Dark mode"}</span>
+            </SidebarMenuButton>
+          </SidebarMenuItem>
+        </SidebarMenu>
       </SidebarFooter>
     </Sidebar>
   );

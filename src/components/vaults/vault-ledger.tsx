@@ -1,8 +1,8 @@
 "use client";
 
 import { useTransition } from "react";
-import { DeleteIcon } from "@/lib/icons";
 import { Button } from "@/components/ui/button";
+import { RowDeleteButton } from "@/components/shared/row-delete-button";
 import {
   Sheet,
   SheetContent,
@@ -32,14 +32,13 @@ function EntryRow({ entry }: { entry: VaultEntryRow }) {
   const absAmount = Math.abs(entry.amount);
 
   function handleDelete() {
-    if (!confirm("Delete this entry?")) return;
     startTransition(async () => {
       await deleteVaultEntry(entry.id);
     });
   }
 
   return (
-    <div role="listitem" className="flex items-center gap-3 py-3 px-1 group">
+    <div role="listitem" className="group/row flex items-center gap-3 py-3 px-1">
       {/* Date */}
       <span className="font-mono text-xs text-muted-foreground tabular-nums w-16 shrink-0">
         {formatDate(entry.date)}
@@ -70,16 +69,13 @@ function EntryRow({ entry }: { entry: VaultEntryRow }) {
       </span>
 
       {/* Delete */}
-      <Button
-        variant="ghost"
-        size="icon"
-        className="size-7 opacity-0 group-hover:opacity-100 transition-opacity shrink-0"
-        aria-label={`Delete entry from ${formatDate(entry.date)}`}
-        onClick={handleDelete}
+      {/* Always visible on phones (no hover); two taps to delete. */}
+      <RowDeleteButton
+        label={`Delete entry from ${formatDate(entry.date)}`}
+        onDelete={handleDelete}
         disabled={pending}
-      >
-        <DeleteIcon className="size-4 text-muted-foreground" aria-hidden />
-      </Button>
+        className="sm:opacity-0 sm:group-hover/row:opacity-100 sm:focus-visible:opacity-100"
+      />
     </div>
   );
 }

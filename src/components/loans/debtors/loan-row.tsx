@@ -10,7 +10,7 @@ import type { AccountWithBalance, DebtorWithLoans, LoanWithRemaining } from "@/l
 import { LoanForm } from "../loan-form";
 import { MASK } from "../lib/constants";
 
-export const LOAN_GRID = "sm:grid sm:grid-cols-[7rem_minmax(0,1fr)_8rem_9.5rem_3rem_5.5rem] sm:items-center sm:gap-x-4";
+export const LOAN_GRID = "xl:grid xl:grid-cols-[7rem_minmax(0,1fr)_8rem_9.5rem_3rem_5.5rem] xl:items-center xl:gap-x-4";
 
 /** "27 feb 2026" — es-CO's own short format ("27 de feb de 26") wraps in the column. */
 export function loanDate(value: Date): string {
@@ -78,23 +78,25 @@ export function LoanRow({
           !masked && "cursor-pointer transition-colors hover:bg-muted/30",
         )}
       >
-        <span className="hidden items-center gap-2 whitespace-nowrap text-xs text-muted-foreground sm:flex">
+        <span className="hidden items-center gap-2 whitespace-nowrap text-xs text-muted-foreground xl:flex">
           <ColorDot color={loan.accountColor} title={account} />
           {loanDate(loan.date)}
         </span>
         <span className="flex min-w-0 items-center gap-2 text-sm">
-          <ColorDot color={loan.accountColor} className="sm:hidden" />
-          <span className={cn("truncate", !loan.notes && "text-muted-foreground")}>{masked ? account : loan.notes ?? account}</span>
+          <ColorDot color={loan.accountColor} className="xl:hidden" />
+          <Masked masked={masked} className={cn("truncate", !loan.notes && "text-muted-foreground")}>
+            {loan.notes ?? loan.accountName}
+          </Masked>
         </span>
-        <Amount value={loan.amount} masked={masked} className="hidden text-right text-xs text-muted-foreground sm:block" />
-        <span className="row-span-2 sm:row-span-1">
+        <Amount value={loan.amount} masked={masked} className="hidden text-right text-xs text-muted-foreground xl:block" />
+        <span className="row-span-2 xl:row-span-1">
           <Remaining loan={loan} pct={meta.pct} masked={masked} />
         </span>
-        <span className={cn("hidden text-right text-xs sm:block", ageClass)}>{meta.ageLabel}</span>
-        <span className="hidden justify-end sm:flex">{chip && <StatusChip tone={chip.tone}>{chip.label}</StatusChip>}</span>
+        <span className={cn("hidden text-right text-xs xl:block", ageClass)}>{meta.ageLabel}</span>
+        <span className="hidden justify-end xl:flex">{chip && <StatusChip tone={chip.tone}>{chip.label}</StatusChip>}</span>
 
         {/* Phone meta line */}
-        <span className="flex min-w-0 flex-wrap items-center gap-x-1.5 text-xs text-muted-foreground sm:hidden">
+        <span className="flex min-w-0 flex-wrap items-center gap-x-1.5 text-xs text-muted-foreground xl:hidden">
           {loanDate(loan.date)} · of <Amount value={loan.amount} masked={masked} /> ·{" "}
           <span className={ageClass}>{meta.ageLabel}</span>
           {chip && <StatusChip tone={chip.tone}>{chip.label}</StatusChip>}
