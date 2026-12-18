@@ -141,6 +141,29 @@ export function inferCardPayments(occurrences: FlowOccurrence[], periodStart: Da
   return result.sort((a, b) => b.amount - a.amount);
 }
 
+/** The card a payment note names as a whole word: "Nu - Lila" → Nu, "Menu" → none. */
+export function cardInNote<T extends { name: string }>(note: string | null, cards: T[]): T | null {
+  const text = (note ?? "").toLowerCase();
+  return cards.find((c) => new RegExp(`(^|[^\\p{L}\\p{N}])${escapeRegExp(c.name.toLowerCase())}($|[^\\p{L}\\p{N}])`, "u").test(text)) ?? null;
+}
+
+function escapeRegExp(s: string): string {
+  return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+/**
+ * Card bills still to pay this period, per card (ADR-083). Occurrences are
+ * keyed by card and include payments linked to installment slots, so turning
+ * purchases into installments doesn't hide a bill already paid. A card paid
+ * this period is done; otherwise its usual bill (as inferCardPayments) less
+ * its slots still due, which Safe to spend already holds as installments.
+ */
+export function inferCardBills(occurrences: FlowOccurrence[], periodStart: Date, slotsDue: Map<string, number>): ExpectedFlow[] {
+  return inferCardPayments(occurrences, periodStart)
+    .map((f) => ({ ...f, amount: f.amount - (slotsDue.get(f.key) ?? 0) }))
+    .filter((f) => f.amount > 0);
+}
+
 function repeatsSameAmount(list: FlowOccurrence[]): boolean {
   const totals = totalsByPeriod(list);
   return totals.some((a, i) => totals.some((b, j) => j !== i && Math.abs(a - b) <= SAME_AMOUNT_TOLERANCE * Math.max(a, b)));

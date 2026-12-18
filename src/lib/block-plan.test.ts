@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cardLandings, cardLandsIn, flexibleNext, periodPlan, planVerdict } from "./block-plan";
+import { cardLandings, cardLandsIn, flexibleNext, planCheck, periodPlan, planVerdict } from "./block-plan";
 import type { BlockTotals } from "./spending-blocks";
 
 const block = (b: BlockTotals["block"], spent: number, budget: number): BlockTotals => ({
@@ -54,6 +54,14 @@ describe("periodPlan", () => {
     expect(plan.segments.reduce((s, x) => s + x.percent, 0)).toBeCloseTo(100);
     expect(planVerdict(plan).kind).toBe("negative");
   });
+
+  it("follows Safe to spend while the period runs (ADR-083)", () => {
+    const plan = { onTrack: 261_965, short: 506_835, stillBudgeted: 879_725 };
+    expect(planVerdict(plan, 400_750)).toEqual({ kind: "keep-plan", tone: "caution" });
+    expect(planVerdict(plan, -10_000)).toEqual({ kind: "past-plan", tone: "danger" });
+    expect(planVerdict(plan, 900_000).kind).toBe("short");
+    expect(planVerdict({ onTrack: 800_000, short: 0, stillBudgeted: 100_000 }, 100_000).kind).toBe("on-plan");
+  });
 });
 
 describe("flexibleNext", () => {
@@ -92,5 +100,41 @@ describe("cardLandsIn", () => {
 
   it("clamps the closing day to short months and counts closing day itself as open", () => {
     expect(cardLandsIn(new Date(Date.UTC(2027, 1, 28)), 31, 20, 25)).toMatchObject({ month: 3, year: 2027, closesToday: true });
+  });
+});
+
+describe("planCheck", () => {
+  it("cascades from left in budget to Safe to spend, adding up exactly", () => {
+    const check = planCheck({
+      left: 372_890,
+      flexibleLeft: 879_725,
+      essentialsOver: { names: ["Supermarket", "Services"], amount: 295_892 },
+      fixedOver: { names: ["Home Bills"], amount: 210_943 },
+      safe: 21_973,
+      groups: [
+        { kind: "card", total: 378_777, names: ["Falabella", "Nu"] },
+        { kind: "savings", total: 768_800, names: ["Income − budget"] },
+      ],
+      opening: 27_860,
+    });
+    expect(check.parts.map((p) => [p.key, p.amount])).toEqual([
+      ["flexible", 879_725],
+      ["essentials", -295_892],
+      ["fixed", -210_943],
+    ]);
+    expect(check.steps.map((s) => [s.key, s.amount])).toEqual([
+      ["card", -378_777],
+      ["opening", 27_860],
+    ]);
+  });
+
+  it("names what doesn't add up as other", () => {
+    const none = { names: [], amount: 0 };
+    const check = planCheck({ left: 100, flexibleLeft: 60, essentialsOver: none, fixedOver: none, safe: 150, groups: [], opening: 0 });
+    expect(check.steps).toEqual([{ key: "other", names: [], amount: 50 }]);
+    expect(check.parts.map((p) => [p.key, p.amount])).toEqual([
+      ["flexible", 60],
+      ["rest", 40],
+    ]);
   });
 });

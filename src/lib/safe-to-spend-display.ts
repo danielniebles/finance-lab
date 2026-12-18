@@ -7,12 +7,14 @@ import type { ExpectedFlow } from "./safe-to-spend-flows";
 //
 //   safe = Σ spending wallets + income expected before payday
 //          − commitments paid from a spending wallet
+//          − what the Essentials block still has budgeted
+//          − this period's planned saving not moved yet (ADR-083)
 //
 // A commitment's "paid from" wallet is the majority of its last 3 payments, so
 // a one-off payment from another wallet doesn't flip it. No history → counted.
 // Debtor installments never count; leisure vaults are optional (not committed).
 
-export type CommitmentKind = "bill" | "installment" | "vault" | "fixed" | "card" | "recurring";
+export type CommitmentKind = "bill" | "installment" | "vault" | "essential" | "card" | "recurring" | "savings";
 
 export type Commitment = {
   kind: CommitmentKind;
@@ -42,6 +44,26 @@ export type SafeToSpendInput = {
   expectedIncome?: ExpectedFlow[];
   /** Leisure vault set-asides: shown, never subtracted. */
   optional?: OptionalSetAside[];
+  /** Inputs of this period's planned saving (ADR-083); none → no savings line. */
+  plan?: PlanInput;
+};
+
+export type PlanInput = {
+  /** Income already received into spending wallets this period. */
+  incomeReceived: number;
+  /** Every budget item, all categories: what the plan spends in a period. */
+  budget: number;
+  /** Moved from spending wallets to savings wallets this period. */
+  savedSoFar: number;
+};
+
+export type SavingsPlan = PlanInput & {
+  /** Received + still expected income. */
+  income: number;
+  /** income − budget. */
+  planned: number;
+  /** planned − savedSoFar, never below 0: what's held back. */
+  hold: number;
 };
 
 export type CommitmentGroup = { kind: CommitmentKind; total: number; names: string[] };
@@ -67,11 +89,12 @@ export type SafeToSpend = {
   runsOutOn: Date | null;
   state: SafeToSpendState;
   notCounted: NotCounted[];
+  savings: SavingsPlan | null;
 };
 
 const DAY_MS = 86_400_000;
 const HISTORY = 3;
-const KIND_ORDER: CommitmentKind[] = ["bill", "installment", "vault", "fixed", "card", "recurring"];
+const KIND_ORDER: CommitmentKind[] = ["bill", "installment", "vault", "essential", "card", "recurring", "savings"];
 const DEBTORS_LABEL = "For debtors";
 
 /** UTC midnight of the date's UTC day: stored dates and period bounds live there (ADR-081). */
@@ -150,15 +173,25 @@ export function splitCommitments(
   };
 }
 
+/** This period's planned saving (income − budget) and what of it is still to set aside. */
+export function savingsPlan(plan: PlanInput, incomingTotal: number): SavingsPlan {
+  const income = plan.incomeReceived + incomingTotal;
+  const planned = income - plan.budget;
+  return { ...plan, income, planned, hold: Math.max(0, planned - plan.savedSoFar) };
+}
+
 export function computeSafeToSpend(input: SafeToSpendInput): SafeToSpend {
   const spendingIds = new Set(input.spendingWallets.map((w) => w.id));
   const base = input.spendingWallets.reduce((s, w) => s + w.balance, 0);
-  const { groups, notCounted } = splitCommitments(input.commitments, spendingIds, input.walletNames);
-  const committed = groups.reduce((s, g) => s + g.total, 0);
   const flows = input.expectedIncome ?? [];
   const incoming = flows.filter((f) => f.status === "expected");
   const lateIncome = flows.filter((f) => f.status === "late");
   const incomingTotal = incoming.reduce((s, f) => s + f.amount, 0);
+  const savings = input.plan ? savingsPlan(input.plan, incomingTotal) : null;
+  const savingsLine: Commitment[] =
+    savings && savings.hold > 0 ? [{ kind: "savings", name: "Income − budget", amount: savings.hold, paymentWallets: [] }] : [];
+  const { groups, notCounted } = splitCommitments([...input.commitments, ...savingsLine], spendingIds, input.walletNames);
+  const committed = groups.reduce((s, g) => s + g.total, 0);
   const safe = base + incomingTotal - committed;
   const daysLeft = daysUntil(input.today, input.periodEnd);
   const perDay = safe / daysLeft;
@@ -177,6 +210,7 @@ export function computeSafeToSpend(input: SafeToSpendInput): SafeToSpend {
     runsOutOn: runsOutOn(safe, input.usualDailySpend, input.today, daysLeft),
     state: safeToSpendState(safe, perDay, input.usualDailySpend, lateIncome.length > 0),
     notCounted,
+    savings,
   };
 }
 
@@ -189,9 +223,10 @@ export const COMMITMENT_LABELS: Record<CommitmentKind, string> = {
   bill: "Bills not paid yet",
   installment: "Installments still due",
   vault: "Vault set-asides left",
-  fixed: "Fixed still to spend",
+  essential: "Essentials still budgeted",
   card: "Card payments",
   recurring: "Due before payday, not in a vault",
+  savings: "Savings this period",
 };
 
 /** "Internet, Gas, Admin" or "Internet, Gas +3". */
@@ -207,12 +242,19 @@ export function shortDayLabel(d: Date): string {
   return `${MONTHS_SHORT[d.getUTCMonth()]} ${d.getUTCDate()}`;
 }
 
-/** What a fixed, non-bill budget still has to cover this period: budget − spent, never below 0. */
-export function fixedStillToSpend(rows: { category: string; budget: number; spent: number }[]): Commitment[] {
-  return rows
-    .map((r) => ({ kind: "fixed" as const, name: r.category, amount: Math.max(0, r.budget - r.spent), paymentWallets: [] }))
-    .filter((c) => c.amount > 0)
-    .sort((a, b) => b.amount - a.amount);
+/**
+ * What the Essentials block still has to cover this period (ADR-083): the
+ * block's budget − its spend, never below 0 — overspend in one Essential eats
+ * what another has left. One line, named after the categories with room left.
+ */
+export function essentialsStillBudgeted(rows: { category: string; budget: number; spent: number }[]): Commitment[] {
+  const left = rows.reduce((s, r) => s + r.budget - r.spent, 0);
+  if (left <= 0) return [];
+  const withRoom = rows
+    .filter((r) => r.budget > r.spent)
+    .sort((a, b) => b.budget - b.spent - (a.budget - a.spent))
+    .map((r) => r.category);
+  return [{ kind: "essential", name: withRoom.join(", "), amount: left, paymentWallets: [] }];
 }
 
 /** True while expected income hasn't landed and the spending wallets are below zero until it does. */

@@ -2,7 +2,8 @@ import { describe, expect, it } from "vitest";
 import {
   averagePerDay,
   computeSafeToSpend,
-  fixedStillToSpend,
+  essentialsStillBudgeted,
+  savingsPlan,
   needsCoverUntilIncome,
   daysUntil,
   namesSummary,
@@ -151,7 +152,7 @@ describe("ADR-068 additions", () => {
         c("bill", "Mom", 2_624_000),
         c("installment", "Lindemann", 1_181_963),
         c("installment", "Arriendo", 284_769, ["daily"]),
-        c("fixed", "Pets", 542_764),
+        c("essential", "Pets", 542_764),
         c("card", "Falabella", 575_071),
       ].map((x) => (x.name === "Arriendo" ? { ...x, forDebtor: true } : x)),
     });
@@ -160,7 +161,8 @@ describe("ADR-068 additions", () => {
     expect(r.state).toBe("comfortable");
     expect(r.optional).toEqual([{ name: "December", amount: 750_000 }]);
     expect(r.notCounted).toEqual([{ label: "For debtors", total: 284_769, names: ["Arriendo"] }]);
-    expect(r.groups.map((g) => g.kind)).toEqual(["bill", "installment", "fixed", "card"]);
+    expect(r.groups.map((g) => g.kind)).toEqual(["bill", "installment", "essential", "card"]);
+    expect(r.savings).toBeNull();
     expect(needsCoverUntilIncome(r)).toBe(true);
   });
 
@@ -172,16 +174,28 @@ describe("ADR-068 additions", () => {
     expect(needsCoverUntilIncome(r)).toBe(false);
   });
 
-  it("fixedStillToSpend never goes below zero", () => {
+  it("essentialsStillBudgeted nets the block: overspend eats what others have left", () => {
     expect(
-      fixedStillToSpend([
-        { category: "Supermarket", budget: 1_200_000, spent: 1_512_415 },
+      essentialsStillBudgeted([
+        { category: "Supermarket", budget: 1_200_000, spent: 1_312_415 },
         { category: "Pets", budget: 500_000, spent: 140_200 },
         { category: "Pharmacy", budget: 48_000, spent: 0 },
       ]).map((x) => [x.name, x.amount]),
-    ).toEqual([
-      ["Pets", 359_800],
-      ["Pharmacy", 48_000],
-    ]);
+    ).toEqual([["Pets, Pharmacy", 295_385]]);
+    expect(
+      essentialsStillBudgeted([
+        { category: "Supermarket", budget: 1_200_000, spent: 1_689_815 },
+        { category: "Pets", budget: 500_000, spent: 272_236 },
+      ]),
+    ).toEqual([]);
+  });
+
+  it("holds back the planned saving not moved yet, counting expected income", () => {
+    const plan = { incomeReceived: 6_975_100, budget: 12_539_100, savedSoFar: 300_000 };
+    expect(savingsPlan(plan, 6_332_800)).toMatchObject({ income: 13_307_900, planned: 768_800, hold: 468_800 });
+    expect(savingsPlan({ ...plan, savedSoFar: 900_000 }, 6_332_800).hold).toBe(0);
+    const r = computeSafeToSpend({ ...base, expectedIncome: [nomina], commitments: [], plan });
+    expect(r.groups).toEqual([{ kind: "savings", total: r.savings!.hold, names: ["Income − budget"] }]);
+    expect(r.safe).toBe(r.base + r.incomingTotal - r.savings!.hold);
   });
 });

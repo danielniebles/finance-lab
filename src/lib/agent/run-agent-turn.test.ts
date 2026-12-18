@@ -7,6 +7,7 @@
 
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { formatCOP } from "@/lib/format";
+import { appTodayISO } from "@/lib/financial-period-utils";
 
 // ─── Mocks ────────────────────────────────────────────────────────────────────
 // @anthropic-ai/sdk constructs a real client at module scope in run-agent-turn.ts
@@ -926,7 +927,7 @@ describe("resolveCreateLoan", () => {
       debtorName: "Juan",
       fundingAccountName: BANCOLOMBIA_NAME,
     });
-    const today = new Date().toISOString().slice(0, 10);
+    const today = appTodayISO();
     expect(result.params.date).toBe(today);
   });
 
@@ -1110,7 +1111,7 @@ describe("resolveAccountAdjustment", () => {
       accountName: BANCOLOMBIA_NAME,
       amount: -100_000,
     });
-    const today = new Date().toISOString().slice(0, 10);
+    const today = appTodayISO();
     expect(result.params.date).toBe(today);
   });
 });
@@ -1301,7 +1302,7 @@ describe("resolveAddTransaction", () => {
     vi.mocked(getCategories).mockResolvedValue([makeCategory()]);
 
     const result = await resolveAddTransaction({ amount: -5_000 });
-    const today = new Date().toISOString().slice(0, 10);
+    const today = appTodayISO();
     expect(result.params.date).toBe(today);
     expect(result.params.wallet).toBe("—");
   });

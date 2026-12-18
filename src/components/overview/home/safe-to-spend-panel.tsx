@@ -26,9 +26,10 @@ const KIND_CLASSES: Record<CommitmentKind, string> = {
   bill: "bg-chart-2",
   installment: "bg-chart-5",
   vault: "bg-chart-3",
-  fixed: "bg-chart-7",
+  essential: "bg-chart-7",
   card: "bg-chart-4",
   recurring: "bg-chart-6",
+  savings: "bg-chart-1",
 };
 // Inferred amounts (expected, not certain) get a dashed swatch.
 const DASHED: Partial<Record<CommitmentKind, string>> = { card: "border border-dashed border-chart-4" };
@@ -175,11 +176,19 @@ function kindInfo(kind: CommitmentKind, data: SafeToSpendResult): React.ReactNod
       </InfoPopover>
     );
   }
-  if (kind === "fixed") {
+  if (kind === "essential") {
     return (
-      <InfoPopover title={COMMITMENT_LABELS.fixed}>
-        Each fixed budget that isn&apos;t a bill, minus what you&apos;ve spent on it this period (never below 0). Left out
-        of your usual pace.
+      <InfoPopover title={COMMITMENT_LABELS.essential}>
+        The Essentials block&apos;s budget minus what you&apos;ve spent on it this period, never below 0: one Essential
+        over budget eats what another has left. Left out of your usual pace.
+      </InfoPopover>
+    );
+  }
+  if (kind === "savings" && data.savings) {
+    return (
+      <InfoPopover title={COMMITMENT_LABELS.savings}>
+        What the plan saves: this period&apos;s income (<Money value={data.savings.income} />) minus the budget (
+        <Money value={data.savings.budget} />), less <Money value={data.savings.savedSoFar} /> already moved to savings.
       </InfoPopover>
     );
   }

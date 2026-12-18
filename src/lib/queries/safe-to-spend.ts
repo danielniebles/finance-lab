@@ -16,14 +16,16 @@ import { shiftMonth } from "@/lib/trend-utils";
 import {
   averagePerDay,
   computeSafeToSpend,
-  fixedStillToSpend,
+  essentialsStillBudgeted,
   type Commitment,
+  type PlanInput,
   type OptionalSetAside,
   type SafeToSpend,
 } from "@/lib/safe-to-spend-display";
 import {
   flowKey,
-  inferCardPayments,
+  cardInNote,
+  inferCardBills,
   inferExpectedIncome,
   suggestInstallments,
   type FlowOccurrence,
@@ -99,11 +101,22 @@ async function billCommitments(month: number, year: number): Promise<Commitment[
   return unpaid.map((b) => ({ kind: "bill", name: b.name, amount: b.budget, paymentWallets: history.get(b.id) ?? [] }));
 }
 
+type InstallmentCommitments = {
+  commitments: Commitment[];
+  interest: number;
+  /** Unpaid slots this period per card id, debtors' included (ADR-083). */
+  dueByCard: Map<string, number>;
+};
+
 /** Unpaid slots this period, plus the interest in your own ones (ADR-075). */
-async function installmentCommitments(month: number, year: number): Promise<{ commitments: Commitment[]; interest: number }> {
+async function installmentCommitments(month: number, year: number): Promise<InstallmentCommitments> {
   const { dueThisMonth } = await getMonthSummary(month, year);
   const unpaid = dueThisMonth.filter((d) => d.payment === null);
-  if (unpaid.length === 0) return { commitments: [], interest: 0 };
+  const dueByCard = new Map<string, number>();
+  for (const d of unpaid) {
+    if (d.installment.cardId) dueByCard.set(d.installment.cardId, (dueByCard.get(d.installment.cardId) ?? 0) + d.amount);
+  }
+  if (unpaid.length === 0) return { commitments: [], interest: 0, dueByCard };
   const interest = unpaid
     .filter((d) => !isForDebtor(d.installment))
     .reduce((s, d) => s + slotInterest(d.installment, d.installmentNum), 0);
@@ -122,7 +135,7 @@ async function installmentCommitments(month: number, year: number): Promise<{ co
     paymentWallets: history.get(d.installment.id) ?? [],
     forDebtor: isForDebtor(d.installment),
   }));
-  return { commitments, interest };
+  return { commitments, interest, dueByCard };
 }
 
 /** Mandatory vaults are committed; leisure ones are optional (ADR-068). */
@@ -162,26 +175,28 @@ async function recurringCommitments(periodEnd: Date): Promise<Commitment[]> {
 }
 
 /**
- * Fixed, non-bill budgets per category against what was spent in it this
- * period. `categoryIds` are every fixed or bill category: their spending is
- * committed separately, so the usual pace leaves them out (only variable
- * spending is "usual").
+ * The Essentials block's budget against what was spent in it this period, in
+ * any wallet (ADR-083). `categoryIds` are every bill, Fixed or Essential
+ * category: their spending is committed separately, so the usual pace leaves
+ * them out (only Flexible spending is "usual"). `budget` is every budget item,
+ * the plan's spending for the period.
  */
-async function fixedBudgets(period: Period): Promise<{ commitments: Commitment[]; categoryIds: string[] }> {
+async function blockBudgets(period: Period): Promise<{ commitments: Commitment[]; categoryIds: string[]; budget: number }> {
   const all = await db.budgetItem.findMany({
-    where: { OR: [{ budgetType: "FIXED" }, { isBill: true }] },
-    select: { amount: true, isBill: true, appCategoryId: true, appCategory: { select: { name: true } } },
+    select: { amount: true, isBill: true, appCategoryId: true, appCategory: { select: { name: true, block: true } } },
   });
-  const items = all.filter((i) => !i.isBill);
-  const committedCategoryIds = [...new Set(all.map((i) => i.appCategoryId))];
+  const budget = all.reduce((s, i) => s + i.amount, 0);
+  const committedCategoryIds = [
+    ...new Set(all.filter((i) => i.isBill || i.appCategory.block === "FIXED" || i.appCategory.block === "ESSENTIAL").map((i) => i.appCategoryId)),
+  ];
   const budgets = new Map<string, { category: string; budget: number }>();
-  for (const i of items) {
+  for (const i of all.filter((x) => x.appCategory.block === "ESSENTIAL")) {
     const entry = budgets.get(i.appCategoryId) ?? { category: i.appCategory.name, budget: 0 };
     entry.budget += i.amount;
     budgets.set(i.appCategoryId, entry);
   }
   const categoryIds = [...budgets.keys()];
-  if (categoryIds.length === 0) return { commitments: [], categoryIds: committedCategoryIds };
+  if (categoryIds.length === 0) return { commitments: [], categoryIds: committedCategoryIds, budget };
   const spent = await db.transaction.groupBy({
     by: ["appCategoryId"],
     _sum: { amount: true },
@@ -189,7 +204,45 @@ async function fixedBudgets(period: Period): Promise<{ commitments: Commitment[]
   });
   const spentBy = new Map(spent.map((s) => [s.appCategoryId, Math.abs(s._sum.amount ?? 0)]));
   const rows = [...budgets].map(([id, b]) => ({ ...b, spent: spentBy.get(id) ?? 0 }));
-  return { commitments: fixedStillToSpend(rows), categoryIds: committedCategoryIds };
+  return { commitments: essentialsStillBudgeted(rows), categoryIds: committedCategoryIds, budget };
+}
+
+/**
+ * Money moved this period from a spending wallet to a savings wallet (a
+ * transfer pair whose other side sits in an isSavings, non-spending wallet).
+ */
+async function savedThisPeriod(walletIds: string[], period: Period): Promise<number> {
+  const out = await db.transaction.findMany({
+    where: {
+      walletId: { in: walletIds },
+      isTransfer: true,
+      amount: { lt: 0 },
+      transferPairId: { not: null },
+      date: { gte: period.start, lt: period.end },
+    },
+    select: { id: true, amount: true, transferPairId: true },
+  });
+  if (out.length === 0) return 0;
+  const toSavings = await db.transaction.findMany({
+    where: {
+      transferPairId: { in: out.map((t) => t.transferPairId as string) },
+      id: { notIn: out.map((t) => t.id) },
+      walletRef: { isSavings: true, isSpending: false },
+    },
+    select: { transferPairId: true },
+  });
+  const pairs = new Set(toSavings.map((t) => t.transferPairId));
+  return out.filter((t) => pairs.has(t.transferPairId)).reduce((s, t) => s - t.amount, 0);
+}
+
+/** Spending wallets' balance when the period opened: today's balance minus this period's flows. */
+async function openingBase(walletIds: string[], base: number, period: Period): Promise<number> {
+  if (walletIds.length === 0) return 0;
+  const agg = await db.transaction.aggregate({
+    _sum: { amount: true },
+    where: { walletId: { in: walletIds }, date: { gte: period.start, lt: period.end } },
+  });
+  return base - (agg._sum.amount ?? 0);
 }
 
 const flowSelect = { id: true, date: true, amount: true, note: true } as const;
@@ -224,6 +277,33 @@ async function cardOccurrences(walletIds: string[], periods: Period[], cardCateg
     select: flowSelect,
   });
   return rows.flatMap((t) => toOccurrence(t, periods) ?? []);
+}
+
+/**
+ * Every card payment from the spending wallets, keyed by card (ADR-083): a
+ * payment linked to installment slots belongs to their card; an unlinked one
+ * to the card its note names. Payments with no card are left out.
+ */
+async function cardBillOccurrences(walletIds: string[], periods: Period[], cardCategoryId: string | null): Promise<FlowOccurrence[]> {
+  if (!cardCategoryId) return [];
+  const [rows, cards] = await Promise.all([
+    db.transaction.findMany({
+      where: {
+        walletId: { in: walletIds },
+        appCategoryId: cardCategoryId,
+        date: { gte: periods[periods.length - 1].start, lt: periods[0].end },
+        amount: { lt: 0 },
+      },
+      select: { ...flowSelect, installmentPayments: { select: { installment: { select: { cardId: true } } } } },
+    }),
+    db.creditCard.findMany({ select: { id: true, name: true } }),
+  ]);
+  return rows.flatMap((t) => {
+    const linked = t.installmentPayments.find((p) => p.installment.cardId)?.installment.cardId;
+    const card = linked ? cards.find((c) => c.id === linked) : cardInNote(t.note, cards);
+    const occurrence = card ? toOccurrence(t, periods) : null;
+    return occurrence && card ? [{ ...occurrence, key: card.id, name: card.name }] : [];
+  });
 }
 
 /** Everyday spend per day from the spending wallets over the previous periods. */
@@ -288,6 +368,8 @@ export type SafeToSpendResult = SafeToSpend & {
   suggestions: InstallmentSuggestions;
   /** Interest in your own installment slots still due this period (ADR-075). */
   installmentInterest: number;
+  /** Spending wallets' balance when the period opened. */
+  openingBase: number;
 };
 
 async function spendingWalletsNow() {
@@ -314,23 +396,32 @@ export async function getSafeToSpend(now: Date = new Date()): Promise<SafeToSpen
   ]);
   const walletIds = spendingWallets.map((w) => w.id);
 
-  const [bills, installments, vaults, recurring, fixed, income, cards, declared] = await Promise.all([
+  const [bills, installments, vaults, recurring, blocks, income, cards, declared, saved] = await Promise.all([
     billCommitments(month, year),
     installmentCommitments(month, year),
     vaultCommitments(month, year),
     recurringCommitments(current.end),
-    fixedBudgets(current),
+    blockBudgets(current),
     incomeOccurrences(walletIds, periods),
     cardOccurrences(walletIds, periods, cardCategory?.id ?? null),
     getDeclaredIncome(walletIds, current, now),
+    savedThisPeriod(walletIds, current),
   ]);
-  const excluded = [...fixed.categoryIds, ...(cardCategory ? [cardCategory.id] : [])];
-  const [usual, suggestions] = await Promise.all([
+  const excluded = [...blocks.categoryIds, ...(cardCategory ? [cardCategory.id] : [])];
+  const base = spendingWallets.reduce((s, w) => s + w.balance, 0);
+  const [usual, suggestions, opening, cardBills] = await Promise.all([
     usualDailySpend(walletIds, periods, excluded),
     installmentSuggestions(cards),
+    openingBase(walletIds, base, current),
+    cardBillOccurrences(walletIds, periods, cardCategory?.id ?? null),
   ]);
+  const plan: PlanInput = {
+    incomeReceived: income.filter((o) => o.periodsAgo === 0).reduce((s, o) => s + o.amount, 0),
+    budget: blocks.budget,
+    savedSoFar: saved,
+  };
 
-  const cardCommitments: Commitment[] = inferCardPayments(cards, current.start).map((f) => ({
+  const cardCommitments: Commitment[] = inferCardBills(cardBills, current.start, installments.dueByCard).map((f) => ({
     kind: "card",
     name: f.name,
     amount: f.amount,
@@ -339,7 +430,7 @@ export async function getSafeToSpend(now: Date = new Date()): Promise<SafeToSpen
 
   const result = computeSafeToSpend({
     spendingWallets,
-    commitments: [...bills, ...installments.commitments, ...vaults.committed, ...fixed.commitments, ...cardCommitments, ...recurring],
+    commitments: [...bills, ...installments.commitments, ...vaults.committed, ...blocks.commitments, ...cardCommitments, ...recurring],
     walletNames: new Map(allWallets.map((w) => [w.id, w.label])),
     today,
     periodEnd: current.end,
@@ -347,9 +438,11 @@ export async function getSafeToSpend(now: Date = new Date()): Promise<SafeToSpen
     // Declared schedules win; inference is the fallback (ADR-069).
     expectedIncome: declared ?? inferExpectedIncome(income, dayIndex(today, current.start), current.start),
     optional: vaults.optional,
+    plan,
   });
   return { ...result, periodEnd: current.end, spendingWalletNames: spendingWallets.map((w) => w.name),
     suggestions,
     installmentInterest: installments.interest,
+    openingBase: opening,
   };
 }

@@ -7,12 +7,13 @@ import { buildHomeInsights } from "@/lib/home-insights";
 import { unpaidBills } from "@/lib/bill-display";
 import { getBills, type BillsForMonth } from "@/lib/queries/bills";
 import { getCategoryAverages, getFlexibleNextInputs } from "@/lib/queries/spending-blocks";
-import { cardLandings, ENDING_WINDOW, flexibleNext, periodPlan } from "@/lib/block-plan";
+import { cardLandings, ENDING_WINDOW, flexibleNext, periodPlan, planCheck } from "@/lib/block-plan";
+import { PlanCheckCard } from "@/components/expenses/analysis/plan-check";
 import { shiftMonth } from "@/lib/period-comparison-utils";
 import { MONTH_NAMES } from "@/lib/format";
 import { PlanHero } from "@/components/expenses/analysis/plan-hero";
 import { FlexibleNextCard } from "@/components/expenses/analysis/flexible-next";
-import { CARD_PAYMENT_CATEGORY } from "@/lib/queries/safe-to-spend";
+import { CARD_PAYMENT_CATEGORY, getSafeToSpend, type SafeToSpendResult } from "@/lib/queries/safe-to-spend";
 import { BLOCK_META, essentialRows, overBudgetIn, periodRangeLabel, splitFlexible, summarizeBlocks, type BlockTotals, type SpendingBlock } from "@/lib/spending-blocks";
 import { Money, SectionHeader } from "@/components/ds";
 import type { WalletOption } from "@/components/shared/wallet-select";
@@ -156,15 +157,39 @@ function CategoriesView({ data, bills, month, year, walletId, block, walletOptio
   );
 }
 
-// The plan by block (ADR-082): the period's plan, Flexible's next period and
-// Essentials against their recent average.
+function blockOver(rows: Row[], blocks: BlockTotals[], block: SpendingBlock) {
+  return { names: overBudgetIn(rows, block).names, amount: blocks.find((b) => b.block === block)?.over ?? 0 };
+}
+
+/** From Categories' left in budget to Safe to spend (ADR-083). */
+function checkAgainstPlan(data: Analysis, blocks: BlockTotals[], safe: SafeToSpendResult) {
+  const flexible = blocks.find((b) => b.block === "FLEXIBLE");
+  const rows = data.categoryBreakdown;
+  return planCheck({
+    left: data.totalBudget - data.totalExpenses,
+    flexibleLeft: (flexible?.budget ?? 0) - (flexible?.spent ?? 0),
+    essentialsOver: blockOver(rows, blocks, "ESSENTIAL"),
+    fixedOver: blockOver(rows, blocks, "FIXED"),
+    safe: safe.safe,
+    groups: safe.groups,
+    opening: safe.openingBase,
+  });
+}
+
+// The plan by block (ADR-082): the period's plan, Safe to spend checked against
+// it (running period only, ADR-083), Flexible's next period and Essentials
+// against their recent average.
 async function BlocksView({ data, month, year, walletId }: UrlProps & { data: Analysis }) {
   const startDay = parseInt(process.env.FINANCIAL_MONTH_START_DAY ?? "1", 10);
-  const [history, nextInputs] = await Promise.all([getCategoryAverages(month, year, walletId), getFlexibleNextInputs(month, year)]);
-  const rows = data.categoryBreakdown;
-  const { blocks, unassigned } = summarizeBlocks(rows);
   const { daysElapsed, daysInPeriod } = periodDays(month, year);
   const open = daysElapsed !== null && daysInPeriod !== null;
+  const [history, nextInputs, safe] = await Promise.all([
+    getCategoryAverages(month, year, walletId),
+    getFlexibleNextInputs(month, year),
+    open ? getSafeToSpend() : null,
+  ]);
+  const rows = data.categoryBreakdown;
+  const { blocks, unassigned } = summarizeBlocks(rows);
   const plan = periodPlan({
     income: data.totalIncome,
     spent: data.totalExpenses,
@@ -177,7 +202,8 @@ async function BlocksView({ data, month, year, walletId }: UrlProps & { data: An
   const flexBudget = blocks.find((b) => b.block === "FLEXIBLE")?.budget ?? 0;
   return (
     <>
-      <PlanHero plan={plan} daysLeft={open ? daysInPeriod - daysElapsed : null} />
+      <PlanHero plan={plan} daysLeft={open ? daysInPeriod - daysElapsed : null} safe={safe?.safe ?? null} />
+      {safe && <PlanCheckCard data={safe} check={checkAgainstPlan(data, blocks, safe)} month={month} />}
       <div className="grid items-start gap-4 lg:grid-cols-2">
         <FlexibleNextCard
           next={flexibleNext(nextInputs.slots, flexBudget)}

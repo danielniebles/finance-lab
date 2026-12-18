@@ -3,6 +3,7 @@
 import { BLOCK_ORDER, type BlockTotals, type SpendingBlock } from "@/lib/spending-blocks";
 import { financialMonthYear } from "@/lib/financial-period-utils";
 import type { Tone } from "@/lib/status";
+import type { CommitmentKind } from "@/lib/safe-to-spend-display";
 
 // ─── This period's plan ───────────────────────────────────────────────────────
 
@@ -52,7 +53,20 @@ export function periodPlan(input: {
 }
 
 /** The plan chip: saving at least the plan, saving less, or spending past the income. */
-export function planVerdict(plan: Pick<PeriodPlan, "onTrack" | "short">): { kind: "on-plan" | "short" | "negative"; tone: Tone } {
+export type PlanVerdictKind = "on-plan" | "short" | "negative" | "keep-plan" | "past-plan";
+
+/**
+ * The hero's chip. While the period runs and Safe to spend is known (ADR-083),
+ * it answers what Safe to spend answers: when it's less than what's still
+ * budgeted, spending it all would miss the plan, so the chip says how much
+ * keeps the plan ("keep-plan"), or that the plan is already missed ("past-plan").
+ */
+export function planVerdict(
+  plan: Pick<PeriodPlan, "onTrack" | "short" | "stillBudgeted">,
+  safe: number | null = null,
+): { kind: PlanVerdictKind; tone: Tone } {
+  if (safe !== null && safe < 0) return { kind: "past-plan", tone: "danger" };
+  if (safe !== null && safe < plan.stillBudgeted) return { kind: "keep-plan", tone: "caution" };
   if (plan.onTrack < 0) return { kind: "negative", tone: "danger" };
   if (plan.short > 0) return { kind: "short", tone: "caution" };
   return { kind: "on-plan", tone: "positive" };
@@ -133,4 +147,54 @@ export function cardLandings(cards: { name: string; closingDay: number; dueDay: 
     const state = l.closesToday ? "today" : l.closed ? "closed" : "open";
     return { name: c.name, day: c.closingDay, state, month: l.month };
   });
+}
+
+// ─── Safe to spend, checked against the plan (ADR-083) ────────────────────────
+
+export type PlanCheckStep = { key: CommitmentKind | "opening" | "other"; names: string[]; amount: number };
+
+/** What "Left in budget" is made of: Flexible left, overspend by block, and the rest. */
+export type PlanPart = { key: "flexible" | "essentials" | "fixed" | "rest"; names: string[]; amount: number };
+
+export type PlanCheck = {
+  /** Total budget − total spent: Categories' "Left in budget". */
+  left: number;
+  /** Flexible left first; zero parts dropped; they add up to left. */
+  parts: PlanPart[];
+  /** Signed steps from left to safe; "other" makes them add up exactly. */
+  steps: PlanCheckStep[];
+  safe: number;
+};
+
+/**
+ * One cascade from the plan to the wallet: what's left in budget, minus what
+ * Safe to spend still holds for this period (the planned saving is already in
+ * the budget, so it isn't a step), plus the balance the period opened with.
+ * Whatever is left (other wallets, income vs plan, timing) is "other".
+ */
+export function planCheck(input: {
+  left: number;
+  flexibleLeft: number;
+  essentialsOver: { names: string[]; amount: number };
+  fixedOver: { names: string[]; amount: number };
+  safe: number;
+  groups: { kind: CommitmentKind; total: number; names: string[] }[];
+  opening: number;
+}): PlanCheck {
+  const held: PlanCheckStep[] = input.groups
+    .filter((g) => g.kind !== "savings" && g.total > 0)
+    .map((g) => ({ key: g.kind, names: g.names, amount: -g.total }));
+  const known = [...held, ...(Math.round(input.opening) === 0 ? [] : [{ key: "opening" as const, names: [], amount: input.opening }])];
+  const other = input.safe - input.left - known.reduce((s, r) => s + r.amount, 0);
+  const steps = Math.round(other) === 0 ? known : [...known, { key: "other" as const, names: [], amount: other }];
+  const over: PlanPart[] = [
+    { key: "essentials", names: input.essentialsOver.names, amount: -input.essentialsOver.amount },
+    { key: "fixed", names: input.fixedOver.names, amount: -input.fixedOver.amount },
+  ];
+  const rest = input.left - input.flexibleLeft - over.reduce((s, p) => s + p.amount, 0);
+  const parts: PlanPart[] = [
+    { key: "flexible", names: [], amount: input.flexibleLeft },
+    ...[...over, { key: "rest" as const, names: [], amount: rest }].filter((p) => Math.round(p.amount) !== 0),
+  ];
+  return { left: input.left, parts, steps, safe: input.safe };
 }

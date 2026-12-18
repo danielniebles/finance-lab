@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import {
   flowKey,
   inferCardPayments,
+  cardInNote,
+  inferCardBills,
   inferExpectedIncome,
   median,
   suggestInstallments,
@@ -101,5 +103,37 @@ describe("suggestInstallments", () => {
 
   it("skips dismissed keys", () => {
     expect(suggestInstallments(occ, new Set(["apple watch", "cuota mueble"]))).toEqual([]);
+  });
+});
+
+describe("card bills by card (ADR-083)", () => {
+  const start = new Date(Date.UTC(2026, 10, 25));
+  const occ = (key: string, periodsAgo: number, amount: number): FlowOccurrence => ({
+    id: `${key}-${periodsAgo}`,
+    key,
+    name: key === "fal" ? "Falabella" : "Nu",
+    periodsAgo,
+    dayInPeriod: 15,
+    date: new Date(Date.UTC(2026, 10 - periodsAgo, 10)),
+    amount,
+  });
+
+  it("finds the card a note names as a whole word", () => {
+    const cards = [{ name: "Nu" }, { name: "Falabella" }];
+    expect(cardInNote("Nu - Lila", cards)?.name).toBe("Nu");
+    expect(cardInNote("Pago FALABELLA", cards)?.name).toBe("Falabella");
+    expect(cardInNote("Menu nuevo", cards)).toBeNull();
+    expect(cardInNote(null, cards)).toBeNull();
+  });
+
+  it("a card paid this period is done, even through installment slots", () => {
+    const r = inferCardBills([occ("fal", 3, 255_313), occ("fal", 2, 254_167), occ("fal", 1, 242_478), occ("fal", 0, 242_478)], start, new Map());
+    expect(r).toEqual([]);
+  });
+
+  it("not paid yet: the usual bill less its slots still due", () => {
+    const history = [occ("nu", 3, 107_245), occ("nu", 1, 140_828)];
+    expect(inferCardBills(history, start, new Map([["nu", 94_198]])).map((f) => [f.name, f.amount])).toEqual([["Nu", 29_838.5]]);
+    expect(inferCardBills(history, start, new Map([["nu", 200_000]]))).toEqual([]);
   });
 });
