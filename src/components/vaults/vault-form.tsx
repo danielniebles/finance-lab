@@ -25,6 +25,7 @@ import type { VaultKind, VaultGoalType } from "@/generated/prisma";
 import type { VaultWithMetrics } from "@/lib/queries/vaults";
 import type { VaultPeriod } from "@/lib/vault-utils";
 import type { CategoryOption } from "@/lib/queries/expenses";
+import { PERIODIC_VAULT } from "@/lib/periodic-purchases";
 
 type FormState = {
   name: string;
@@ -88,6 +89,16 @@ type Props = {
   period: VaultPeriod;
   categories: CategoryOption[];
 };
+
+function ArchiveNote({ name }: { name: string }) {
+  return (
+    <p className="text-sm text-muted-foreground">
+      <span className="font-medium text-foreground">{name}</span> will be hidden from the dashboard. Its entries are kept.
+      {name === PERIODIC_VAULT &&
+        " Its purchases stop, the \"Periodic purchases\" budget items go and Analysis › Blocks suggests them again."}
+    </p>
+  );
+}
 
 export function VaultForm({ open, mode, vault, onClose, period, categories }: Props) {
   const [form, setForm] = useState<FormState>(() => (mode === "edit" && vault ? toFormState(vault) : EMPTY_FORM));
@@ -153,10 +164,7 @@ export function VaultForm({ open, mode, vault, onClose, period, categories }: Pr
           </FormFooter>
         }
       >
-        <p className="text-sm text-muted-foreground">
-          <span className="font-medium text-foreground">{vault.name}</span> will be hidden from the dashboard. Its
-          entries are kept.
-        </p>
+        <ArchiveNote name={vault.name} />
       </FormDialog>
     );
   }

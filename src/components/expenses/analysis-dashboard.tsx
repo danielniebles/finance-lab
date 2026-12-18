@@ -9,6 +9,8 @@ import { getBills, type BillsForMonth } from "@/lib/queries/bills";
 import { getCategoryAverages, getFlexibleNextInputs } from "@/lib/queries/spending-blocks";
 import { cardLandings, ENDING_WINDOW, flexibleNext, periodPlan, planCheck } from "@/lib/block-plan";
 import { PlanCheckCard } from "@/components/expenses/analysis/plan-check";
+import { PeriodicPurchasesCard } from "@/components/expenses/analysis/periodic-purchases";
+import { getPeriodicPurchases } from "@/lib/queries/periodic-purchases";
 import { shiftMonth } from "@/lib/period-comparison-utils";
 import { MONTH_NAMES } from "@/lib/format";
 import { PlanHero } from "@/components/expenses/analysis/plan-hero";
@@ -176,17 +178,24 @@ function checkAgainstPlan(data: Analysis, blocks: BlockTotals[], safe: SafeToSpe
   });
 }
 
+/** What only the running period shows: Safe to spend and periodic purchases. */
+async function runningPeriodData(open: boolean) {
+  if (!open) return [null, null] as const;
+  return Promise.all([getSafeToSpend(), getPeriodicPurchases()]);
+}
+
 // The plan by block (ADR-082): the period's plan, Safe to spend checked against
 // it (running period only, ADR-083), Flexible's next period and Essentials
-// against their recent average.
+// against their recent average, and periodic purchases to set aside for
+// (running period only, ADR-084).
 async function BlocksView({ data, month, year, walletId }: UrlProps & { data: Analysis }) {
   const startDay = parseInt(process.env.FINANCIAL_MONTH_START_DAY ?? "1", 10);
   const { daysElapsed, daysInPeriod } = periodDays(month, year);
   const open = daysElapsed !== null && daysInPeriod !== null;
-  const [history, nextInputs, safe] = await Promise.all([
+  const [history, nextInputs, [safe, periodic]] = await Promise.all([
     getCategoryAverages(month, year, walletId),
     getFlexibleNextInputs(month, year),
-    open ? getSafeToSpend() : null,
+    runningPeriodData(open),
   ]);
   const rows = data.categoryBreakdown;
   const { blocks, unassigned } = summarizeBlocks(rows);
@@ -213,6 +222,9 @@ async function BlocksView({ data, month, year, walletId }: UrlProps & { data: An
         />
         <EssentialsTrend rows={essentialRows(rows, history.averages)} rangeLabel={periodRangeLabel(history.from, history.to)} />
       </div>
+      {periodic && (
+        <PeriodicPurchasesCard data={{ ...periodic, budgets: Object.fromEntries(periodic.budgets) }} plannedToSave={plan.planned} />
+      )}
     </>
   );
 }

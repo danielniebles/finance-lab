@@ -541,6 +541,12 @@ model InstallmentSuggestionDismissal {
   createdAt DateTime @default(now())
 }
 
+// A periodic purchase (ADR-084) the user chose not to set aside for: never suggested again until undone.
+model PeriodicPurchaseDismissal {
+  key       String   @id
+  createdAt DateTime @default(now())
+}
+
 // ─── Income schedules (ADR-069) ──────────────────────────────────────────────
 
 enum IncomeKind {

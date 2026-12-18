@@ -5,6 +5,7 @@ import { db } from "@/lib/db";
 import { VaultKind, VaultGoalType, TransactionSource } from "@/generated/prisma";
 import { earmarksForEntry } from "@/lib/queries/vault-envelopes";
 import { appToday, appTodayStored, utcDayNumber } from "@/lib/financial-period-utils";
+import { PERIODIC_BUDGET_ITEM, PERIODIC_VAULT } from "@/lib/periodic-purchases";
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -107,13 +108,21 @@ export async function updateVault(id: string, data: VaultUpdate) {
   revalidateVaultPaths();
 }
 
+/**
+ * Archives a vault. The periodic purchases vault (ADR-084) also takes back
+ * what it added: its recurring expenses stop and the "Periodic purchases"
+ * budget items go, so the budget and the planned saving are as before.
+ */
 export async function archiveVault(id: string) {
-  await db.vault.update({
-    where: { id },
-    data: { archivedAt: new Date() },
+  await db.$transaction(async (tx) => {
+    const vault = await tx.vault.update({ where: { id }, data: { archivedAt: new Date() } });
+    if (vault.name !== PERIODIC_VAULT) return;
+    await tx.recurringExpense.updateMany({ where: { fundingVaultId: id }, data: { active: false } });
+    await tx.budgetItem.deleteMany({ where: { name: PERIODIC_BUDGET_ITEM } });
   });
 
   revalidateVaultPaths();
+  revalidateExpensesPaths();
 }
 
 // ─── Vault entries ────────────────────────────────────────────────────────────
