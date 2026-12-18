@@ -22,16 +22,16 @@ function Figure({ label, value, big, sub }: { label: string; value: number; big?
   );
 }
 
-function AllOfIt({ plan }: { plan: PeriodPlan }) {
+function IfAllSpent({ plan }: { plan: PeriodPlan }) {
   return (
     <span className="text-xs text-muted-foreground">
       {plan.onTrack >= 0 ? (
         <>
-          All of it saves <Money value={plan.onTrack} />
+          Spending all still budgeted saves <Money value={plan.onTrack} />
         </>
       ) : (
         <>
-          All of it spends <Money value={-plan.onTrack} /> past income
+          Spending all still budgeted goes <Money value={-plan.onTrack} /> past income
         </>
       )}
       {plan.short > 0 && (
@@ -59,7 +59,7 @@ function VerdictChip({ plan, open, safe }: { plan: PeriodPlan; open: boolean; sa
             </>
           )}
         </StatusChip>
-        <AllOfIt plan={plan} />
+        <IfAllSpent plan={plan} />
       </div>
     );
   }
@@ -122,13 +122,6 @@ export function PlanHero({ plan, daysLeft, safe = null }: { plan: PeriodPlan; da
           <Figure
             label={`Still budgeted, ${daysLeft} ${daysLeft === 1 ? "day" : "days"} left`}
             value={plan.stillBudgeted}
-            sub={
-              safe !== null && (
-                <>
-                  Spendable <Money value={Math.max(safe, 0)} className="text-foreground" /> · Safe to spend
-                </>
-              )
-            }
           />
         )}
         <VerdictChip plan={plan} open={open} safe={safe} />
