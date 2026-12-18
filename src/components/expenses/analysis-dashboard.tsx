@@ -185,9 +185,9 @@ async function runningPeriodData(open: boolean) {
 }
 
 // The plan by block (ADR-082): the period's plan, Safe to spend checked against
-// it (running period only, ADR-083), Flexible's next period and Essentials
-// against their recent average, and periodic purchases to set aside for
-// (running period only, ADR-084).
+// it (running period only, ADR-083), Essentials against their recent average,
+// periodic purchases to set aside for (running period only, ADR-084) and
+// Flexible's next period. Every section full width, columns inside.
 async function BlocksView({ data, month, year, walletId }: UrlProps & { data: Analysis }) {
   const startDay = parseInt(process.env.FINANCIAL_MONTH_START_DAY ?? "1", 10);
   const { daysElapsed, daysInPeriod } = periodDays(month, year);
@@ -213,18 +213,16 @@ async function BlocksView({ data, month, year, walletId }: UrlProps & { data: An
     <>
       <PlanHero plan={plan} daysLeft={open ? daysInPeriod - daysElapsed : null} safe={safe?.safe ?? null} />
       {safe && <PlanCheckCard data={safe} check={checkAgainstPlan(data, blocks, safe)} month={month} />}
-      <div className="grid items-start gap-4 lg:grid-cols-2">
-        <FlexibleNextCard
-          next={flexibleNext(nextInputs.slots, flexBudget)}
-          month={next.month}
-          endingBy={MONTH_NAMES[shiftMonth(next.month, next.year, ENDING_WINDOW - 1).month - 1]}
-          cards={open ? cardLandings(nextInputs.cards, appToday(), startDay) : []}
-        />
-        <EssentialsTrend rows={essentialRows(rows, history.averages)} rangeLabel={periodRangeLabel(history.from, history.to)} />
-      </div>
+      <EssentialsTrend rows={essentialRows(rows, history.averages)} rangeLabel={periodRangeLabel(history.from, history.to)} />
       {periodic && (
         <PeriodicPurchasesCard data={{ ...periodic, budgets: Object.fromEntries(periodic.budgets) }} plannedToSave={plan.planned} />
       )}
+      <FlexibleNextCard
+        next={flexibleNext(nextInputs.slots, flexBudget)}
+        month={next.month}
+        endingBy={MONTH_NAMES[shiftMonth(next.month, next.year, ENDING_WINDOW - 1).month - 1]}
+        cards={open ? cardLandings(nextInputs.cards, appToday(), startDay) : []}
+      />
     </>
   );
 }

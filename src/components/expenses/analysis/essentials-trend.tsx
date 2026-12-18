@@ -24,7 +24,7 @@ function Legend() {
 
 function EssentialLine({ row }: { row: EssentialRow }) {
   return (
-    <li className="flex flex-col gap-2 py-3.5">
+    <li className="flex flex-col gap-2 rounded-xl bg-muted/40 px-4 py-3.5">
       <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 text-sm">
         <span className="font-medium">{row.name}</span>
         <span>
@@ -64,7 +64,7 @@ export function EssentialsTrend({ rows, rangeLabel }: { rows: EssentialRow[]; ra
         <span className="text-xs text-muted-foreground">Average of {rangeLabel}</span>
       </div>
       <Legend />
-      <ul className="divide-y divide-border/40">
+      <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {rows.map((r) => (
           <EssentialLine key={r.id} row={r} />
         ))}
