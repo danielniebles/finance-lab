@@ -156,7 +156,7 @@ describe("runImageTurnAndDeliverToTelegram", () => {
     process.env.TELEGRAM_ALLOWED_CHAT_ID = "12345";
   });
 
-  const IMAGE = { base64: "ZmFrZS1pbWFnZS1ieXRlcw==", mediaType: "image/jpeg" };
+  const IMAGE = { base64: "ZmFrZS1pbWFnZS1ieXRlcw==", mediaType: "image/jpeg" as const };
 
   it("sends the 'Reading the screenshot' echo before running the turn", async () => {
     await runImageTurnAndDeliverToTelegram(IMAGE);

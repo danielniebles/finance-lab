@@ -8,6 +8,9 @@ Going forward, add a dated entry here as part of any `/commit` that ships a
 user-facing change (new feature, fix, redesign) — skip pure internal
 refactors/chores unless they're worth remembering.
 
+## 2026-12-19
+- Advisor: images in the web chat and through `/api/ingest`, with optional delivery to the web (ADR-087)
+
 ## 2026-12-09
 - Installment suggestion: ask total payments and backfill earlier paid slots (`2668241`)
 - Vaults: per-expense coverage, clickable recurring list, categorized split (ADR-070) (`e942083`)

@@ -1,14 +1,103 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import ReactMarkdown from "react-markdown";
+import Image from "next/image";
+import ReactMarkdown, { type Components } from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { cn } from "@/lib/utils";
 import { ActionCard } from "./action-card";
 import type { ChatItem, Message, ProposalEvent } from "./chat-provider";
 
+const MARKDOWN_COMPONENTS: Components = {
+  p: ({ children }) => <p className="mb-2 last:mb-0">{children}</p>,
+  ul: ({ children }) => (
+    <ul className="mb-2 last:mb-0 pl-4 space-y-0.5 list-disc">{children}</ul>
+  ),
+  ol: ({ children }) => (
+    <ol className="mb-2 last:mb-0 pl-4 space-y-0.5 list-decimal">{children}</ol>
+  ),
+  li: ({ children }) => <li className="leading-snug">{children}</li>,
+  strong: ({ children }) => <strong className="font-semibold">{children}</strong>,
+  h3: ({ children }) => <p className="font-semibold mt-2 mb-1 first:mt-0">{children}</p>,
+  h4: ({ children }) => <p className="font-medium mt-2 mb-0.5 first:mt-0">{children}</p>,
+  code: ({ children }) => (
+    <code className="font-mono text-xs bg-muted rounded px-1 py-0.5">{children}</code>
+  ),
+  hr: () => <hr className="my-2 border-border/60" />,
+  table: ({ children }) => (
+    <div className="overflow-x-auto my-2">
+      <table className="w-full text-xs border-collapse">{children}</table>
+    </div>
+  ),
+  th: ({ children }) => (
+    <th className="border border-border/40 px-2 py-1 text-left font-semibold bg-muted/30 font-mono tabular-nums whitespace-nowrap">
+      {children}
+    </th>
+  ),
+  td: ({ children }) => (
+    <td className="border border-border/40 px-2 py-1 font-mono tabular-nums whitespace-nowrap">
+      {children}
+    </td>
+  ),
+};
+
 function isProposal(item: ChatItem): item is ProposalEvent {
   return "type" in item && (item as ProposalEvent).type === "proposal";
+}
+
+function TypingDots({ dotClassName }: { dotClassName: string }) {
+  const dot = cn("size-1.5 rounded-full animate-bounce", dotClassName);
+  return (
+    <span className="flex gap-1 items-center h-4">
+      <span className={cn(dot, "[animation-delay:0ms]")} />
+      <span className={cn(dot, "[animation-delay:150ms]")} />
+      <span className={cn(dot, "[animation-delay:300ms]")} />
+    </span>
+  );
+}
+
+function MessageContent({ message }: { message: Message }) {
+  if (!message.content && !message.image) return <TypingDots dotClassName="bg-current" />;
+  if (message.role === "assistant") {
+    return (
+      <ReactMarkdown remarkPlugins={[remarkGfm]} components={MARKDOWN_COMPONENTS}>
+        {message.content}
+      </ReactMarkdown>
+    );
+  }
+  return (
+    <>
+      {message.image && (
+        <Image
+          src={message.image}
+          alt="Image you sent"
+          width={240}
+          height={240}
+          unoptimized
+          className={cn("h-auto max-h-60 w-auto rounded-lg", message.content && "mb-2")}
+        />
+      )}
+      {message.content}
+    </>
+  );
+}
+
+function MessageBubble({ message }: { message: Message }) {
+  const isUser = message.role === "user";
+  return (
+    <div className={cn("flex", isUser ? "justify-end" : "justify-start")}>
+      <div
+        className={cn(
+          "max-w-[80%] rounded-2xl px-3.5 py-2.5 text-sm",
+          isUser
+            ? "bg-primary text-primary-foreground rounded-br-sm"
+            : "bg-muted text-foreground rounded-bl-sm",
+        )}
+      >
+        <MessageContent message={message} />
+      </div>
+    </div>
+  );
 }
 
 export function ChatMessages({
@@ -38,129 +127,30 @@ export function ChatMessages({
     );
   }
 
+  const lastItem = items[items.length - 1];
+  const isWaitingForReply = isLoading && !isProposal(lastItem) && lastItem.role === "user";
+
   return (
     <div className="flex-1 overflow-y-auto p-4 space-y-4">
-      {items.map((item) => {
-        if (isProposal(item)) {
-          return (
-            <div key={item.id} className="flex justify-start">
-              <div className="w-full max-w-[92%]">
-                <ActionCard proposal={item} />
-              </div>
-            </div>
-          );
-        }
-
-        const msg = item as Message;
-        return (
-          <div
-            key={msg.id}
-            className={cn(
-              "flex",
-              msg.role === "user" ? "justify-end" : "justify-start",
-            )}
-          >
-            <div
-              className={cn(
-                "max-w-[80%] rounded-2xl px-3.5 py-2.5 text-sm",
-                msg.role === "user"
-                  ? "bg-primary text-primary-foreground rounded-br-sm"
-                  : "bg-muted text-foreground rounded-bl-sm",
-              )}
-            >
-              {msg.content ? (
-                msg.role === "assistant" ? (
-                  <ReactMarkdown
-                    remarkPlugins={[remarkGfm]}
-                    components={{
-                      p: ({ children }) => (
-                        <p className="mb-2 last:mb-0">{children}</p>
-                      ),
-                      ul: ({ children }) => (
-                        <ul className="mb-2 last:mb-0 pl-4 space-y-0.5 list-disc">
-                          {children}
-                        </ul>
-                      ),
-                      ol: ({ children }) => (
-                        <ol className="mb-2 last:mb-0 pl-4 space-y-0.5 list-decimal">
-                          {children}
-                        </ol>
-                      ),
-                      li: ({ children }) => (
-                        <li className="leading-snug">{children}</li>
-                      ),
-                      strong: ({ children }) => (
-                        <strong className="font-semibold">{children}</strong>
-                      ),
-                      h3: ({ children }) => (
-                        <p className="font-semibold mt-2 mb-1 first:mt-0">
-                          {children}
-                        </p>
-                      ),
-                      h4: ({ children }) => (
-                        <p className="font-medium mt-2 mb-0.5 first:mt-0">
-                          {children}
-                        </p>
-                      ),
-                      code: ({ children }) => (
-                        <code className="font-mono text-xs bg-muted rounded px-1 py-0.5">
-                          {children}
-                        </code>
-                      ),
-                      hr: () => <hr className="my-2 border-border/60" />,
-                      table: ({ children }) => (
-                        <div className="overflow-x-auto my-2">
-                          <table className="w-full text-xs border-collapse">
-                            {children}
-                          </table>
-                        </div>
-                      ),
-                      th: ({ children }) => (
-                        <th className="border border-border/40 px-2 py-1 text-left font-semibold bg-muted/30 font-mono tabular-nums whitespace-nowrap">
-                          {children}
-                        </th>
-                      ),
-                      td: ({ children }) => (
-                        <td className="border border-border/40 px-2 py-1 font-mono tabular-nums whitespace-nowrap">
-                          {children}
-                        </td>
-                      ),
-                    }}
-                  >
-                    {msg.content}
-                  </ReactMarkdown>
-                ) : (
-                  msg.content
-                )
-              ) : (
-                <span className="flex gap-1 items-center h-4">
-                  <span className="size-1.5 rounded-full bg-current animate-bounce [animation-delay:0ms]" />
-                  <span className="size-1.5 rounded-full bg-current animate-bounce [animation-delay:150ms]" />
-                  <span className="size-1.5 rounded-full bg-current animate-bounce [animation-delay:300ms]" />
-                </span>
-              )}
+      {items.map((item) =>
+        isProposal(item) ? (
+          <div key={item.id} className="flex justify-start">
+            <div className="w-full max-w-[92%]">
+              <ActionCard proposal={item} />
             </div>
           </div>
-        );
-      })}
+        ) : (
+          <MessageBubble key={item.id} message={item} />
+        ),
+      )}
 
-      {isLoading &&
-        (() => {
-          const lastItem = items[items.length - 1];
-          const lastIsUser =
-            lastItem && !isProposal(lastItem) && (lastItem as Message).role === "user";
-          return lastIsUser ? (
-            <div className="flex justify-start">
-              <div className="bg-muted rounded-2xl rounded-bl-sm px-3.5 py-2.5">
-                <span className="flex gap-1 items-center h-4">
-                  <span className="size-1.5 rounded-full bg-muted-foreground animate-bounce [animation-delay:0ms]" />
-                  <span className="size-1.5 rounded-full bg-muted-foreground animate-bounce [animation-delay:150ms]" />
-                  <span className="size-1.5 rounded-full bg-muted-foreground animate-bounce [animation-delay:300ms]" />
-                </span>
-              </div>
-            </div>
-          ) : null;
-        })()}
+      {isWaitingForReply && (
+        <div className="flex justify-start">
+          <div className="bg-muted rounded-2xl rounded-bl-sm px-3.5 py-2.5">
+            <TypingDots dotClassName="bg-muted-foreground" />
+          </div>
+        </div>
+      )}
 
       <div ref={bottomRef} />
     </div>

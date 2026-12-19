@@ -874,3 +874,14 @@ Two supporting changes. `tool_choice: {type:"any"}` on the **first** model call 
 - **Telegram cards are left alone:** their buttons stay in that chat and don't depend on the web history. Approved, dismissed, undone and expired cards don't come back.
 
 **Why:** Web cards lived only in the page's state, so a reload dropped them while the row stayed `pending` with no way to approve or dismiss it.
+
+## ADR-087 — Images over HTTP, and ingest delivered to the web Advisor
+
+**Decision:** `POST /api/ingest` takes `{ text?, image?, deliverTo? }` and the web chat takes images.
+- **`deliverTo`** is `"telegram"` (default, so the existing Shortcut is unchanged) or `"web"`: the turn runs on channel `web` (`runTurnForWeb`), so its cards come back in the chat as in ADR-086, and nothing goes to Telegram.
+- **No auto-record on web delivery.** The web has no notice with Edit / Undo for it, so a purchase matching an auto-record rule arrives as a card. Revisit with push notifications.
+- **Images** are base64, with or without a data URL prefix or line breaks; the type is read from the bytes. HEIC is refused: the Shortcut converts to JPEG. The browser shrinks to 1568 px first. Bytes are never stored; the history keeps `📸 [image]` plus the text.
+- **Forced tool call** for anything ingested and for a web image sent without text. A web image with text is free-form chat, so it isn't forced.
+- **Arrivals:** the chat adds outside messages and cards when the app comes back to the front, and checks every 4 s (up to 2 min) while the last outside message has no answer. Its own messages are never reloaded, so sent images and answered cards stay on screen.
+
+**Why:** Screenshots only worked through Telegram, and what the Shortcut sent there showed in the web chat without its card.

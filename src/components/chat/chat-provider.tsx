@@ -4,23 +4,22 @@ import {
   createContext,
   useContext,
   useState,
-  useEffect,
   useCallback,
-  useRef,
   type ReactNode,
   type Dispatch,
   type SetStateAction,
 } from "react";
-import { getChatHistory, clearHistory as clearHistoryDB } from "@/lib/actions/chat";
-import { placeProposalsInHistory } from "@/lib/chat-history";
-import type { RestoredProposal } from "@/lib/agent/pending-proposals";
+import { clearHistory as clearHistoryDB } from "@/lib/actions/chat";
 import type { BatchDescriptor, EditableField, ProposalDescriptor } from "@/lib/agent/types";
+import { useChatSync } from "./use-chat-sync";
 
 export type Message = {
   id: string;
   role: "user" | "assistant";
   content: string;
   createdAt: Date;
+  /** Data URL of an image sent from this page; a reload shows the stored text in its place. */
+  image?: string;
 };
 
 export type ProposalEvent = {
@@ -84,7 +83,7 @@ type ChatContextValue = {
   setContext: (ctx: ChatModuleContext) => void;
   openChat: (ctx?: ChatModuleContext) => void;
   closeChat: () => void;
-  sendMessage: (content: string) => Promise<void>;
+  sendMessage: (content: string, image?: string) => Promise<void>;
   clearHistory: () => Promise<void>;
   updateProposal: (id: string, approved: boolean, resolvedMessage?: string) => void;
   updateProposalDescriptor: (id: string, descriptor: ProposalDescriptor) => void;
@@ -145,22 +144,6 @@ async function consumeChatStream(body: ReadableStream<Uint8Array>, callbacks: St
   }
 }
 
-function toProposalEvent(proposal: RestoredProposal): ProposalEvent & { createdAt: Date } {
-  return {
-    id: proposal.id,
-    type: "proposal",
-    action: proposal.action,
-    params: proposal.params,
-    label: proposal.title,
-    fields: proposal.fields,
-    proposalId: proposal.id,
-    approved: null,
-    editable: proposal.editable,
-    batch: proposal.batch,
-    createdAt: proposal.createdAt,
-  };
-}
-
 /** Adds a live card, unless the history load already brought it (ADR-086). */
 function addProposal(items: ChatItem[], proposal: ProposalEvent): ChatItem[] {
   const isShown = items.some(
@@ -218,18 +201,8 @@ export function ChatProvider({ children }: { children: ReactNode }) {
   const [isLoading, setIsLoading] = useState(false);
   const [isOpen, setIsOpen] = useState(false);
   const [context, setContextState] = useState<ChatModuleContext>({});
-  const initialized = useRef(false);
 
-  // Load persisted messages and the cards still waiting for an answer on mount
-  useEffect(() => {
-    if (initialized.current) return;
-    initialized.current = true;
-    getChatHistory().then(({ messages: rows, proposals }) => {
-      const msgs = rows as Message[];
-      setMessages(msgs);
-      setItems(placeProposalsInHistory(msgs, proposals.map(toProposalEvent)));
-    });
-  }, []);
+  useChatSync(setMessages, setItems);
 
   const setContext = useCallback((ctx: ChatModuleContext) => {
     setContextState(ctx);
@@ -246,12 +219,13 @@ export function ChatProvider({ children }: { children: ReactNode }) {
 
   const { updateProposal, updateProposalDescriptor } = useProposalUpdaters(setItems);
 
-  const sendMessage = useCallback(async (content: string) => {
+  const sendMessage = useCallback(async (content: string, image?: string) => {
     // Optimistically add user message
     const userMsg: Message = {
       id: crypto.randomUUID(),
       role: "user",
       content,
+      image,
       createdAt: new Date(),
     };
     setMessages((prev) => [...prev, userMsg]);
@@ -265,7 +239,7 @@ export function ChatProvider({ children }: { children: ReactNode }) {
       const res = await fetch("/api/chat", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ content, context }),
+        body: JSON.stringify({ content, image, context }),
         signal: abort.signal,
       });
       clearTimeout(timeout);

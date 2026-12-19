@@ -79,6 +79,7 @@ export const EditIcon = icon(Ph.PencilSimpleIcon);
 export const SearchIcon = icon(Ph.MagnifyingGlassIcon);
 export const FiltersIcon = icon(Ph.SlidersHorizontalIcon);
 export const ShareIcon = icon(Ph.ShareNetworkIcon);
+export const AttachImageIcon = icon(Ph.ImageIcon);
 export const UploadIcon = icon(Ph.UploadSimpleIcon);
 export const RefreshIcon = icon(Ph.ArrowsClockwiseIcon);
 export const UndoIcon = icon(Ph.ArrowUUpLeftIcon);

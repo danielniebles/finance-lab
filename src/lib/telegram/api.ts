@@ -1,6 +1,8 @@
 // Telegram Bot API helpers.
 // Required server-only env vars: TELEGRAM_BOT_TOKEN
 
+import type { ImageInput, ImageMediaType } from "@/lib/agent/image-input";
+
 const BASE = `https://api.telegram.org/bot${process.env.TELEGRAM_BOT_TOKEN}`;
 
 async function tgPost(method: string, body: Record<string, unknown>): Promise<unknown> {
@@ -70,7 +72,7 @@ export async function getFile(fileId: string): Promise<string | null> {
   return json?.ok ? (json.result?.file_path ?? null) : null;
 }
 
-function mediaTypeFromPath(filePath: string): string {
+function mediaTypeFromPath(filePath: string): ImageMediaType {
   const ext = filePath.split(".").pop()?.toLowerCase();
   if (ext === "png") return "image/png";
   if (ext === "webp") return "image/webp";
@@ -87,7 +89,7 @@ function mediaTypeFromPath(filePath: string): string {
  */
 export async function downloadFile(
   filePath: string,
-): Promise<{ base64: string; mediaType: string } | null> {
+): Promise<ImageInput | null> {
   try {
     const res = await fetch(`https://api.telegram.org/file/bot${process.env.TELEGRAM_BOT_TOKEN}/${filePath}`);
     if (!res.ok) {

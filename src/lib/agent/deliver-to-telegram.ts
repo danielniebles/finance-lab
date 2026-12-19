@@ -18,6 +18,7 @@ import { sendMessage, sendChatAction } from "@/lib/telegram/api";
 import { toTelegramMessage, toTelegramAutoRecordMessage, toTelegramBatchMessage } from "@/lib/telegram/render";
 import { formatCOP } from "@/lib/format";
 import { logEvent, isReplayableEventContent, EVENT_ROLE, type ChatRole } from "@/lib/agent/events";
+import { buildImageContent, DEFAULT_IMAGE_INSTRUCTION, type ImageInput } from "@/lib/agent/image-input";
 import type { AgentTurnResult, AutoRecordedNotice, ProposalDescriptor } from "@/lib/agent/types";
 
 // A turn whose only output is a proposal (no text) must still land in history,
@@ -82,10 +83,10 @@ async function loadHistory(): Promise<{ role: ChatRole; content: string }[]> {
 }
 
 export async function loadHistoryWithIncoming(
-  text: string,
+  content: MessageParam["content"],
 ): Promise<{ role: ChatRole; content: MessageParam["content"] }[]> {
   const history = await loadHistory();
-  return [...history, { role: "user" as const, content: text }];
+  return [...history, { role: "user" as const, content }];
 }
 
 // ─── Auto-record notification (ADR-033) ──────────────────────────────────────
@@ -232,7 +233,7 @@ export async function runTurnAndDeliverToTelegram(
 /**
  * Image-aware sibling of `runTurnAndDeliverToTelegram()` (Part 1 of the
  * card-screenshot feature — see .scratch/card-screenshot-image-ingestion.md).
- * Only the Telegram photo path calls this today: a photo arrives with no
+ * Used by Telegram photos and /api/ingest images: a photo arrives with no
  * caption text worth persisting verbatim, so a short placeholder is saved to
  * `ChatMessage` instead of the raw image bytes (never store base64 in the
  * DB — `ChatMessage.content` stays a plain `String` column, no schema change).
@@ -240,12 +241,12 @@ export async function runTurnAndDeliverToTelegram(
  * history rows loaded from the DB are always plain strings.
  */
 export async function runImageTurnAndDeliverToTelegram(
-  image: { base64: string; mediaType: string },
-  opts?: { channel?: "telegram"; instruction?: string },
+  image: ImageInput,
+  opts?: { channel?: "telegram" | "shortcut"; instruction?: string },
 ): Promise<void> {
   const chatId = process.env.TELEGRAM_ALLOWED_CHAT_ID as string;
   const channel = opts?.channel ?? "telegram";
-  const instruction = opts?.instruction ?? "Draft what this screenshot shows for my approval.";
+  const instruction = opts?.instruction ?? DEFAULT_IMAGE_INSTRUCTION;
 
   await sendMessage(chatId, "📸 Reading the screenshot…");
 
@@ -255,13 +256,7 @@ export async function runImageTurnAndDeliverToTelegram(
 
   const incomingMessage: { role: "user"; content: MessageParam["content"] } = {
     role: "user",
-    content: [
-      {
-        type: "image",
-        source: { type: "base64", media_type: image.mediaType as "image/jpeg" | "image/png" | "image/webp" | "image/gif", data: image.base64 },
-      },
-      { type: "text", text: instruction },
-    ],
+    content: buildImageContent(image, instruction),
   };
 
   // A screenshot is machine input like a forwarded notification: prompt.ts

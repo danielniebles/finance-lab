@@ -2,21 +2,28 @@ import { NextRequest } from "next/server";
 import { saveMessage } from "@/lib/actions/chat";
 import { runAgentTurn } from "@/lib/agent/run-agent-turn";
 import { loadHistoryWithIncoming, saveAssistantTurn } from "@/lib/agent/deliver-to-telegram";
+import { buildImageContent, imagePlaceholder, parseImageInput } from "@/lib/agent/image-input";
 import type { ChatModuleContext } from "@/components/chat/chat-provider";
 
 export async function POST(req: NextRequest) {
   const body = (await req.json()) as {
-    content: string;
+    content?: string;
+    image?: string;
     context?: ChatModuleContext;
   };
-  const { content, context } = body;
+  const { content = "", context } = body;
+
+  const { image, error } = body.image ? parseImageInput(body.image) : {};
+  if (error || (!image && !content)) {
+    return Response.json({ error: error ?? "content or image is required" }, { status: 400 });
+  }
 
   // Load history, then append the live message in memory — same path as
   // Telegram. Saving and reading in parallel used to race: when the read won,
   // the question was missing and the model answered the previous ⟦event⟧ line
   // with a bare "Got it!" (production 2026-11-03).
-  const history = await loadHistoryWithIncoming(content);
-  await saveMessage("user", content);
+  const history = await loadHistoryWithIncoming(image ? buildImageContent(image, content) : content);
+  await saveMessage("user", image ? imagePlaceholder(content) : content);
 
   const encoder = new TextEncoder();
 
@@ -32,6 +39,8 @@ export async function POST(req: NextRequest) {
           context: context ?? undefined,
           onTextDelta: (delta) => write({ type: "text", delta }),
           channel: "web",
+          // An image on its own is a screenshot to draft; with text it may be a question.
+          forceInitialToolUse: Boolean(image) && !content,
         });
 
         // Emit each proposal as an NDJSON event (includes proposalId for frontend resolve).

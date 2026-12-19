@@ -24,10 +24,18 @@ vi.mock("next/server", () => ({
 }));
 
 const runTurnAndDeliverToTelegramMock = vi.fn().mockResolvedValue(undefined);
+const runImageTurnAndDeliverToTelegramMock = vi.fn().mockResolvedValue(undefined);
+const runTurnForWebMock = vi.fn().mockResolvedValue(undefined);
+
+vi.mock("@/lib/agent/deliver-to-web", () => ({
+  runTurnForWeb: (...args: unknown[]) => runTurnForWebMock(...args),
+}));
 
 vi.mock("@/lib/agent/deliver-to-telegram", () => ({
   runTurnAndDeliverToTelegram: (...args: unknown[]) =>
     runTurnAndDeliverToTelegramMock(...args),
+  runImageTurnAndDeliverToTelegram: (...args: unknown[]) =>
+    runImageTurnAndDeliverToTelegramMock(...args),
 }));
 
 import { POST } from "./route";
@@ -41,6 +49,8 @@ function makeRequest(opts: { authorization?: string; body?: unknown }): Paramete
     json: async () => opts.body,
   } as unknown as Parameters<typeof POST>[0];
 }
+
+const BEARER = "Bearer correct-secret";
 
 describe("POST /api/ingest", () => {
   const ORIGINAL_SECRET = process.env.INGEST_SECRET;
@@ -56,7 +66,7 @@ describe("POST /api/ingest", () => {
 
   it("returns 200 { ok: true } and schedules delivery for a correct bearer + non-empty text", async () => {
     const req = makeRequest({
-      authorization: "Bearer correct-secret",
+      authorization: BEARER,
       body: { text: "Compra aprobada por $45.000 en RAPPI" },
     });
 
@@ -96,7 +106,7 @@ describe("POST /api/ingest", () => {
   });
 
   it("returns 400 for missing text", async () => {
-    const req = makeRequest({ authorization: "Bearer correct-secret", body: {} });
+    const req = makeRequest({ authorization: BEARER, body: {} });
 
     const res = await POST(req);
 
@@ -106,7 +116,7 @@ describe("POST /api/ingest", () => {
 
   it("returns 400 for empty text", async () => {
     const req = makeRequest({
-      authorization: "Bearer correct-secret",
+      authorization: BEARER,
       body: { text: "" },
     });
 
@@ -118,7 +128,7 @@ describe("POST /api/ingest", () => {
 
   it("returns 400 for whitespace-only text", async () => {
     const req = makeRequest({
-      authorization: "Bearer correct-secret",
+      authorization: BEARER,
       body: { text: "   " },
     });
 
@@ -126,5 +136,47 @@ describe("POST /api/ingest", () => {
 
     expect(res.status).toBe(400);
     expect(afterMock).not.toHaveBeenCalled();
+  });
+
+  describe("images and web delivery (ADR-087)", () => {
+    const JPEG = "/9j/4AAQSkZJRgABAQAAAQ==";
+    const IMAGE = { base64: JPEG, mediaType: "image/jpeg" };
+    const send = (body: unknown) => POST(makeRequest({ authorization: BEARER, body }));
+
+    it("keeps text for the web Advisor and sends nothing to Telegram", async () => {
+      const res = await send({ text: "Compra $45.000", deliverTo: "web" });
+
+      expect(res.status).toBe(200);
+      expect(runTurnForWebMock).toHaveBeenCalledWith({ text: "Compra $45.000", image: undefined });
+      expect(runTurnAndDeliverToTelegramMock).not.toHaveBeenCalled();
+    });
+
+    it("keeps an image for the web Advisor, with no text needed", async () => {
+      await send({ image: JPEG, deliverTo: "web" });
+
+      expect(runTurnForWebMock).toHaveBeenCalledWith({ text: "", image: IMAGE });
+      expect(runImageTurnAndDeliverToTelegramMock).not.toHaveBeenCalled();
+    });
+
+    it("sends an image to Telegram by default, its text as the instruction", async () => {
+      await send({ image: JPEG, text: "paid with Nu" });
+
+      expect(runImageTurnAndDeliverToTelegramMock).toHaveBeenCalledWith(IMAGE, {
+        channel: "shortcut",
+        instruction: "paid with Nu",
+      });
+    });
+
+    it.each([
+      [{ image: "bm90IGFuIGltYWdl" }, /JPEG, PNG/],
+      [{ text: "hola", deliverTo: "email" }, /deliverTo/],
+      [null, /text or image/],
+    ])("returns 400 with the reason for %j", async (body, reason) => {
+      const res = await send(body);
+
+      expect(res.status).toBe(400);
+      expect((await res.json()).error).toMatch(reason);
+      expect(afterMock).not.toHaveBeenCalled();
+    });
   });
 });
