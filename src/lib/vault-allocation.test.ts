@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   envelopeTotals,
   fundingChunks,
+  planVaultPayment,
   readEnvelopes,
   reprioritize,
   shortfallsAfterPaying,
@@ -238,5 +239,48 @@ describe("reprioritize", () => {
       ["tecno", 0],
       ["soat", 1],
     ]);
+  });
+});
+
+describe("planVaultPayment", () => {
+  const items = [
+    { ...tecno, earmarked: 200_000 },
+    { ...soat, earmarked: 150_000 },
+  ];
+
+  it("needs no top-up while the balance covers it", () => {
+    const plan = planVaultPayment(350_000, items, [{ expenseId: "tecno", amount: 200_000 }]);
+    expect(plan).toMatchObject({ topUp: 0, topUpShares: [0], endBalance: 150_000, shortfalls: [] });
+  });
+
+  it("agrees with shortfallsAfterPaying for one payment", () => {
+    const plan = planVaultPayment(350_000, items, [{ expenseId: "tecno", amount: 300_000 }]);
+    expect(plan.shortfalls).toEqual(shortfallsAfterPaying(350_000, items, "tecno", 300_000));
+  });
+
+  it("tops up only what the balance lacks, leaving the others short", () => {
+    const plan = planVaultPayment(350_000, items, [{ expenseId: "tecno", amount: 400_000 }]);
+    expect(plan).toMatchObject({ total: 400_000, topUp: 50_000, topUpShares: [50_000], endBalance: 0 });
+    expect(plan.shortfalls.map((s) => [s.id, s.lost])).toEqual([["soat", 150_000]]);
+  });
+
+  it("shares the top-up by what each payment lacks, adding up to the peso", () => {
+    const plan = planVaultPayment(350_000, items, [
+      { expenseId: "tecno", amount: 300_000 },
+      { expenseId: "soat", amount: 350_001 },
+    ]);
+    expect(plan.topUpShares.map(Math.round)).toEqual([100_000, 200_001]);
+    expect(plan.topUpShares.reduce((s, v) => s + v, 0)).toBe(plan.topUp);
+    expect(plan.shortfalls).toEqual([]);
+  });
+
+  it("tops up everything for an empty vault", () => {
+    const plan = planVaultPayment(0, [tecno], [{ expenseId: null, amount: 80_000 }]);
+    expect(plan).toMatchObject({ topUp: 80_000, topUpShares: [80_000], endBalance: 0 });
+  });
+
+  it("says what a paid expense keeps for its next cycle", () => {
+    const plan = planVaultPayment(350_000, items, [{ expenseId: "tecno", amount: 120_000 }]);
+    expect(plan.leftFor.get("tecno")).toBe(80_000);
   });
 });

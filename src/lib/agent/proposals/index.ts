@@ -9,6 +9,7 @@ import { resolveImportFromDrive } from "./drive";
 import { resolveCreateInstallment, resolveMarkInstallmentPaid } from "./installments";
 import { resolveCreateLoan, resolveRecordLoanPayment } from "./loans";
 import { resolveAccountAdjustment, resolveTransfer } from "./accounts";
+import { resolvePayFromVault } from "./vault-payments";
 import { resolveUndoLast } from "./undo";
 import { resolveAddTransaction } from "./transactions";
 import { resolveAddTransactionsBatch } from "./transactions-batch";
@@ -22,6 +23,7 @@ export { resolveDriveFile, detectDrivePeriod, resolveImportFromDrive } from "./d
 export { resolveCreateInstallment, resolveMarkInstallmentPaid } from "./installments";
 export { resolveCreateLoan, resolveRecordLoanPayment } from "./loans";
 export { resolveAccountAdjustment, resolveTransfer } from "./accounts";
+export { resolvePayFromVault } from "./vault-payments";
 export { resolveUndoLast } from "./undo";
 export { resolveAddTransaction } from "./transactions";
 export { resolveAddTransactionsBatch } from "./transactions-batch";
@@ -63,6 +65,7 @@ export const RESOLVER_REGISTRY: Record<string, ComplexResolver> = {
   propose_create_counterparty_rule: (input) => resolveCreateCounterpartyRule(input),
   propose_update_counterparty_rule: (input) => resolveUpdateCounterpartyRule(input),
   propose_delete_counterparty_rule: (input) => resolveDeleteCounterpartyRule(input),
+  propose_pay_from_vault: (input) => resolvePayFromVault(input),
   propose_undo_last: () => resolveUndoLast(),
 };
 

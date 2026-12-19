@@ -61,3 +61,12 @@ describe("buildSystemPrompt — card-screenshot batch ingestion (ADR-034)", () =
     expect(prompt).toContain("do not repeat the rows as a table");
   });
 });
+
+describe("buildSystemPrompt — purchases paid from a vault (ADR-085)", () => {
+  const prompt = buildSystemPrompt({ now: new Date("2026-12-19") });
+
+  it("pays from the vault instead of logging the purchase again", () => {
+    expect(prompt).toContain("use propose_pay_from_vault with every such purchase on ONE card");
+    expect(prompt).toContain("counts it twice");
+  });
+});

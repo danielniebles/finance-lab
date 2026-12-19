@@ -125,7 +125,8 @@ Authoritative mapping: `src/lib/agent/actions.ts`.
 | `propose_vault_withdrawal(vaultId, amount, date?, notes?, sourceAccountId?)` | `addVaultEntry()` (negative) | Spending from / raiding a vault. Include `sourceAccountId` when funds should return to a specific savings account. |
 | `propose_archive_vault(vaultId)` | `archiveVault()` | Close a met or abandoned goal without deleting history |
 | `propose_create_recurring_expense(name, estimatedAmount, cadenceMonths, nextDueDate, category?, fundingVaultId?)` | `createRecurringExpense()` | Register a new recurring bill in the calendar |
-| `propose_pay_recurring(id, amount, fromVaultId?)` | `payRecurringExpense()` | Record a payment and roll the cycle forward; optionally withdraws from the linked sinking-fund vault |
+| `propose_pay_recurring(id, amount)` | `payRecurringExpense()` | Payment of a recurring expense **without** a funding vault; rolls the cycle forward |
+| `propose_pay_from_vault(vault, items: {name, amount, recurringExpenseId?}[], date?, wallet?, appCategoryName?)` | `payFromVault()` | Pay one or more purchases out of a vault on one card (ADR-085). Tops up only what the balance lacks (a categorized expense from `wallet`), names the expenses that end underfunded, rolls each paid cycle. Never paired with `propose_add_transaction` for the same purchase. Blocks if the vault, an item or the wallet is ambiguous. Undo reverses everything. |
 | `propose_import_from_drive(fileId?, status?)` | `importFromDrive()` | Import a MoneyLover file from Drive. Auto-picks most recent if `fileId` omitted. `status` defaults to `IN_PROGRESS` for current month, `FINAL` for past months. |
 | `propose_create_installment(description, totalAmount, numInstallments, startDate, monthlyInterestRate?, cardName?, fundingAccountName?)` | `createInstallment()` | Create a new installment with true-cost preview (capital, first cuota, total interest, total repaid). If `cardName` doesn't exist, a new `CreditCard` is created in the same proposal. |
 | `propose_mark_installment_paid(installmentName, month?, year?)` | `markPayment()` | Mark the cuota due in the given month as paid. Resolves installment by name and slot by month. |
@@ -138,7 +139,7 @@ Authoritative mapping: `src/lib/agent/actions.ts`.
 | `propose_create_counterparty_rule(matchType, matchValue, appCategoryName, wallet, direction?, autoRecord?, recurring?, expectedAmount?, notes?)` | `createCounterpartyRule()` | Create a counterparty rule (ADR-032). Call `get_categories` first — an unresolved `appCategoryName` **blocks** (never guesses): a wrong category here would silently misroute every future matching transaction. Supports undo (delete-the-created-rule). |
 | `propose_update_counterparty_rule(ruleId, …fields)` | `updateCounterpartyRule()` | Update an existing rule's fields (ADR-032). Call `get_counterparty_rules` first to resolve `ruleId`. No undo (consistent with `propose_update_vault`). |
 | `propose_delete_counterparty_rule(ruleId)` | `deleteCounterpartyRule()` | Delete a rule (ADR-032). Call `get_counterparty_rules` first to resolve `ruleId`. No undo. |
-| `propose_undo_last()` | reverse of last approved action | Proposes reversal of the most recent approved conversational write. Reversible: createInstallment, markPayment, createLoan, recordPayment, createDebtor, createCard, accountAdjustment, transfer, addTransaction, addTransactionsBatch, createCounterpartyRule. Imports are NOT reversible. |
+| `propose_undo_last()` | reverse of last approved action | Proposes reversal of the most recent approved conversational write. Reversible: createInstallment, markPayment, createLoan, recordPayment, createDebtor, createCard, accountAdjustment, transfer, addTransaction, addTransactionsBatch, createCounterpartyRule, payFromVault. Imports are NOT reversible. |
 
 **Editable proposals (ADR-031):** a proposal may mark one or more fields as directly editable on the card instead of static text — today, `propose_add_transaction`'s category. The descriptor carries `editable: { field, label, selectedId, options }[]`; a synthetic `{ id: "__other__", label: "Otra…" }` option is always last. On Telegram, a `✏️ {label}` button reveals the option list (`eopen:`), tapping an option applies it and re-renders the card (`e:`) — this mutates only the *pending* proposal's draft, it does **not** approve. On web, the same descriptor renders as a `<select>` (Frontend pass), calling `POST /api/proposals/edit`. Both channels share one mutation, `applyProposalEdit()`. Approve/Dismiss are unchanged for every proposal without an editable field.
 
@@ -212,7 +213,7 @@ A **recurring expense** is a non-monthly cost the user knows is coming: taxes, o
 - Use `get_recurring_expenses` to see upcoming bills and set-asides.
 - Use `get_vault_obligations` to see if the sinking fund is on pace (`On track`) or `Underfunded`.
 - When the user mentions a bill they pay periodically, propose `propose_create_recurring_expense`.
-- When the user says they paid a recurring bill, propose `propose_pay_recurring` — always read `get_recurring_expenses` first to get the correct `id` and suggest using the linked vault as `fromVaultId` if one exists.
+- When the user says they paid a recurring bill, read `get_recurring_expenses` first: with a funding vault propose `propose_pay_from_vault`, without one `propose_pay_recurring`.
 - Quote the actual set-aside figure when answering "how much should I put in the Car fund this month?"
 
 **Status tiers for recurring expenses:**

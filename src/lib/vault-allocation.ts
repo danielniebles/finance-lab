@@ -203,6 +203,74 @@ export function shortfallsAfterPaying<T extends EnvelopeItem>(
     .filter((s) => s.lost > EPS);
 }
 
+/** One item paid out of a vault; `expenseId` null = not one of its recurring expenses. */
+export type VaultPaymentItem = { expenseId: string | null; amount: number };
+
+export type VaultPaymentPlan = {
+  total: number;
+  /** Only what the balance can't cover; 0 when it covers everything. */
+  topUp: number;
+  /** Each payment's part of `topUp`, in the order of the payments. */
+  topUpShares: number[];
+  endBalance: number;
+  /** Expenses not being paid that lose coverage. */
+  shortfalls: Shortfall[];
+  /** What each paid expense keeps in its envelope for its next cycle. */
+  leftFor: Map<string, number>;
+};
+
+/** `topUp` shared by what each payment lacks, in whole pesos; the last one takes the rounding. */
+function shareTopUp(topUp: number, gaps: number[]): number[] {
+  const totalGap = gaps.reduce((s, g) => s + g, 0);
+  const last = gaps.findLastIndex((g) => g > 0);
+  let left = topUp;
+  return gaps.map((gap, k) => {
+    if (topUp <= 0 || gap <= 0) return 0;
+    const share = k === last ? left : Math.min(left, Math.round((topUp * gap) / totalGap));
+    left -= share;
+    return share;
+  });
+}
+
+/**
+ * Paying several items out of one vault (ADR-085): the top-up it takes, and
+ * who ends short. The top-up goes into the paid expenses' envelopes, then
+ * each payment empties envelopes as `splitWithdrawal` does.
+ */
+export function planVaultPayment<T extends EnvelopeItem>(
+  balance: number,
+  items: T[],
+  payments: VaultPaymentItem[],
+): VaultPaymentPlan {
+  const total = payments.reduce((s, p) => s + p.amount, 0);
+  const topUp = Math.max(0, Math.ceil(total - balance - 0.001));
+  const covered = new Map(readEnvelopes(balance, items).lines.map((l) => [l.id, l.covered]));
+  const coveredFor = (id: string | null) => (id ? (covered.get(id) ?? 0) : 0);
+  const topUpShares = shareTopUp(topUp, payments.map((p) => Math.max(0, p.amount - coveredFor(p.expenseId))));
+
+  let state = items.map((i) => {
+    const added = payments.reduce((s, p, k) => (p.expenseId === i.id ? s + topUpShares[k] : s), 0);
+    return { ...i, earmarked: i.earmarked + added };
+  });
+  let left = balance + topUp;
+  for (const p of payments) {
+    const taken = splitWithdrawal(p.amount, readEnvelopes(left, state), p.expenseId);
+    state = state.map((i) => ({ ...i, earmarked: i.earmarked - (taken.get(i.id) ?? 0) }));
+    left -= p.amount;
+  }
+
+  const paid = new Set(payments.map((p) => p.expenseId));
+  const shortfalls = readEnvelopes(left, state.filter((i) => !paid.has(i.id)))
+    .lines.map((l) => ({ id: l.id, name: l.name, dueDate: l.nextDueDate, lost: coveredFor(l.id) - l.covered }))
+    .filter((s) => s.lost > EPS);
+  const leftFor = new Map(
+    readEnvelopes(left, state)
+      .lines.filter((l) => paid.has(l.id))
+      .map((l) => [l.id, l.own]),
+  );
+  return { total, topUp, topUpShares, endBalance: left, shortfalls, leftFor };
+}
+
 export type FundingChunk = {
   categoryId: string | null;
   amount: number;

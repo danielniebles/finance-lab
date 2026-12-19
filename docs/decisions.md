@@ -850,3 +850,16 @@ Two supporting changes. `tool_choice: {type:"any"}` on the **first** model call 
 - **Archiving the vault** takes it all back: its recurring expenses stop (`active = false`), the "Periodic purchases" budget items go, and an archived vault holds nothing, so Blocks suggests the purchases again (unless dismissed). The archive dialog says so.
 
 **Why:** Essentials ran over in the months these purchases landed and sat under budget in the others, where the difference stayed in Daily and went to Flexible. A monthly set-aside keeps it.
+
+## ADR-085 — The Advisor pays purchases from a vault on one card
+
+**Decision:** `propose_pay_from_vault` covers one or more purchases paid out of one vault (`payFromVault`, `planVaultPayment`).
+- **Top-up:** only `total − balance`, never below 0, and only then is a wallet needed. It is recorded as ADR-045 does (categorized transaction + linked vault entry), under the paid expense's category, else the vault's, earmarked to the expense being paid. Several payments share it by what each lacks.
+- **Purchases aren't logged as transactions.** Money in the vault was spending when it went in; a second record would count it twice.
+- **Underfunded:** the card names the other expenses that lose coverage, and what each paid one has left for its next cycle. A warning, not a block; the top-up never grows to cover them.
+- Items match the vault's recurring expenses by id or name. Two items on the same expense are one payment; an item matching none is a plain withdrawal and rolls nothing.
+- The plan is worked out again on approval, in the same database transaction; if the top-up changed, nothing is written.
+- **Undo** takes back payments, withdrawals, top-up and due dates together, while each payment is still its expense's latest.
+- `propose_pay_recurring` is for expenses without a vault.
+
+**Why:** The Advisor could only contribute from a savings account and pay one expense at a time, and nothing stopped it from also logging the purchases, so a purchase could leave the wallets twice.

@@ -224,7 +224,7 @@ export const TOOLS: Anthropic.Tool[] = [
   {
     name: "propose_vault_withdrawal",
     description:
-      "Propose a withdrawal (negative entry) from a vault. Emits an action card — does NOT mutate.",
+      "Propose a withdrawal (negative entry) from a vault. For purchases paid from the vault use propose_pay_from_vault instead. Emits an action card — does NOT mutate.",
     input_schema: {
       type: "object",
       properties: {
@@ -312,18 +312,51 @@ export const TOOLS: Anthropic.Tool[] = [
   {
     name: "propose_pay_recurring",
     description:
-      "Propose recording a payment for a recurring expense and rolling its cycle forward. Optionally withdraws from a linked vault. Emits an action card — does NOT mutate.",
+      "Propose recording a payment for a recurring expense that has NO funding vault, rolling its cycle forward. When it has one (fundingVaultId), use propose_pay_from_vault instead. Emits an action card — does NOT mutate.",
     input_schema: {
       type: "object",
       properties: {
         id: { type: "string", description: "RecurringExpense ID" },
         amount: { type: "number", description: "Actual amount paid in COP" },
-        fromVaultId: {
-          type: "string",
-          description: "Vault ID to withdraw from (optional)",
-        },
       },
       required: ["id", "amount"],
+    },
+  },
+  {
+    name: "propose_pay_from_vault",
+    description:
+      "Propose paying one or more purchases out of a vault, on ONE card. Works out on its own the top-up the vault needs (only what its balance can't cover) and which recurring expenses end underfunded, and rolls each paid expense's cycle. The top-up is recorded as the expense, so never also propose the same purchases with propose_add_transaction, nor a separate contribution for them. Call get_recurring_expenses first. Emits an action card — does NOT mutate.",
+    input_schema: {
+      type: "object",
+      properties: {
+        vault: { type: "string", description: "Vault name or ID (the recurring expenses' fundingVaultName)" },
+        items: {
+          type: "array",
+          description: "Every purchase paid from this vault.",
+          items: {
+            type: "object",
+            properties: {
+              name: { type: "string", description: "What was bought, e.g. \"Minoxidil\"" },
+              amount: { type: "number", description: "Amount paid in COP (positive)" },
+              recurringExpenseId: {
+                type: "string",
+                description: "ID of the recurring expense it pays, from get_recurring_expenses. Omit to match by name; an item matching none is a plain withdrawal.",
+              },
+            },
+            required: ["name", "amount"],
+          },
+        },
+        date: { type: "string", description: "Day of the purchase (YYYY-MM-DD), defaults to today" },
+        wallet: {
+          type: "string",
+          description: "Wallet that pays the top-up. Only needed when the vault is short; omit it if the user didn't say which, never guess.",
+        },
+        appCategoryName: {
+          type: "string",
+          description: "Category for the top-up, only if this tool answered that none is linked",
+        },
+      },
+      required: ["vault", "items"],
     },
   },
 
@@ -611,7 +644,7 @@ export const TOOLS: Anthropic.Tool[] = [
   {
     name: "propose_undo_last",
     description:
-      "Propose reversing the last approved conversational write (createInstallment, markPayment, createLoan, recordPayment, createDebtor, createCard). Imports cannot be undone. Emits an action card — does NOT mutate.",
+      "Propose reversing the last approved conversational write (createInstallment, markPayment, createLoan, recordPayment, createDebtor, createCard, payFromVault). Imports cannot be undone. Emits an action card — does NOT mutate.",
     input_schema: { type: "object", properties: {}, required: [] },
   },
 ];

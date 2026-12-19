@@ -19,6 +19,7 @@ import {
   createRecurringExpense,
   payRecurringExpense,
 } from "@/lib/actions/recurring";
+import { payFromVault, undoVaultPayment, type VaultPaymentRecord } from "@/lib/actions/vault-payments";
 import {
   createInstallment,
   createCard,
@@ -56,6 +57,7 @@ import type {
   RuleDirection,
 } from "@/generated/prisma";
 import type { BatchDescriptor } from "./types";
+import type { VaultPaymentParams } from "./proposals/vault-payments";
 import { formatCOP } from "@/lib/format";
 import { toStoredDay } from "@/lib/financial-period-utils";
 
@@ -170,6 +172,21 @@ async function executePayRecurring(
     amount: Number(params.amount),
     fromVaultId: params.fromVaultId as string | undefined,
   });
+}
+
+async function executePayFromVault(
+  params: Record<string, unknown>,
+): Promise<Record<string, unknown>> {
+  const { vaultId, vaultName, payments, date, walletId, topUp } = params as VaultPaymentParams;
+  const record = await payFromVault({ vaultId, payments, date: toStoredDay(date), walletId, expectedTopUp: topUp });
+  const total = payments.reduce((s, p) => s + p.amount, 0);
+  const toppedUp = topUp > 0 ? ` · topped up ${formatCOP(topUp)}` : "";
+  return { record, message: `Paid ${formatCOP(total)} from ${vaultName}${toppedUp}` };
+}
+
+async function undoPayFromVault(params: Record<string, unknown>): Promise<void> {
+  if (!params.record) throw new Error("Cannot undo: the payment's records were not saved.");
+  await undoVaultPayment(params.record as VaultPaymentRecord);
 }
 
 // ─── Drive import action ──────────────────────────────────────────────────────
@@ -582,6 +599,7 @@ export const PROPOSAL_ACTIONS: Record<string, ProposalActionDef> = {
     execute: executeCreateRecurringExpense,
   },
   propose_pay_recurring: { execute: executePayRecurring },
+  propose_pay_from_vault: { execute: executePayFromVault, undo: undoPayFromVault },
   propose_import_from_drive: { execute: executeImportFromDrive },
   propose_create_installment: {
     execute: executeCreateInstallment,
