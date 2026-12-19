@@ -14,7 +14,7 @@ import {
   saveAssistantTurn,
 } from "@/lib/agent/deliver-to-telegram";
 import { resolveProposal } from "@/lib/agent/execute-proposal";
-import { logEvent } from "@/lib/agent/events";
+import { logEvent, logProposalResolved } from "@/lib/agent/events";
 import { applyProposalEdit } from "@/lib/agent/apply-proposal-edit";
 import {
   toggleBatchItem,
@@ -420,11 +420,7 @@ async function handleResolveCallback(
   // could not tell an approved card from a dismissed one, and the 2026-09-01
   // dismissal left no trace whatsoever.
   if (result.ok) {
-    await logEvent(
-      choiceId === "approve" ? "proposal_approved" : "proposal_dismissed",
-      { id: proposalId },
-      "telegram",
-    );
+    await logProposalResolved(proposalId, choiceId, "telegram");
   }
 
   if (choiceId === "approve" && result.ok) {

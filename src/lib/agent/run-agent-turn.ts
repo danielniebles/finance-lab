@@ -123,6 +123,7 @@ async function processProposalToolBlock(
       action: actionName,
       params: finalParams as unknown as Record<string, string>,
       title,
+      fields,
       channel,
       ...(editable ? { editable: editable as unknown as Record<string, string> } : {}),
     },

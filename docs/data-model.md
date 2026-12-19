@@ -524,8 +524,9 @@ A persisted record of every proposal the agent has emitted, across all channels.
 | status | String | "pending" \| "approved" \| "dismissed" \| "expired" \| "undone" (default: "pending") |
 | channel | String | "web" or "telegram" — which channel surfaced this proposal |
 | editable | Json? | `EditableField[]` (ADR-031) — option list for the proposal's editable fields (e.g. category), persisted at creation time so Telegram's index-based edit callback can resolve `optIdx → option.id` without re-running the agent. Null for proposals with no editable field (every tool except `propose_add_transaction` today). |
+| fields | Json? | `{ label, value }[]` as shown on the card (ADR-086), so a reload rebuilds the same card. Null on older rows and auto-records; the card then shows the plain values in `params`. |
 | createdAt | DateTime | When the proposal was emitted |
-| resolvedAt | DateTime? | When the user approved or dismissed it |
+| resolvedAt | DateTime? | When the user approved or dismissed it, or when it expired |
 
 ## Enums
 

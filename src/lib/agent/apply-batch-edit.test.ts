@@ -68,6 +68,16 @@ describe("toggleBatchItem", () => {
     );
   });
 
+  it("stores the card fields with the new totals (ADR-086)", async () => {
+    vi.mocked(db.pendingProposal.findUnique).mockResolvedValue(makePendingProposal() as never);
+
+    const result = await toggleBatchItem("prop-1", 1);
+
+    const { data } = vi.mocked(db.pendingProposal.update).mock.calls[0][0];
+    expect(data.fields).toEqual(result.descriptor?.fields);
+    expect(data.fields).toContainEqual({ label: "Included", value: "2" });
+  });
+
   it("does not affect other items", async () => {
     vi.mocked(db.pendingProposal.findUnique).mockResolvedValue(makePendingProposal() as never);
 

@@ -96,6 +96,16 @@ describe("BatchProposalTable — rendering", () => {
     expect(checkboxes[1]).not.toBeChecked();
   });
 
+  it("shows each row's category name, not its id, in the closed select", () => {
+    renderTable(vi.fn());
+
+    const [, rappi, uber] = screen.getAllByRole("combobox");
+    expect(rappi).toHaveTextContent("Going Out");
+    expect(rappi).not.toHaveTextContent(CAT_GOING_OUT);
+    expect(uber).toHaveTextContent("Transport");
+    expect(uber).not.toHaveTextContent(CAT_TRANSPORT);
+  });
+
   it("shows the running total for included items only", () => {
     renderTable(vi.fn());
 

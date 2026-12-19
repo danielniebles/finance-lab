@@ -10,12 +10,10 @@
 // Re-render strategy: `title` is reused as-is (PendingProposal.title is
 // persisted at creation time and never depends on the edited value for any
 // editable field that exists today — see proposals/transactions.ts, where the
-// title is built from amount/wallet only). `fields` are NOT persisted on
-// PendingProposal at all (only params/title are), so they're rebuilt via the
-// generic buildProposalFields(params) formatter rather than re-invoking the
-// domain resolver — cheaper than a full re-resolve, and correct because the
-// edited field (category) is deliberately excluded from `fields` and shown
-// only through `editable` (formatting.ts's skipKeys includes appCategoryId).
+// title is built from amount/wallet only). The stored `fields` (ADR-086) are
+// reused for the same reason: the edited field (category) is never among them,
+// it's shown only through `editable`. Rows without stored fields (older ones,
+// auto-records) rebuild them with the generic buildProposalFields(params).
 // If a future editable field needs to affect title/fields text, revisit this
 // choice rather than adding unused regeneration machinery now.
 //
@@ -35,7 +33,7 @@ import { db } from "@/lib/db";
 import { buildProposalFields } from "./formatting";
 import { updateTransactionCategory } from "@/lib/actions/transactions";
 import { REVERSIBLE_ACTIONS } from "./actions";
-import type { EditableField, ProposalDescriptor } from "./types";
+import type { EditableField, ProposalDescriptor, ProposalField } from "./types";
 
 export type ApplyProposalEditResult = {
   ok: boolean;
@@ -140,7 +138,7 @@ export async function applyProposalEdit(
     action: proposal.action,
     params: updatedParams,
     title: proposal.title,
-    fields: buildProposalFields(updatedParams),
+    fields: (proposal.fields as ProposalField[] | null) ?? buildProposalFields(updatedParams),
     reasoning: "",
     choices: [
       { id: "approve", label: "Approve", style: "primary" },

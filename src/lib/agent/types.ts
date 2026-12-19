@@ -15,6 +15,9 @@ export type ProposalChoice = {
   style?: "primary" | "danger";
 };
 
+/** One label/value line on the card. Stored with the proposal so a reload shows the same card (ADR-086). */
+export type ProposalField = { label: string; value: string };
+
 export type EditableOption = { id: string; label: string };
 
 export type EditableField = {
@@ -57,7 +60,7 @@ export type ProposalDescriptor = {
   action: string;
   params: Record<string, unknown>;
   title: string;
-  fields: { label: string; value: string }[];
+  fields: ProposalField[];
   reasoning: string;
   choices: ProposalChoice[];
   /** Fields the user can change directly on the card (e.g. category) before approving. */

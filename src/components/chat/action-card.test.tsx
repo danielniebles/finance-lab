@@ -79,23 +79,46 @@ describe("ActionCard — normal (non-editable) proposal", () => {
     expect(screen.queryByRole("combobox")).not.toBeInTheDocument();
   });
 
-  it("dismiss calls updateProposal(id, false)", async () => {
+  it("dismiss is stored, then calls updateProposal(id, false)", async () => {
     const user = userEvent.setup();
+    vi.mocked(global.fetch).mockResolvedValue({
+      json: async () => ({ ok: true, message: "Dismissed" }),
+    } as Response);
     render(<ActionCard proposal={makeProposal()} />);
 
     await user.click(screen.getByRole("button", { name: "Dismiss" }));
 
+    expect(global.fetch).toHaveBeenCalledWith(
+      "/api/proposals/resolve",
+      expect.objectContaining({
+        body: JSON.stringify({ proposalId: "proposal-db-1", choiceId: "dismiss" }),
+      }),
+    );
     expect(updateProposalMock).toHaveBeenCalledWith("local-1", false);
+  });
+
+  it("keeps the card waiting when the dismiss isn't stored", async () => {
+    const user = userEvent.setup();
+    vi.mocked(global.fetch).mockResolvedValue({
+      json: async () => ({ ok: false, message: "Proposal not found." }),
+    } as Response);
+    render(<ActionCard proposal={makeProposal()} />);
+
+    await user.click(screen.getByRole("button", { name: "Dismiss" }));
+
+    expect(window.alert).toHaveBeenCalled();
+    expect(updateProposalMock).not.toHaveBeenCalled();
   });
 });
 
 describe("ActionCard — editable field", () => {
-  it("renders a select defaulting to selectedId with the given options", () => {
+  it("renders a closed select showing the selected option's name, not its id", () => {
     render(<ActionCard proposal={makeProposal({ editable: [EDITABLE_FIELD] })} />);
 
     const select = screen.getByRole("combobox");
     expect(select).toBeInTheDocument();
-    expect(select).toHaveTextContent("cat-transport");
+    expect(select).toHaveTextContent("Transport");
+    expect(select).not.toHaveTextContent("cat-transport");
   });
 
   it("posts to /api/proposals/edit on a real option change and applies the returned descriptor", async () => {

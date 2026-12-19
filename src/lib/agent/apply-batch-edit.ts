@@ -56,6 +56,7 @@ async function persistBatch(
     data: {
       params: updatedParams as unknown as Record<string, string>,
       title,
+      fields,
     },
   });
 

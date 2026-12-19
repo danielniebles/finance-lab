@@ -29,6 +29,8 @@ vi.mock("@/lib/agent/deliver-to-telegram", () => ({
   runImageTurnAndDeliverToTelegram: vi.fn(),
   saveAssistantTurn: vi.fn(),
 }));
+const { saveMessageMock } = vi.hoisted(() => ({ saveMessageMock: vi.fn() }));
+vi.mock("@/lib/actions/chat", () => ({ saveMessage: saveMessageMock }));
 const resolveProposalMock = vi.fn();
 vi.mock("@/lib/agent/execute-proposal", () => ({
   resolveProposal: (...args: unknown[]) => resolveProposalMock(...args),
@@ -302,6 +304,7 @@ describe("POST /api/telegram — approve callback surfaces the resolved message 
       "✅ Approved",
       expect.objectContaining({ reply_markup: undefined }),
     );
+    expect(saveMessageMock).toHaveBeenCalledWith("event", "⟦event⟧ proposal_approved id=prop-2", "telegram");
   });
 
   it("shows the plain '❌ Dismissed' text for a dismiss callback, ignoring result.message", async () => {
@@ -317,5 +320,6 @@ describe("POST /api/telegram — approve callback surfaces the resolved message 
       "❌ Dismissed",
       expect.objectContaining({ reply_markup: undefined }),
     );
+    expect(saveMessageMock).toHaveBeenCalledWith("event", "⟦event⟧ proposal_dismissed id=prop-3", "telegram");
   });
 });

@@ -90,6 +90,7 @@ function BatchRow({ proposalId, item, idx, categoryOptions, disabled, onUpdated 
     <TableRow className={cn("border-border/40", !item.included && "opacity-50")}>
       <TableCell>
         <Checkbox
+          className="flex"
           checked={item.included}
           onCheckedChange={handleToggle}
           disabled={disabled}
@@ -115,7 +116,12 @@ function BatchRow({ proposalId, item, idx, categoryOptions, disabled, onUpdated 
         {formatCOP(Math.abs(item.amount))}
       </TableCell>
       <TableCell>
-        <Select value={item.appCategoryId} onValueChange={handleCategoryChange} disabled={disabled}>
+        <Select
+          items={categoryOptions.map((opt) => ({ value: opt.id, label: opt.label }))}
+          value={item.appCategoryId}
+          onValueChange={handleCategoryChange}
+          disabled={disabled}
+        >
           <SelectTrigger className="h-7 w-full text-xs">
             <SelectValue />
           </SelectTrigger>

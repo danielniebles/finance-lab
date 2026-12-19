@@ -20,6 +20,7 @@ export function formatParamValue(key: string, value: unknown): string {
         year: "numeric",
         month: "long",
         day: "numeric",
+        timeZone: "UTC", // dates are YYYY-MM-DD; local time would show the day before
       });
     } catch {
       return String(value);
@@ -87,4 +88,19 @@ export function buildProposalFields(
   return Object.entries(input)
     .filter(([k]) => !skipKeys.has(k))
     .map(([k, v]) => ({ label: formatParamKey(k), value: formatParamValue(k, v) }));
+}
+
+const isReadable = (value: unknown): boolean =>
+  ["string", "number", "boolean"].includes(typeof value) && value !== "";
+
+/**
+ * Card fields for a proposal stored without them (before ADR-086). Resolver
+ * params hold ids and nested data the card never showed, so only plain values
+ * are kept; the title still says what the action is.
+ */
+export function buildFallbackFields(
+  params: Record<string, unknown>,
+): { label: string; value: string }[] {
+  const readable = Object.entries(params).filter(([k, v]) => !k.endsWith("Id") && isReadable(v));
+  return buildProposalFields(Object.fromEntries(readable));
 }

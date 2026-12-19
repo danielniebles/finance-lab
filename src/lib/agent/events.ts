@@ -64,6 +64,8 @@ export type AgentEventName =
   | "rule_offer"
   | "unbacked_claim";
 
+export type EventChannel = "web" | "telegram" | "shortcut";
+
 export type EventFields = Record<string, string | number | boolean | null | undefined>;
 
 // `unbacked_claim` quotes the model's own phantom prose verbatim, for the
@@ -101,11 +103,28 @@ export function isReplayableEventContent(content: string): boolean {
 export async function logEvent(
   name: AgentEventName,
   fields: EventFields = {},
-  channel?: "web" | "telegram" | "shortcut",
+  channel?: EventChannel,
 ): Promise<void> {
   try {
     await saveMessage(EVENT_ROLE, formatEvent(name, fields), channel);
   } catch (err) {
     console.error("[agent-events] failed to persist event:", { name, fields, err });
   }
+}
+
+/**
+ * Records the user's answer to a proposal card. Resolving a card runs no agent
+ * turn, so without this row the model sees a `proposal_created` that was never
+ * answered. Call it only once the resolve succeeded.
+ */
+export async function logProposalResolved(
+  proposalId: string,
+  choiceId: "approve" | "dismiss",
+  channel: EventChannel,
+): Promise<void> {
+  await logEvent(
+    choiceId === "approve" ? "proposal_approved" : "proposal_dismissed",
+    { id: proposalId },
+    channel,
+  );
 }

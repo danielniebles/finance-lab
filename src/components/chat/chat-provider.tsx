@@ -11,7 +11,9 @@ import {
   type Dispatch,
   type SetStateAction,
 } from "react";
-import { getMessages, clearHistory as clearHistoryDB } from "@/lib/actions/chat";
+import { getChatHistory, clearHistory as clearHistoryDB } from "@/lib/actions/chat";
+import { placeProposalsInHistory } from "@/lib/chat-history";
+import type { RestoredProposal } from "@/lib/agent/pending-proposals";
 import type { BatchDescriptor, EditableField, ProposalDescriptor } from "@/lib/agent/types";
 
 export type Message = {
@@ -143,6 +145,30 @@ async function consumeChatStream(body: ReadableStream<Uint8Array>, callbacks: St
   }
 }
 
+function toProposalEvent(proposal: RestoredProposal): ProposalEvent & { createdAt: Date } {
+  return {
+    id: proposal.id,
+    type: "proposal",
+    action: proposal.action,
+    params: proposal.params,
+    label: proposal.title,
+    fields: proposal.fields,
+    proposalId: proposal.id,
+    approved: null,
+    editable: proposal.editable,
+    batch: proposal.batch,
+    createdAt: proposal.createdAt,
+  };
+}
+
+/** Adds a live card, unless the history load already brought it (ADR-086). */
+function addProposal(items: ChatItem[], proposal: ProposalEvent): ChatItem[] {
+  const isShown = items.some(
+    (item) => "type" in item && item.proposalId != null && item.proposalId === proposal.proposalId,
+  );
+  return isShown ? items : [...items, proposal];
+}
+
 export function useChat() {
   const ctx = useContext(ChatContext);
   if (!ctx) throw new Error("useChat must be used inside ChatProvider");
@@ -194,14 +220,14 @@ export function ChatProvider({ children }: { children: ReactNode }) {
   const [context, setContextState] = useState<ChatModuleContext>({});
   const initialized = useRef(false);
 
-  // Load persisted messages on mount
+  // Load persisted messages and the cards still waiting for an answer on mount
   useEffect(() => {
     if (initialized.current) return;
     initialized.current = true;
-    getMessages().then((rows) => {
+    getChatHistory().then(({ messages: rows, proposals }) => {
       const msgs = rows as Message[];
       setMessages(msgs);
-      setItems(msgs);
+      setItems(placeProposalsInHistory(msgs, proposals.map(toProposalEvent)));
     });
   }, []);
 
@@ -270,7 +296,7 @@ export function ChatProvider({ children }: { children: ReactNode }) {
           );
         },
         onProposal: (proposal) => {
-          setItems((prev) => [...prev, proposal]);
+          setItems((prev) => addProposal(prev, proposal));
         },
       });
     } catch {

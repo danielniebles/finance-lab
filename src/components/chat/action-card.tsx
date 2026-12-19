@@ -94,7 +94,11 @@ function EditableFieldSelect({ proposalId, field, onUpdated }: EditableFieldSele
   return (
     <div className="space-y-1">
       <label className="text-muted-foreground text-xs">{field.label}</label>
-      <Select value={field.selectedId} onValueChange={handleChange}>
+      <Select
+        items={field.options.map((opt) => ({ value: opt.id, label: opt.label }))}
+        value={field.selectedId}
+        onValueChange={handleChange}
+      >
         <SelectTrigger className="h-7 w-full text-xs">
           <SelectValue />
         </SelectTrigger>
@@ -243,26 +247,27 @@ export function ActionCard({ proposal }: Props) {
   const isPending = proposal.approved === null;
   const isApproved = proposal.approved === true;
 
-  async function handleApprove() {
+  // Both answers are stored: a card dismissed only on screen would come back on reload (ADR-086).
+  async function handleResolve(choiceId: "approve" | "dismiss") {
     if (!proposal.proposalId) return;
     try {
       const res = await fetch("/api/proposals/resolve", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ proposalId: proposal.proposalId, choiceId: "approve" }),
+        body: JSON.stringify({ proposalId: proposal.proposalId, choiceId }),
       });
       const data = (await res.json()) as { ok: boolean; message: string };
       if (!data.ok) throw new Error(data.message);
+      if (choiceId === "dismiss") {
+        updateProposal(proposal.id, false);
+        return;
+      }
       updateProposal(proposal.id, true, data.message);
       router.refresh();
     } catch (err) {
-      console.error("[ActionCard] approve failed:", err);
+      console.error(`[ActionCard] ${choiceId} failed:`, err);
       alert(`Could not apply: ${err instanceof Error ? err.message : "Unknown error"}`);
     }
-  }
-
-  function handleDismiss() {
-    updateProposal(proposal.id, false);
   }
 
   return (
@@ -290,14 +295,14 @@ export function ActionCard({ proposal }: Props) {
       {/* Action state */}
       {isPending ? (
         <div className="flex gap-2 pt-1">
-          <Button size="sm" className="h-7 text-xs" onClick={handleApprove}>
+          <Button size="sm" className="h-7 text-xs" onClick={() => handleResolve("approve")}>
             Approve
           </Button>
           <Button
             size="sm"
             variant="ghost"
             className="h-7 text-xs"
-            onClick={handleDismiss}
+            onClick={() => handleResolve("dismiss")}
           >
             Dismiss
           </Button>

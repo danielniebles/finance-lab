@@ -140,6 +140,17 @@ describe("applyProposalEdit", () => {
     expect(result.descriptor?.fields.some((f) => f.label === "AppCategoryId")).toBe(false);
     expect(result.descriptor?.fields.some((f) => f.label === "Wallet")).toBe(true);
   });
+
+  it("keeps the stored card fields when the row has them (ADR-086)", async () => {
+    const fields = [{ label: "Amount", value: "$ 11.956" }];
+    vi.mocked(db.pendingProposal.findUnique).mockResolvedValue(
+      makePendingProposal({ fields }) as never,
+    );
+
+    const result = await applyProposalEdit("prop-1", "appCategoryId", "cat-2");
+
+    expect(result.descriptor?.fields).toEqual(fields);
+  });
 });
 
 // ─── Editing an already-auto-recorded transaction (ADR-033) ─────────────────

@@ -863,3 +863,14 @@ Two supporting changes. `tool_choice: {type:"any"}` on the **first** model call 
 - `propose_pay_recurring` is for expenses without a vault.
 
 **Why:** The Advisor could only contribute from a savings account and pay one expense at a time, and nothing stopped it from also logging the purchases, so a purchase could leave the wallets twice.
+
+## ADR-086 — Unanswered web cards come back after a reload
+
+**Decision:** A `PendingProposal` with `channel = "web"` and status `pending` is shown again when the chat loads (`restorePendingWebProposals`), right after its turn's reply, and works as before: approve, dismiss, category and batch edits.
+- **`PendingProposal.fields`** stores the card's label/value lines at creation; batch edits rewrite them with the title. Older rows have none and show only the plain values in `params` (no ids, no nested data) under their title.
+- **Dismiss is stored.** The web card used to change only on screen, leaving the row `pending`; it now calls `/api/proposals/resolve` like Approve.
+- **Expiry:** a web card not answered in 7 days becomes `expired` on the next chat load. Its amounts and dates are stale by then, and cards dismissed before this change are still `pending`, so it also keeps most of those from coming back.
+- **Clear history** expires the pending web cards too: nothing stays waiting where it can't be seen.
+- **Telegram cards are left alone:** their buttons stay in that chat and don't depend on the web history. Approved, dismissed, undone and expired cards don't come back.
+
+**Why:** Web cards lived only in the page's state, so a reload dropped them while the row stayed `pending` with no way to approve or dismiss it.
