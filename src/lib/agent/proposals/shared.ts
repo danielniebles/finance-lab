@@ -15,6 +15,8 @@ export type ResolvedProposal = {
   fields: ProposalField[];
   /** If set, return this as a plain text tool result instead of creating a proposal */
   blockingMessage?: string;
+  /** What the card says, when the model's reply has to match figures only the resolver knows. */
+  modelNote?: string;
   /** Fields the user can change directly on the card before approving (e.g. category). */
   editable?: EditableField[];
   /**

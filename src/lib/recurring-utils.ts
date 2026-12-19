@@ -56,10 +56,16 @@ export function isDueInMonth(
 
 /**
  * Returns a new date = nextDueDate advanced by cadenceMonths months.
- * Used after recording a payment to roll the cycle forward.
+ * Used after recording a payment to roll the cycle forward. When the target
+ * month is too short for the day, it's that month's last day (Dec 31 + 6 =
+ * Jun 30, not Jul 1).
  */
 export function rollCycle(nextDueDate: Date, cadenceMonths: number): Date {
   const result = new Date(nextDueDate);
+  const day = result.getDate();
+  result.setDate(1);
   result.setMonth(result.getMonth() + cadenceMonths);
+  const lastDay = new Date(result.getFullYear(), result.getMonth() + 1, 0).getDate();
+  result.setDate(Math.min(day, lastDay));
   return result;
 }

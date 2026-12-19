@@ -21,7 +21,7 @@ import { PROPOSAL_ACTIONS } from "./actions";
 import { TOOLS } from "./tools";
 import { READ_TOOLS, runReadTool } from "./read-tools";
 import { buildProposalTitle, buildProposalFields } from "./formatting";
-import { resolveComplexProposal } from "./proposals";
+import { resolveComplexProposal, type ResolvedProposal } from "./proposals";
 import { logEvent, type ChatRole } from "./events";
 
 const anthropic = new Anthropic();
@@ -55,6 +55,12 @@ async function processReadToolBlock(
       is_error: true,
     };
   }
+}
+
+/** Tool result once the card is up, with what it says when the resolver gives a note. */
+function surfacedMessage(resolved: ResolvedProposal | null): string {
+  const surfaced = "Proposal surfaced to the user for approval.";
+  return resolved?.modelNote ? `${surfaced}\n${resolved.modelNote}` : surfaced;
 }
 
 async function processProposalToolBlock(
@@ -141,7 +147,7 @@ async function processProposalToolBlock(
   return {
     type: "tool_result",
     tool_use_id: toolBlock.id,
-    content: "Proposal surfaced to the user for approval.",
+    content: surfacedMessage(resolved),
   };
 }
 

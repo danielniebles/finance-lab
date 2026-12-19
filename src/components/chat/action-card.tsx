@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { Fragment, useState } from "react";
 import { useRouter } from "next/navigation";
 import { CircleCheckIcon, CircleXIcon } from "@/lib/icons";
 import { Button } from "@/components/ui/button";
@@ -129,20 +129,19 @@ function ProposalFieldsDisplay({ proposal }: { proposal: ProposalEvent }) {
         {proposal.fields.map((f, i) => {
           const isWarning = f.value.startsWith("⚠");
           return (
-            <>
-              <dt key={`dt-${i}`} className="text-muted-foreground text-xs pt-0.5">
+            <Fragment key={i}>
+              <dt className="text-muted-foreground text-xs pt-0.5">
                 {f.label}
               </dt>
               <dd
-                key={`dd-${i}`}
                 className={cn(
-                  "font-mono text-xs break-all",
+                  "font-mono text-xs whitespace-pre-line wrap-anywhere",
                   isWarning ? TONE_CLASSES.caution.text : "text-foreground",
                 )}
               >
                 {f.value}
               </dd>
-            </>
+            </Fragment>
           );
         })}
       </dl>
@@ -154,14 +153,14 @@ function ProposalFieldsDisplay({ proposal }: { proposal: ProposalEvent }) {
   return (
     <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1">
       {displayParams.map(([k, v]) => (
-        <>
-          <dt key={`dt-${k}`} className="text-muted-foreground text-xs pt-0.5">
+        <Fragment key={k}>
+          <dt className="text-muted-foreground text-xs pt-0.5">
             {formatParamKey(k)}
           </dt>
-          <dd key={`dd-${k}`} className="font-mono text-xs text-foreground break-all">
+          <dd className="font-mono text-xs text-foreground wrap-anywhere">
             {formatParamValue(k, v)}
           </dd>
-        </>
+        </Fragment>
       ))}
     </dl>
   );

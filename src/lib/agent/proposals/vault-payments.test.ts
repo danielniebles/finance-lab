@@ -17,10 +17,9 @@ vi.mock("@/lib/db", () => ({
         {
           id: "a1",
           name: "Bancolombia",
-          defaultWalletId: "w1",
           wallets: [{ id: "w1", name: "Daily" }, { id: "w2", name: "Savings" }],
         },
-        { id: "a2", name: "Nu", defaultWalletId: "w3", wallets: [{ id: "w3", name: "Savings" }] },
+        { id: "a2", name: "Nu", wallets: [{ id: "w3", name: "Savings" }] },
       ],
     },
     appCategory: { findFirst: categoryMock },
@@ -89,9 +88,18 @@ describe("resolvePayFromVault", () => {
   it("asks for the wallet when there is none, it's unknown or it's ambiguous", async () => {
     expect((await draft({ wallet: undefined })).blockingMessage).toMatch(/which wallet/);
     expect((await draft({ wallet: "Debit" })).blockingMessage).toMatch(/None is called/);
-    expect((await draft({ wallet: "Savings" })).blockingMessage).toMatch(/Several are called/);
+    expect((await draft({ wallet: "Savings" })).blockingMessage).toMatch(/could be several/);
     expect((await draft({ wallet: "Nu Savings" })).params).toMatchObject({ walletId: "w3" });
-    expect((await draft({ wallet: "Bancolombia" })).params).toMatchObject({ walletId: "w1" });
+    expect((await draft({ wallet: "Nu" })).params).toMatchObject({ walletId: "w3" });
+  });
+
+  it("never picks a wallet of an account that has several", async () => {
+    const r = await draft({ wallet: "Bancolombia" });
+    expect(r.blockingMessage).toMatch(/Bancolombia Daily, Bancolombia Savings/);
+  });
+
+  it("tells the model what the card says", async () => {
+    expect((await draft()).modelNote).toMatch(/Top-up: .* from Daily/);
   });
 
   it("asks when the vault or an item could be several", async () => {

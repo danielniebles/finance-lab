@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { monthsUntilDue, monthlySetAside, isDueInMonth } from "./recurring-utils";
+import { monthsUntilDue, monthlySetAside, isDueInMonth, rollCycle } from "./recurring-utils";
 
 describe("monthsUntilDue", () => {
   it("returns 1 when due in the current (calendar) month", () => {
@@ -50,5 +50,23 @@ describe("isDueInMonth", () => {
     // Aug 27 belongs to financial September (startDay=25).
     expect(isDueInMonth(new Date(2026, 7, 27), 9, 2026, 25)).toBe(true);
     expect(isDueInMonth(new Date(2026, 7, 27), 8, 2026, 25)).toBe(false);
+  });
+});
+
+describe("rollCycle", () => {
+  it("keeps the day and time across months and years", () => {
+    expect(rollCycle(new Date(2026, 10, 20, 12), 3)).toEqual(new Date(2027, 1, 20, 12));
+  });
+
+  it("stops at the last day of a shorter month", () => {
+    expect(rollCycle(new Date(2026, 11, 31, 12), 6)).toEqual(new Date(2027, 5, 30, 12));
+    expect(rollCycle(new Date(2027, 0, 31, 12), 1)).toEqual(new Date(2027, 1, 28, 12));
+    expect(rollCycle(new Date(2028, 0, 30, 12), 1)).toEqual(new Date(2028, 1, 29, 12));
+  });
+
+  it("leaves the date it was given alone", () => {
+    const due = new Date(2026, 11, 31, 12);
+    rollCycle(due, 6);
+    expect(due).toEqual(new Date(2026, 11, 31, 12));
   });
 });

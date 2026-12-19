@@ -349,7 +349,7 @@ export const TOOLS: Anthropic.Tool[] = [
         date: { type: "string", description: "Day of the purchase (YYYY-MM-DD), defaults to today" },
         wallet: {
           type: "string",
-          description: "Wallet that pays the top-up. Only needed when the vault is short; omit it if the user didn't say which, never guess.",
+          description: "Wallet that pays the top-up, in the user's own words (\"savings\" stays \"savings\", don't replace it with its bank's name). Only needed when the vault is short; omit it if the user didn't say which, never guess.",
         },
         appCategoryName: {
           type: "string",

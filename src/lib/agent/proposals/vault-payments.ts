@@ -86,13 +86,16 @@ function resolvePayments(rawItems: RawItem[], state: VaultState): VaultPaymentIn
   return payments;
 }
 
-/** The wallet paying the top-up. No fallback: a guessed wallet would be charged. */
+/**
+ * The wallet paying the top-up. No fallback, not even an account's default
+ * wallet when it has several: a guessed wallet would be charged.
+ */
 async function resolveTopUpWallet(text: string | undefined, topUp: number, vaultName: string): Promise<Named> {
   const accounts = await db.savingsAccount.findMany({
-    select: { id: true, name: true, defaultWalletId: true, wallets: { select: { id: true, name: true } } },
+    select: { name: true, wallets: { select: { id: true, name: true } } },
   });
-  const wallets = accounts.flatMap((a) => a.wallets.map((w) => ({ ...w, full: `${a.name} ${w.name}` })));
-  const ask = `${vaultName} is ${formatCOP(topUp)} short. Ask the user which wallet pays the top-up.`;
+  const wallets = accounts.flatMap((a) => a.wallets.map((w) => ({ ...w, account: a.name, full: `${a.name} ${w.name}` })));
+  const ask = `${vaultName} is ${formatCOP(topUp)} short. If the user already said which wallet pays the top-up, call again with its exact name; otherwise ask which one.`;
   const list = (options: typeof wallets) => `Options: ${options.map((w) => w.full).join(", ")}.`;
   if (!text) throw new NeedsAnswer(`${ask} ${list(wallets)}`);
 
@@ -100,11 +103,9 @@ async function resolveTopUpWallet(text: string | undefined, topUp: number, vault
   const full = wallets.find((w) => w.id === text || normalize(w.full) === wanted);
   if (full) return full;
   const exact = wallets.filter((w) => normalize(w.name) === wanted);
-  if (exact.length === 1) return exact[0];
-  if (exact.length > 1) throw new NeedsAnswer(`${ask} Several are called "${text}". ${list(exact)}`);
-  const account = accounts.find((a) => normalize(a.name) === wanted);
-  const defaultWallet = wallets.find((w) => w.id === account?.defaultWalletId);
-  if (defaultWallet) return defaultWallet;
+  const found = exact.length > 0 ? exact : wallets.filter((w) => normalize(w.account) === wanted);
+  if (found.length === 1) return found[0];
+  if (found.length > 1) throw new NeedsAnswer(`${ask} "${text}" could be several. ${list(found)}`);
   throw new NeedsAnswer(`${ask} None is called "${text}". ${list(wallets)}`);
 }
 
@@ -164,7 +165,8 @@ function buildFields(
   ];
   if (plan.shortfalls.length > 0) {
     const lines = plan.shortfalls.map((s) => `${s.name} (${day(s.dueDate)}): loses ${formatCOP(s.lost)}`);
-    fields.push({ label: "⚠ Underfunded", value: lines.join("\n") });
+    // The leading ⚠ is what the card colours as a warning.
+    fields.push({ label: "Underfunded", value: `⚠ ${lines.join("\n")}` });
   }
   if (extra.nextCycle.length > 0) fields.push({ label: "Next cycle", value: extra.nextCycle.join("\n") });
   return fields;
@@ -191,11 +193,11 @@ async function draftPayment(input: Record<string, unknown>): Promise<ResolvedPro
     topUp: plan.topUp,
   };
   const nextCycle = await nextCycleLines(payments, plan);
-  return buildResolvedProposal(
-    params,
-    `Pay ${formatCOP(plan.total)} from ${vault.name}`,
-    buildFields(payments, plan, { date, balance: state.balance, wallet, nextCycle }),
-  );
+  const fields = buildFields(payments, plan, { date, balance: state.balance, wallet, nextCycle });
+  return {
+    ...buildResolvedProposal(params, `Pay ${formatCOP(plan.total)} from ${vault.name}`, fields),
+    modelNote: fields.map((f) => `${f.label}: ${f.value}`).join("\n"),
+  };
 }
 
 export async function resolvePayFromVault(input: Record<string, unknown>): Promise<ResolvedProposal> {
