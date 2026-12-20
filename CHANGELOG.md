@@ -12,6 +12,9 @@ refactors/chores unless they're worth remembering.
 - Advisor: push notifications for what waits in the web chat, Telegram as fallback (ADR-089)
 - Fix: card statements are paid from the wallet on the card, debit/daily by default, not from the card's name (ADR-088)
 - Advisor: images in the web chat and through `/api/ingest`, with optional delivery to the web (ADR-087)
+- Advisor: unanswered web cards come back after a reload; Dismiss is saved (ADR-086) (`43d3fb8`)
+- Advisor: approving or dismissing a web card is recorded in its history, as on Telegram (`43d3fb8`)
+- Advisor: pays purchases from a vault on one card, asking only for the missing funding (ADR-085) (`b42a2ec`)
 
 ## 2026-12-09
 - Installment suggestion: ask total payments and backfill earlier paid slots (`2668241`)
