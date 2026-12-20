@@ -89,7 +89,7 @@ function BudgetPanel({ cat }: { cat: SettingsCategory }) {
         </ul>
       )}
       <div className="py-1.5 pl-[3rem] sm:pl-[6.75rem]">
-        <Button variant="ghost" size="sm" className="h-8 gap-1 text-xs text-muted-foreground" onClick={() => setDialog({})}>
+        <Button variant="ghost" size="sm" className="h-7 gap-1 text-xs text-muted-foreground" onClick={() => setDialog({})}>
           <AddIcon className="size-3.5" />
           Add item
         </Button>

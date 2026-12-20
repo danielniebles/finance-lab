@@ -184,13 +184,9 @@ function ActiveFiltersLine({
         </button>
       ))}
       <span aria-hidden>·</span>
-      <button
-        type="button"
-        onClick={() => onChange(CLEAR_ALL)}
-        className="font-medium underline-offset-4 hover:text-foreground hover:underline"
-      >
+      <Button type="button" variant="ghost" size="sm" className="h-7 text-xs text-muted-foreground" onClick={() => onChange(CLEAR_ALL)}>
         Clear all
-      </button>
+      </Button>
     </div>
   );
 }

@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { ChevronDownIcon } from "@/lib/icons";
+import { Button } from "@/components/ui/button";
 import { Money, StatusChip } from "@/components/ds";
 import { PayButton } from "./pay-button";
 import { PayAllButton } from "./pay-all-button";
@@ -52,9 +53,9 @@ function SelectionToolbar({
     <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border/60 bg-muted/30 px-4 py-2.5">
       <span className="flex items-center gap-3 text-xs text-muted-foreground">
         {selectedItems.length} selected · <Money value={total} className="font-semibold text-foreground" />
-        <button onClick={onClear} className="hover:text-foreground">
+        <Button type="button" variant="ghost" size="sm" className="h-7 text-xs text-muted-foreground" onClick={onClear}>
           Clear
-        </button>
+        </Button>
       </span>
       <span className="flex items-center gap-2">
         <ShareSelectedButton items={selectedItems} month={month} year={year} dueDayOf={dueDayOf} />

@@ -1,6 +1,5 @@
-import Link from "next/link";
 import { CircleCheckIcon, CircleIcon } from "@/lib/icons";
-import { Money, SectionHeader, StatusChip } from "@/components/ds";
+import { Money, SectionHeader, StatusChip, TextLink } from "@/components/ds";
 import type { DueThisMonth } from "@/lib/queries/installments";
 import { Panel, ReadingGrid } from "./panel";
 
@@ -83,12 +82,10 @@ export function ObligationsPanel({
           Month total <Money value={totalObligation} />
         </span>
         <span className="flex gap-3">
-          <Link href="/installments" className="hover:text-foreground">
-            {dueThisMonth.length > MAX_ROWS ? `All ${dueThisMonth.length} installments →` : "Installments →"}
-          </Link>
-          <Link href="/loans" className="hover:text-foreground">
-            Loans →
-          </Link>
+          <TextLink href="/installments">
+            {dueThisMonth.length > MAX_ROWS ? `All ${dueThisMonth.length} installments` : "Installments"}
+          </TextLink>
+          <TextLink href="/loans">Loans</TextLink>
         </span>
       </div>
     </Panel>

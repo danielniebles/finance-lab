@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useMemo } from "react";
-import { PageHeader, SectionHeader, SegmentedControl } from "@/components/ds";
+import { INLINE_LINK_CLASSES, PageHeader, SectionHeader, SegmentedControl, ToggleLink } from "@/components/ds";
 import { PrivacyToggle } from "@/components/shared/privacy-toggle";
 import { cardStatus, filterByWhose, interestSummary, nextCardDue, whoseCounts, type Whose } from "@/lib/installment-display";
 import { Button } from "@/components/ui/button";
@@ -137,7 +137,7 @@ function CardsSection({
       ) : (
         <p className="text-sm text-muted-foreground">
           No credit cards yet. Add one via{" "}
-          <button onClick={onManage} className="underline underline-offset-2 transition-colors hover:text-foreground">
+          <button type="button" onClick={onManage} className={INLINE_LINK_CLASSES}>
             Manage cards
           </button>
           .
@@ -235,9 +235,9 @@ export function InstallmentsDashboard({
           title={`To pay this month · ${tableSummary.dueThisMonth.filter((d) => d.payment === null).length}`}
           trailing={
             overdue.length > 0 && (
-              <Button variant="outline" size="sm" aria-pressed={showOverdue} onClick={() => setShowOverdue((v) => !v)}>
-                {showOverdue ? "Hide earlier unpaid" : `Earlier unpaid · ${overdue.length}`}
-              </Button>
+              <ToggleLink shown={showOverdue} onToggle={() => setShowOverdue((v) => !v)}>
+                {showOverdue ? "Hide earlier unpaid" : `Show earlier unpaid (${overdue.length})`}
+              </ToggleLink>
             )
           }
         />

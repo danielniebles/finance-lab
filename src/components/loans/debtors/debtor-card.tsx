@@ -1,7 +1,7 @@
 "use client";
 
-import { ChevronDownIcon, ShowIcon, HideIcon, StatementIcon } from "@/lib/icons";
-import { Masked, Money } from "@/components/ds";
+import { ChevronDownIcon, StatementIcon } from "@/lib/icons";
+import { Masked, Money, ToggleLink } from "@/components/ds";
 import { Button } from "@/components/ui/button";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { debtorSubtitle, initials } from "@/lib/loan-display";
@@ -35,15 +35,9 @@ function DebtorActions({
   return (
     <div className="flex flex-wrap items-center gap-1.5">
       {privacyMode && (
-        <Button
-          variant="ghost"
-          size="sm"
-          className={cn("h-7 gap-1 text-xs", isRevealed ? "text-primary" : "text-muted-foreground")}
-          onClick={onReveal}
-        >
-          {isRevealed ? <HideIcon className="size-3.5" /> : <ShowIcon className="size-3.5" />}
+        <ToggleLink shown={isRevealed} onToggle={onReveal}>
           {isRevealed ? "Hide" : "Show"}
-        </Button>
+        </ToggleLink>
       )}
       {visible && (
         <>

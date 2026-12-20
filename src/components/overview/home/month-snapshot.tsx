@@ -1,6 +1,4 @@
-import Link from "next/link";
-import { ArrowRightIcon } from "@/lib/icons";
-import { Meter, Money } from "@/components/ds";
+import { Meter, Money, TextLink } from "@/components/ds";
 import { SAVINGS_RATE_TARGET, TONE_CLASSES, toneForBudgetUsed, toneForSavingsRate } from "@/lib/status";
 import { cn } from "@/lib/utils";
 import { Panel, ReadingGrid } from "./panel";
@@ -39,13 +37,7 @@ export function MonthSnapshot({ data }: { data: MonthSnapshotData }) {
     <Panel className="flex flex-col gap-5">
       <div className="flex items-center justify-between gap-3">
         <h2 className="text-sm font-medium text-muted-foreground">This month · {dayLabel}</h2>
-        <Link
-          href="/expenses?view=analysis"
-          className="flex items-center gap-1 text-xs text-muted-foreground transition-colors hover:text-foreground"
-        >
-          Full analysis
-          <ArrowRightIcon className="size-3.5" aria-hidden />
-        </Link>
+        <TextLink href="/expenses?view=analysis">Full analysis</TextLink>
       </div>
 
       <div className="flex flex-col gap-2.5">

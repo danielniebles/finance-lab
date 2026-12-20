@@ -1,5 +1,4 @@
-import Link from "next/link";
-import { ArrowRightIcon } from "@/lib/icons";
+import { TextLink } from "./text-link";
 import { cn } from "@/lib/utils";
 
 /**
@@ -31,13 +30,7 @@ export function SectionHeader({
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
         {trailing}
         {href && (
-          <Link
-            href={href}
-            className="flex items-center gap-1 text-xs text-muted-foreground transition-colors hover:text-foreground"
-          >
-            {linkLabel}
-            <ArrowRightIcon className="size-3.5" aria-hidden />
-          </Link>
+          <TextLink href={href}>{linkLabel}</TextLink>
         )}
       </div>
     </div>

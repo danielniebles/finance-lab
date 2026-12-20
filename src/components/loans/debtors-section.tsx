@@ -1,13 +1,10 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { ShowIcon, HideIcon } from "@/lib/icons";
-import { Button } from "@/components/ui/button";
 import { sortDebtors } from "@/lib/loan-display";
-import { cn } from "@/lib/utils";
 import type { AccountWithBalance, DebtorWithLoans } from "@/lib/queries/loans";
 import { LoansClient } from "./loans-client";
-import { SectionHeader } from "@/components/ds";
+import { SectionHeader, ToggleLink } from "@/components/ds";
 import { DebtorAccountFilter } from "./debtors/account-filter";
 import { DebtorCard } from "./debtors/debtor-card";
 import { DebtorPaymentsDialog } from "./debtors/payments-dialog";
@@ -24,15 +21,9 @@ function ShowSettledToggle({
 }) {
   if (settledCount === 0) return null;
   return (
-    <Button
-      variant="ghost"
-      size="sm"
-      className={cn("h-7 gap-1 text-xs", showSettled ? "text-primary" : "text-muted-foreground")}
-      onClick={onToggle}
-    >
-      {showSettled ? <HideIcon className="size-3.5" /> : <ShowIcon className="size-3.5" />}
+    <ToggleLink shown={showSettled} onToggle={onToggle}>
       {showSettled ? "Hide settled" : `Show settled (${settledCount})`}
-    </Button>
+    </ToggleLink>
   );
 }
 

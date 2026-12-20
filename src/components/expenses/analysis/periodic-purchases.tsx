@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useTransition } from "react";
 import { toast } from "sonner";
-import { Money } from "@/components/ds";
+import { INLINE_LINK_CLASSES, Money } from "@/components/ds";
 import { Button } from "@/components/ui/button";
 import { dismissPeriodicPurchase, setAsidePeriodicPurchases, undoPeriodicPurchaseDismissal } from "@/lib/actions/periodic-purchases";
 import { MONTH_NAMES } from "@/lib/format";
@@ -135,7 +135,7 @@ export function PeriodicPurchasesCard({ data, plannedToSave }: { data: PeriodicP
       </div>
       {data.vault && (
         <p className="text-sm text-muted-foreground">
-          The <Link href="/vaults" className="text-foreground underline underline-offset-2">Periodic purchases vault</Link>{" "}
+          The <Link href="/vaults" className={INLINE_LINK_CLASSES}>Periodic purchases vault</Link>{" "}
           holds {data.vault.purchases} {data.vault.purchases === 1 ? "purchase" : "purchases"} ·{" "}
           <Money value={data.vault.monthly} className="text-foreground" /> a month.
         </p>

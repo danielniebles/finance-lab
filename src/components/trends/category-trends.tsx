@@ -1,8 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { ArrowRightIcon } from "@/lib/icons";
-import { Meter, Money, StatusChip } from "@/components/ds";
+import { Meter, Money, StatusChip, ToggleLink } from "@/components/ds";
 import { TONE_CLASSES, toneForBudgetUsed } from "@/lib/status";
 import type { CategoryRowStats } from "@/lib/trend-utils";
 import { cn } from "@/lib/utils";
@@ -69,10 +68,9 @@ export function CategoryTrends({ rows, cols }: { rows: CategoryRowStats[]; cols:
           Spend by category{rows.length > TOP_CATEGORIES && !all ? ` · top ${TOP_CATEGORIES} by average` : ""}
         </h2>
         {rows.length > TOP_CATEGORIES && (
-          <button type="button" onClick={() => setAll((v) => !v)} className="flex items-center gap-1 text-xs font-medium text-primary hover:underline">
-            {all ? "Top 10" : `All ${rows.length}`}
-            <ArrowRightIcon className={cn("size-3.5 transition-transform", all && "-rotate-90")} aria-hidden />
-          </button>
+          <ToggleLink shown={all} onToggle={() => setAll((v) => !v)}>
+            {all ? `Show top ${TOP_CATEGORIES}` : `Show all ${rows.length}`}
+          </ToggleLink>
         )}
       </div>
       <div className="overflow-hidden rounded-2xl border border-border/60 bg-card">

@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { WarningIcon, CircleDashedIcon, ClockIcon, TrendDownIcon, TrendUpIcon } from "@/lib/icons";
-import { Money, SectionHeader } from "@/components/ds";
+import { Money, SectionHeader, TEXT_LINK_CLASSES, TextLinkArrow } from "@/components/ds";
 import { PayBills } from "@/components/bills/pay-bills";
 import type { WalletOption } from "@/components/shared/wallet-select";
 import type { HomeInsight } from "@/lib/home-insights";
@@ -30,14 +30,19 @@ function InsightCard({ insight, payBills }: { insight: HomeInsight; payBills: Pa
           <Money value={insight.amount} className="text-sm" />
         </span>
         <span className="text-xs leading-relaxed text-muted-foreground">{insight.detail}</span>
-        {insight.action === "pay-bills" && <span className="text-xs font-semibold text-primary">Pay bills →</span>}
+        {insight.action === "pay-bills" && (
+          <span className={cn(TEXT_LINK_CLASSES, "group-hover/insight:text-foreground")}>
+            Pay bills
+            <TextLinkArrow />
+          </span>
+        )}
       </span>
     </>
   );
   const classes = "flex gap-3.5 rounded-xl border border-border/60 bg-card p-4";
   if (insight.action === "pay-bills") {
     return (
-      <PayBills data={payBills.bills} walletOptions={payBills.walletOptions} className={cn(classes, "w-full cursor-pointer text-left transition-colors hover:bg-muted/40")}>
+      <PayBills data={payBills.bills} walletOptions={payBills.walletOptions} className={cn(classes, "group/insight w-full cursor-pointer text-left transition-colors hover:bg-muted/40")}>
         {body}
       </PayBills>
     );

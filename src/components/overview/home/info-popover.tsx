@@ -15,7 +15,8 @@ export function InfoPopover({ title, children }: { title: string; children: Reac
       </PopoverTrigger>
       <PopoverContent className="flex flex-col gap-1.5 leading-relaxed text-muted-foreground">
         <PopoverTitle className="text-foreground">{title}</PopoverTitle>
-        {children}
+        {/* One flow block: as direct flex items, the text and each <Money> broke onto their own lines. */}
+        <div className="space-y-1.5">{children}</div>
       </PopoverContent>
     </Popover>
   );

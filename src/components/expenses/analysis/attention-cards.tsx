@@ -1,5 +1,4 @@
-import Link from "next/link";
-import { Money, SectionHeader, StatusChip } from "@/components/ds";
+import { Money, SectionHeader, StatusChip, TEXT_LINK_CLASSES, TextLink, TextLinkArrow } from "@/components/ds";
 import { PayBills } from "@/components/bills/pay-bills";
 import type { WalletOption } from "@/components/shared/wallet-select";
 import type { HomeInsight } from "@/lib/home-insights";
@@ -12,9 +11,9 @@ function chipLabel(i: HomeInsight): string {
 }
 
 function action(i: HomeInsight): { href: string; label: string } | null {
-  if (i.tone === "unplanned") return { href: "/settings/categories", label: "Set a budget →" };
+  if (i.tone === "unplanned") return { href: "/settings/categories", label: "Set a budget" };
   return i.category
-    ? { href: `/expenses?view=ledger&category=${encodeURIComponent(i.category)}`, label: "See transactions →" }
+    ? { href: `/expenses?view=ledger&category=${encodeURIComponent(i.category)}`, label: "See transactions" }
     : null;
 }
 
@@ -46,15 +45,16 @@ export function AttentionCards({
                 <PayBills
                   data={payBills.bills}
                   walletOptions={payBills.walletOptions}
-                  className="mt-auto self-start text-xs font-semibold text-primary hover:underline"
+                  className={`${TEXT_LINK_CLASSES} mt-auto cursor-pointer self-start`}
                 >
-                  Pay bills →
+                  Pay bills
+                  <TextLinkArrow />
                 </PayBills>
               )}
               {a && (
-                <Link href={a.href} className="mt-auto text-xs font-semibold text-primary hover:underline">
+                <TextLink href={a.href} className="mt-auto self-start">
                   {a.label}
-                </Link>
+                </TextLink>
               )}
             </div>
           );

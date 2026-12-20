@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { SafeToSpendIcon } from "@/lib/icons";
 import { PayBills } from "@/components/bills/pay-bills";
-import { Money, StatusChip } from "@/components/ds";
+import { INLINE_LINK_CLASSES, Money, StatusChip, TEXT_LINK_CLASSES, TextLinkArrow } from "@/components/ds";
 import type { WalletOption } from "@/components/shared/wallet-select";
 import type { BillsForMonth } from "@/lib/queries/bills";
 import type { SafeToSpendResult } from "@/lib/queries/safe-to-spend";
@@ -92,7 +92,7 @@ function IncomeNotes({ data }: { data: SafeToSpendResult }) {
         <p className="text-sm leading-relaxed text-muted-foreground">
           {late.name} was expected around {shortDayLabel(late.expectedOn)} and isn&apos;t in yet, so it&apos;s no longer
           counted.{" "}
-          <Link href={late.source === "declared" ? "/income" : "/expenses"} className="font-semibold text-primary hover:underline">
+          <Link href={late.source === "declared" ? "/income" : "/expenses"} className={INLINE_LINK_CLASSES}>
             {late.source === "declared" ? "Check Income →" : "Log the income →"}
           </Link>
         </p>
@@ -187,8 +187,17 @@ function kindInfo(kind: CommitmentKind, data: SafeToSpendResult): React.ReactNod
   if (kind === "savings" && data.savings) {
     return (
       <InfoPopover title={COMMITMENT_LABELS.savings}>
-        What the plan saves: this period&apos;s income (<Money value={data.savings.income} />) minus the budget (
-        <Money value={data.savings.budget} />), less <Money value={data.savings.savedSoFar} /> already moved to savings.
+        <p>What the plan saves this period, held so it isn&apos;t spent.</p>
+        <dl className="text-xs">
+          <SumRow label="Income this period" value={<Money value={data.savings.income} />} />
+          <SumRow label="− Budget" value={<Money value={data.savings.budget} />} />
+          <SumRow label="− Already moved to savings" value={<Money value={data.savings.savedSoFar} />} />
+          <SumRow
+            label="Still to save"
+            value={<Money value={data.savings.hold} />}
+            total
+          />
+        </dl>
       </InfoPopover>
     );
   }
@@ -200,7 +209,7 @@ function kindInfo(kind: CommitmentKind, data: SafeToSpendResult): React.ReactNod
       {data.installmentInterest > 0 && (
         <span>
           <Money value={data.installmentInterest} /> of it is interest.{" "}
-          <Link href="/installments" className="text-foreground underline underline-offset-2">
+          <Link href="/installments" className={INLINE_LINK_CLASSES}>
             See installments
           </Link>
         </span>
@@ -229,7 +238,7 @@ function IncomingRow({ data }: { data: SafeToSpendResult }) {
           {declared ? (
             <>
               Income you declared in{" "}
-              <Link href="/income" className="font-semibold text-primary hover:underline">
+              <Link href="/income" className={INLINE_LINK_CLASSES}>
                 Income
               </Link>{" "}
               that lands in a spending wallet before payday. It stops counting once it&apos;s 3 days late.
@@ -324,12 +333,23 @@ function Breakdown({
           <PayBills
             data={payBills.bills}
             walletOptions={payBills.walletOptions}
-            className="ml-auto cursor-pointer py-3 text-sm font-semibold text-primary hover:underline"
+            className={cn(TEXT_LINK_CLASSES, "ml-auto cursor-pointer py-3")}
           >
-            Pay bills →
+            Pay bills
+            <TextLinkArrow />
           </PayBills>
         )}
       </div>
+    </div>
+  );
+}
+
+/** One line of a worked-out sum inside an ⓘ popover; `total` closes it under a rule. */
+function SumRow({ label, value, total = false }: { label: string; value: React.ReactNode; total?: boolean }) {
+  return (
+    <div className={cn("flex items-baseline justify-between gap-3 py-0.5", total && "mt-1 border-t border-border/60 pt-1.5 font-semibold text-foreground")}>
+      <dt>{label}</dt>
+      <dd>{value}</dd>
     </div>
   );
 }
@@ -350,7 +370,7 @@ function SetupPrompt() {
       <SafeToSpendTitle />
       <p className="text-sm text-muted-foreground">
         Mark your day-to-day wallets as Spending in{" "}
-        <Link href="/settings/wallets" className="text-primary hover:underline">
+        <Link href="/settings/wallets" className={INLINE_LINK_CLASSES}>
           Settings › Wallets
         </Link>{" "}
         to see how much you can still spend before payday.

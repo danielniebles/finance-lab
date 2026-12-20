@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Meter, Money, StatusChip } from "@/components/ds";
+import { INLINE_LINK_CLASSES, Meter, Money, StatusChip, ToggleLink } from "@/components/ds";
 import { boughtLabel, sortInstallments } from "@/lib/installment-display";
 import { interestLeft } from "@/lib/installment-utils";
 import { cn } from "@/lib/utils";
@@ -122,12 +122,9 @@ export function AllInstallmentsTable({
         </h2>
         <div className="flex items-center gap-3">
           {finishedCount > 0 && (
-            <button
-              onClick={() => setShowFinished((v) => !v)}
-              className="text-xs text-muted-foreground hover:text-foreground transition-colors"
-            >
+            <ToggleLink shown={showFinished} onToggle={() => setShowFinished((v) => !v)}>
               {showFinished ? "Hide finished" : `Show finished (${finishedCount})`}
-            </button>
+            </ToggleLink>
           )}
         </div>
       </div>
@@ -138,8 +135,9 @@ export function AllInstallmentsTable({
         <p className="text-sm text-muted-foreground">
           No active installments.{" "}
           <button
+            type="button"
             onClick={() => setShowFinished(true)}
-            className="underline underline-offset-2 hover:text-foreground"
+            className={INLINE_LINK_CLASSES}
           >
             Show finished ({finishedCount})
           </button>

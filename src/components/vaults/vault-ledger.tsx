@@ -39,22 +39,16 @@ function EntryRow({ entry }: { entry: VaultEntryRow }) {
 
   return (
     <div role="listitem" className="group/row flex items-center gap-3 py-3 px-1">
-      {/* Date */}
-      <span className="font-mono text-xs text-muted-foreground tabular-nums w-16 shrink-0">
-        {formatDate(entry.date)}
-      </span>
-
-      {/* Notes */}
-      <span className="flex-1 text-sm text-foreground truncate min-w-0">
-        {entry.notes ?? (isContribution ? "Contribution" : "Withdrawal")}
-      </span>
-
-      {/* Source account tag */}
-      {entry.sourceAccountName && (
-        <span className="text-xs text-muted-foreground shrink-0">
-          from {entry.sourceAccountName}
+      {/* Notes on their own line; date and source account underneath, so neither squeezes them */}
+      <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+        <span className="truncate text-sm text-foreground">
+          {entry.notes || (isContribution ? "Contribution" : "Withdrawal")}
         </span>
-      )}
+        <span className="truncate text-xs text-muted-foreground">
+          <span className="font-mono tabular-nums">{formatDate(entry.date)}</span>
+          {entry.sourceAccountName && ` · from ${entry.sourceAccountName}`}
+        </span>
+      </span>
 
       {/* Amount */}
       <span
@@ -111,7 +105,7 @@ export function VaultLedger({
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent
         side="right"
-        className="w-full sm:w-120 sm:max-w-120 flex flex-col gap-0 p-0"
+        className="flex flex-col gap-0 p-0 data-[side=right]:w-full data-[side=right]:sm:w-120 data-[side=right]:sm:max-w-120"
       >
         <SheetHeader className="border-b border-border/60 px-5 pt-5 pb-4">
           <SheetTitle className="font-heading text-base font-semibold">

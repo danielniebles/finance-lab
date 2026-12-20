@@ -230,10 +230,11 @@ function SplitFields({
       <Button
         type="button"
         variant="ghost"
-        className="min-h-11 self-start px-0 text-primary hover:bg-transparent"
+        size="sm"
+        className="min-h-11 gap-1 self-start text-xs text-muted-foreground"
         onClick={() => setForm({ ...form, rules: [...form.rules, { key: ++ruleKey, target: null, percent: "" }] })}
       >
-        <AddIcon aria-hidden />
+        <AddIcon className="size-3.5" aria-hidden />
         Add vault or wallet
       </Button>
       <FormReadout label={`Free · stays in ${landing}`}>

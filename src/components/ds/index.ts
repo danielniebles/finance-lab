@@ -5,6 +5,8 @@ export { StatusChip } from "./status-chip";
 export { Meter } from "./meter";
 export { StatCard } from "./stat-card";
 export { SectionHeader } from "./section-header";
+export { TextLink, TextLinkArrow, TEXT_LINK_CLASSES, INLINE_LINK_CLASSES } from "./text-link";
+export { ToggleLink } from "./toggle-link";
 export { PageHeader } from "./page-header";
 export { HeaderAction } from "./header-action";
 export { ListRow } from "./list-row";

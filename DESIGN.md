@@ -315,6 +315,11 @@ Domain states never pick classes themselves. Map the state to a `Tone` (`positiv
 | `Meter` | Inline progress bars; supports a target tick and is a real `role="meter"` |
 | `StatCard` | Overview `KpiCard`, the StatCard spec in §5 |
 | `SectionHeader` | Uppercase section labels + "View …" links |
+| `TextLink` / `TEXT_LINK_CLASSES` | The quiet "go on" link of a card or section ("Full analysis", "Manage", "Pay bills"): text-xs, muted, arrow icon, foreground on hover. The classes go on a button that opens a dialog. Teal is kept for primary actions and links inside a sentence. |
+| `INLINE_LINK_CLASSES` | A link inside a sentence ("Add one via Manage cards."): teal, semibold, underline on hover. Not for standalone links (`TextLink`). |
+| `ToggleLink` | Shows or hides part of a list or a value ("Show finished (3)", "Hide settled", "Show all 31"): ghost, text-xs, muted, eye icon. The label says the state; it never turns teal. A list's own "Show 3 more" footer row stays a full-width row. |
+
+**Small quiet actions** (adding a row inside a form or list, clearing a selection or filters, a row's Payments / Share): `Button variant="ghost" size="sm"`, `h-7 gap-1 text-xs text-muted-foreground`, `size-3.5` icon when there is one. Never teal, never underlined.
 | `PageHeader` + `HeaderAction` | Page title (display style), one-line description, `controls` and the page's one primary `action`. See "Page actions" below. |
 | `ListRow` | Icon tile + title/subtitle + trailing rows (vaults, installments, debtors) |
 | `ReadingGrid` | Label + amount readings that wrap instead of overflowing with long COP values |
