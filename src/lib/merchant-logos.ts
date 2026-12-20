@@ -4,9 +4,10 @@
 // themselves are in lib/icons.ts (MERCHANT_ICONS).
 //
 // Matching is on the lowercased note, first rule wins, so a more specific
-// name goes before one it contains ("apple tv" before "apple"). Merchants
-// with no logo in Simple Icons (checked 16.41.0: Amazon, Rappi, Mercado Libre,
-// Google Workspace, Disney/Disney+) keep the category icon. Mercado Pago has
+// name goes before one it contains ("apple tv" before "apple"). Amazon covers
+// Prime and Prime Video (their own marks are wordmarks, unreadable at 22px);
+// Google covers Workspace. Merchants with no open logo (Rappi, Mercado Libre,
+// Disney+) keep the category icon, not an initial. Mercado Pago has
 // one but is left out on purpose: it is the payment rail in most notes
 // ("Mercado Pago Laika", "Disney+ - Mercadopago"), not the merchant.
 
@@ -23,6 +24,8 @@ const MERCHANT_RULES: { key: MerchantKey; keywords: string[] }[] = [
   { key: "apple", keywords: ["apple", "icloud"] },
   { key: "medium", keywords: ["medium"] },
   { key: "youtube", keywords: ["youtube"] },
+  { key: "amazon", keywords: ["amazon", "prime video"] },
+  { key: "google", keywords: ["google", "workspace"] },
 ];
 
 export function merchantForNote(note: string | null | undefined): MerchantKey | null {

@@ -22,11 +22,18 @@ describe("merchantForNote", () => {
     expect(merchantForNote("Mercado Pago Paramount")).toBe("paramount");
   });
 
+  it("uses the Amazon logo for Prime and Google's for Workspace", () => {
+    expect(merchantForNote("Amazon")).toBe("amazon");
+    expect(merchantForNote("Amazon Prime")).toBe("amazon");
+    expect(merchantForNote("Prime Video")).toBe("amazon");
+    expect(merchantForNote("Workspace Lila")).toBe("google");
+    expect(merchantForNote("Google One")).toBe("google");
+  });
+
   it("returns null with no note or no known merchant", () => {
     expect(merchantForNote(null)).toBeNull();
     expect(merchantForNote("  ")).toBeNull();
     expect(merchantForNote("Rappi Pro")).toBeNull();
-    expect(merchantForNote("Amazon Prime")).toBeNull();
     // Mercado Pago is how it was paid, not who: the row keeps its category icon.
     expect(merchantForNote("Mercado Pago Laika")).toBeNull();
     expect(merchantForNote("Disney+ - Mercadopago")).toBeNull();

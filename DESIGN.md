@@ -334,9 +334,9 @@ Domain states never pick classes themselves. Map the state to a `Tone` (`positiv
 - Import icons only from `@/lib/icons`, by semantic name: the role where there is one (`AddIcon`, `DeleteIcon`, `VaultIcon`, `TransferIcon`), the object otherwise (category icons, chevrons, arrows). It is the only module that imports the icon library; ESLint `no-restricted-imports` fails anywhere else, `components/ui` included.
 - Need a new icon? Add an export there under a semantic name, reusing an existing one when the meaning is the same (one delete icon, one transfer icon).
 - Type icon props as `IconComponent`. Category icons are stored as keys (`lib/category-keys.ts`) and mapped in `lib/category-style.ts`, so the library can change without touching data.
-- **Own glyphs** (Installments, Advisor, Income split, Subscription) are drawn on Phosphor's 256 grid with a 16-unit round stroke, path data in `lib/icon-paths.ts`, and take the same props as a Phosphor icon. A new one is drawn the same way and audited at 16px against its Phosphor neighbours before it goes in.
+- **Own glyphs** (Installments, Advisor, Income split) are drawn on Phosphor's 256 grid with a 16-unit round stroke, path data in `lib/icon-paths.ts`, and take the same props as a Phosphor icon. A new one is drawn the same way and audited at 16px against its Phosphor neighbours before it goes in.
 - **Category icons:** one per kind of category; two unrelated categories never share an icon, and a category should not end on the Tag fallback. Add the key, the registry entry and a name rule, ordered before any rule whose keyword the name also contains.
-- **Merchant logos** (`lib/merchant-logos.ts`, `MERCHANT_ICONS`) replace the category icon on a ledger row whose note names the merchant. Always in the row's category colour, never brand colours.
+- **Merchant logos** (`lib/merchant-logos.ts`, `MERCHANT_ICONS`) replace the category icon on a ledger row whose note names the merchant. Always in the row's category colour, never brand colours. A merchant with no open logo keeps the category icon; never an initial or a hand-drawn copy of the mark.
 
 ### Motion
 
