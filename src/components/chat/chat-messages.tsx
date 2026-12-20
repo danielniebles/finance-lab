@@ -1,6 +1,6 @@
 "use client";
 
-import { useLayoutEffect, useRef, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, type ReactNode, type RefObject } from "react";
 import Image from "next/image";
 import ReactMarkdown, { type Components } from "react-markdown";
 import remarkGfm from "remark-gfm";
@@ -114,6 +114,31 @@ function EmptyChat() {
   );
 }
 
+/**
+ * Keeps the last message in view when the scroll area changes height (the
+ * keyboard opening), if it was in view before.
+ */
+function useStickToEnd(areaRef: RefObject<HTMLDivElement | null>, hasItems: boolean) {
+  useEffect(() => {
+    const area = areaRef.current;
+    if (!area || !hasItems || typeof ResizeObserver === "undefined") return; // jsdom has none
+    let isAtEnd = true;
+    const onScroll = () => {
+      isAtEnd = area.scrollHeight - area.clientHeight - area.scrollTop < 24;
+    };
+    const observer = new ResizeObserver(() => {
+      if (isAtEnd) area.scrollTop = area.scrollHeight;
+    });
+    onScroll();
+    area.addEventListener("scroll", onScroll);
+    observer.observe(area);
+    return () => {
+      area.removeEventListener("scroll", onScroll);
+      observer.disconnect();
+    };
+  }, [areaRef, hasItems]);
+}
+
 /** The conversation and its only scroll area. `header` scrolls with the messages. */
 export function ChatMessages({
   items,
@@ -128,7 +153,9 @@ export function ChatMessages({
   className?: string;
   contentClassName?: string;
 }) {
+  const areaRef = useRef<HTMLDivElement>(null);
   const bottomRef = useRef<HTMLDivElement>(null);
+  useStickToEnd(areaRef, items.length > 0);
 
   const hasScrolled = useRef(false);
 
@@ -157,7 +184,7 @@ export function ChatMessages({
   const isWaitingForReply = isLoading && !isProposal(lastItem) && lastItem.role === "user";
 
   return (
-    <div className={scrollArea}>
+    <div ref={areaRef} className={scrollArea}>
       {header}
       <div className={cn("space-y-4", contentClassName)}>
         {items.map((item) =>

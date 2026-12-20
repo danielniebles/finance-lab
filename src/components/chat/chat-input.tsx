@@ -127,7 +127,7 @@ export function ChatInput({
   return (
     <div>
       {hasHistory && onUndo && (
-        <div className="flex justify-start px-3 pt-2">
+        <div className="flex justify-start px-3 pt-2 in-data-keyboard:hidden">
           <Button
             variant="ghost"
             size="sm"
@@ -154,7 +154,8 @@ export function ChatInput({
           onInput={handleInput}
           placeholder="Ask about your finances…"
           rows={1}
-          className="flex-1 resize-none bg-transparent text-sm outline-none placeholder:text-muted-foreground min-h-8 max-h-30 leading-relaxed"
+          // 16px on phones: iOS zooms the page into any smaller field.
+          className="flex-1 resize-none bg-transparent py-1 text-base leading-6 outline-none placeholder:text-muted-foreground min-h-8 max-h-30 md:text-sm md:leading-6"
           disabled={disabled}
         />
         <Button

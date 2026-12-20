@@ -9,6 +9,7 @@ user-facing change (new feature, fix, redesign) — skip pure internal
 refactors/chores unless they're worth remembering.
 
 ## 2026-12-19
+- Advisor on phones: no zoom when typing, and the conversation takes the space of the bottom menu while the keyboard is up
 - Advisor: answered cards stay in the chat with their outcome (approved, dismissed, undone, expired)
 - Advisor: one scroll on phones, compact header, opens at the last message
 - Advisor: push notifications for what waits in the web chat, Telegram as fallback (ADR-089)

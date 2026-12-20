@@ -42,7 +42,7 @@ export function MobileBottomNav() {
 
   return (
     <div
-      className="pointer-events-none fixed inset-x-0 bottom-0 z-40 flex items-center justify-center gap-2.5 px-4 pb-[calc(env(safe-area-inset-bottom)+1rem)] lg:hidden"
+      className="pointer-events-none fixed inset-x-0 bottom-0 z-40 flex items-center justify-center gap-2.5 px-4 pb-[calc(env(safe-area-inset-bottom)+1rem)] in-data-keyboard:hidden lg:hidden"
     >
       <nav
         aria-label="Primary"
