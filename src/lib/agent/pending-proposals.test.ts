@@ -20,7 +20,7 @@ import { clearHistory } from "@/lib/actions/chat";
 import { restorePendingWebProposals, toRestoredProposal } from "./pending-proposals";
 
 const NOW = new Date("2026-12-19T12:00:00Z");
-const PENDING_WEB = { channel: "web", status: "pending" };
+const PENDING_WEB = { channel: { in: ["web", "shortcut"] }, status: "pending" };
 
 function makeRow(overrides: Record<string, unknown> = {}) {
   return {
@@ -57,7 +57,7 @@ describe("toRestoredProposal", () => {
 
   it("brings back the editable fields and the batch", () => {
     const editable = [{ field: "appCategoryId", label: "Category", selectedId: "c1", options: [] }];
-    const batch = { cardLabel: "Visa", items: [], categoryOptions: [], cardLabelOptions: [] };
+    const batch = { cardLabel: "Visa", items: [], categoryOptions: [], walletOptions: [] };
     const restored = toRestoredProposal(makeRow({ params: { batch }, editable }));
     expect(restored.editable).toEqual(editable);
     expect(restored.batch).toEqual(batch);

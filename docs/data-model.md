@@ -499,6 +499,10 @@ A move made when a split was approved — links what came from which income.
 
 ---
 
+### PushSubscription
+
+A device that gets push notifications (ADR-089): `endpoint` (unique), `p256dh`, `auth`. Deleted when its push service answers that it's gone.
+
 ### ChatMessage
 Persisted conversation history for the AI advisor. Up to 20 recent messages are sent to Claude on each request. History is shared across channels (web + Telegram + Shortcut ingest) for continuity.
 

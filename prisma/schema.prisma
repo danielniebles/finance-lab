@@ -619,3 +619,13 @@ model IncomeAllocation {
   vaultEntry     VaultEntry?   @relation(fields: [vaultEntryId], references: [id], onDelete: SetNull)
   transferPairId String?
 }
+
+/// A device that gets push notifications (ADR-089). Deleted when its push
+/// service says the subscription is gone.
+model PushSubscription {
+  id        String   @id @default(cuid())
+  endpoint  String   @unique
+  p256dh    String
+  auth      String
+  createdAt DateTime @default(now())
+}

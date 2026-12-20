@@ -16,10 +16,9 @@ vi.mock("@/lib/agent/run-agent-turn", () => ({
   runAgentTurn: (...args: unknown[]) => runAgentTurnMock(...args),
 }));
 
-const sendMessageMock = vi.fn();
-vi.mock("@/lib/telegram/api", () => ({
-  sendMessage: (...args: unknown[]) => sendMessageMock(...args),
-  sendChatAction: vi.fn(),
+const notifyMock = vi.fn().mockResolvedValue(undefined);
+vi.mock("@/lib/agent/notify-web-arrival", () => ({
+  notifyWebArrival: (...args: unknown[]) => notifyMock(...args),
 }));
 
 import { runTurnForWeb } from "./deliver-to-web";
@@ -32,24 +31,24 @@ beforeEach(() => {
 });
 
 describe("runTurnForWeb", () => {
-  it("runs a forced web turn, so its cards come back in the chat", async () => {
+  it("runs a forced turn on the channel whose cards come back in the chat", async () => {
     await runTurnForWeb({ text: "Compra $45.000" });
 
     expect(runAgentTurnMock).toHaveBeenCalledWith({
       messages: [{ role: "user", content: "Compra $45.000" }],
-      channel: "web",
+      channel: "shortcut",
       forceInitialToolUse: true,
     });
   });
 
-  it("stores the question and the reply as coming from the Shortcut, and tells Telegram nothing", async () => {
+  it("stores the question and the reply as coming from the Shortcut, then sends the notice", async () => {
     await runTurnForWeb({ text: "Compra $45.000" });
 
     expect(saveMessageMock.mock.calls).toEqual([
       ["user", "Compra $45.000", "shortcut"],
       ["assistant", "Drafted 3 purchases.", "shortcut"],
     ]);
-    expect(sendMessageMock).not.toHaveBeenCalled();
+    expect(notifyMock).toHaveBeenCalledWith({ text: "Drafted 3 purchases.", proposals: [] });
   });
 
   it("sends the image to the model but stores only a placeholder", async () => {

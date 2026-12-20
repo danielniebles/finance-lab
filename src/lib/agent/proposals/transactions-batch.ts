@@ -2,8 +2,9 @@
 // credit-card screenshot ingestion). Mirrors proposals/transactions.ts's
 // shape (category guess/shortlist reused verbatim, exported from there) but
 // resolves a whole LIST of items instead of one, and additionally resolves a
-// batch-level `cardLabel` (→ every included item's wallet) with its own
-// shortlist.
+// batch-level wallet that pays every included item (`walletId`). `cardLabel` is
+// only the card's name: a card and a wallet can share one ("Rappi", "Nu"), so
+// it never picks the wallet (ADR-088).
 //
 // Per-item category resolution: a counterparty rule lookup by vendor first
 // (treating `vendor` as the MERCHANT candidate, direction always EXPENSE —
@@ -13,19 +14,16 @@
 // normal propose_add_transaction card uses; failing that (no guess or no
 // match), the vendor's category history, then categories[0] (ADR-061). Only the rule's
 // appCategoryId is borrowed — NOT its wallet: every included row's wallet is
-// the batch-level cardLabel, a deliberate difference from the
+// the batch-level one, a deliberate difference from the
 // single-transaction ADR-033 auto-record flow (see docs/decisions.md ADR-034).
 
 import { getCategories } from "@/lib/queries/expenses";
 import { matchCounterpartyRule } from "@/lib/queries/counterparty-rules";
-import { getCardSummaries } from "@/lib/queries/installments";
+import { listPayingWallets } from "@/lib/resolve-wallet";
 import { formatCOP } from "@/lib/format";
 import { blockingProposal, buildResolvedProposal, type ResolvedProposal } from "./shared";
 import { findCategoryByName, resolveFallbackCategory } from "./transactions";
 import type { BatchDescriptor, BatchItem } from "../types";
-import { currentFinancialMonth } from "@/lib/financial-period-utils";
-
-const OTHER_CARD_OPTION = { id: "__other__", label: "Other…" };
 
 type RawBatchItem = {
   vendor?: string;
@@ -76,31 +74,10 @@ async function resolveBatchItem(
   };
 }
 
-/**
- * Card-label shortlist: reuses the existing Installments-module CreditCard
- * names if any exist (a cheap, already-there fit — no new entity), otherwise
- * degrades to just the model's guessed/default label plus a synthetic
- * "Other…", mirroring the category shortlist's degrade pattern. There is no
- * first-class Wallet model — `wallet` stays a free-text label everywhere in
- * this codebase (Transaction.wallet, CounterpartyRule.wallet).
- */
-async function buildCardLabelOptions(
-  defaultLabel: string,
-): Promise<{ id: string; label: string }[]> {
-  const { month, year } = currentFinancialMonth(parseInt(process.env.FINANCIAL_MONTH_START_DAY ?? "1", 10));
-  const cards = await getCardSummaries(month, year);
-
-  if (cards.length > 0) {
-    const options = cards.map((c) => ({ id: c.name, label: c.name }));
-    const hasDefault = options.some((o) => o.id === defaultLabel);
-    return [
-      ...(hasDefault ? [] : [{ id: defaultLabel, label: defaultLabel }]),
-      ...options,
-      OTHER_CARD_OPTION,
-    ];
-  }
-
-  return [{ id: defaultLabel, label: defaultLabel }, OTHER_CARD_OPTION];
+/** The wallet the user named, else the default spending one; undefined when the name matches none. */
+function findPayingWallet(options: { id: string; label: string }[], name?: string) {
+  if (!name) return options[0];
+  return options.find((option) => option.label.toLowerCase() === name.trim().toLowerCase());
 }
 
 function formatItemLine(item: BatchItem, categoryLabel: string): string {
@@ -116,7 +93,7 @@ export function computeBatchTotal(batch: BatchDescriptor): number {
 /**
  * Builds title + fields from the CURRENT batch state. Used both at
  * proposal-creation time and after every batch mutation (toggle/edit
- * category/set card label) so the re-rendered card is always derived from
+ * category/set wallet) so the re-rendered card is always derived from
  * one place — exported for apply-batch-edit.ts.
  */
 export function buildBatchDisplay(
@@ -126,12 +103,14 @@ export function buildBatchDisplay(
   const total = computeBatchTotal(batch);
   const title = `Add transactions batch: ${batch.cardLabel} — ${includedCount} items, ${formatCOP(total)}`;
 
+  const wallet = batch.walletOptions?.find((option) => option.id === batch.walletId);
   const categoryById = new Map(batch.categoryOptions.map((c) => [c.id, c.label]));
   const lines = batch.items.map((item) =>
     formatItemLine(item, categoryById.get(item.appCategoryId) ?? "?"),
   );
   const fields: { label: string; value: string }[] = [
     { label: "Card", value: batch.cardLabel },
+    ...(wallet ? [{ label: "Paid from", value: wallet.label }] : []),
     { label: "Transactions", value: lines.join("\n") },
     { label: "Included", value: `${includedCount}` },
     { label: "Total", value: formatCOP(total) },
@@ -165,13 +144,23 @@ export async function resolveAddTransactionsBatch(
 
   const items = await Promise.all(rawItems.map((raw) => resolveBatchItem(raw, categories)));
   const categoryOptions = categories.map((c) => ({ id: c.id, label: c.name }));
-  const cardLabelOptions = await buildCardLabelOptions(cardLabel);
+  const walletOptions = await listPayingWallets();
+  const walletName = input.walletName as string | undefined;
+  const wallet = findPayingWallet(walletOptions, walletName);
+  if (!wallet && walletName) {
+    return blockingProposal(
+      "Add transactions batch",
+      `No wallet is called "${walletName}". Options: ${walletOptions.map((w) => w.label).join(", ")}. If the user didn't name the wallet that pays, call again without walletName; otherwise ask which one.`,
+      input,
+    );
+  }
 
   const batch: BatchDescriptor = {
     cardLabel,
+    walletId: wallet?.id,
     items,
     categoryOptions,
-    cardLabelOptions,
+    walletOptions,
   };
 
   const params: Record<string, unknown> = { batch };

@@ -3,8 +3,8 @@
 // .handoff/transactions-card-screenshot/HANDOFF.md). Covers: rows render
 // vendor/amount/category + a checkbox reflecting `included`; toggling a
 // checkbox POSTs { op: "toggle" } and applies the returned descriptor;
-// changing a row's category POSTs { op: "setCategory" }; changing the card
-// label POSTs { op: "setCardLabel" }; the running total only sums included
+// changing a row's category POSTs { op: "setCategory" }; changing the paying
+// wallet POSTs { op: "setWallet" }; the running total only sums included
 // items and updates when the descriptor changes.
 
 import { describe, it, expect, vi, beforeEach, afterAll } from "vitest";
@@ -21,22 +21,23 @@ const CATEGORY_OPTIONS = [
   { id: CAT_GOING_OUT, label: "Going Out" },
 ];
 
-const CARD_LABEL_OPTIONS = [
-  { id: "card-bancolombia", label: "Bancolombia" },
-  { id: "card-nu", label: "Nu" },
+const WALLET_OPTIONS = [
+  { id: "w-daily", label: "debit/daily" },
+  { id: "w-savings", label: "savings" },
 ];
 
 const PROPOSAL_ID = "proposal-db-1";
 
 function makeBatch(overrides: Partial<BatchDescriptor> = {}): BatchDescriptor {
   return {
-    cardLabel: "Bancolombia",
+    cardLabel: "RappiCard",
+    walletId: "w-daily",
     items: [
       { vendor: "Rappi", amount: 45_000, appCategoryId: CAT_GOING_OUT, included: true },
       { vendor: "Uber", amount: 12_000, appCategoryId: CAT_TRANSPORT, included: false, scratchDetected: true },
     ],
     categoryOptions: CATEGORY_OPTIONS,
-    cardLabelOptions: CARD_LABEL_OPTIONS,
+    walletOptions: WALLET_OPTIONS,
     ...overrides,
   };
 }
@@ -159,7 +160,7 @@ describe("BatchProposalTable — edits", () => {
     renderTable(onUpdated);
 
     const selects = screen.getAllByRole("combobox");
-    // selects[0] is the card-label select; row selects follow.
+    // selects[0] is the wallet select; row selects follow.
     await user.click(selects[1]);
     await user.click(await screen.findByRole("option", { name: "Transport" }));
 
@@ -173,8 +174,8 @@ describe("BatchProposalTable — edits", () => {
     expect(onUpdated).toHaveBeenCalledWith(makeDescriptor(updatedBatch));
   });
 
-  it("changing the card label posts op: setCardLabel with the option index", async () => {
-    const updatedBatch = makeBatch({ cardLabel: "Nu" });
+  it("shows the wallet that pays; changing it posts op: setWallet with the option index", async () => {
+    const updatedBatch = makeBatch({ walletId: "w-savings" });
     (global.fetch as ReturnType<typeof vi.fn>).mockResolvedValue({
       json: async () => ({ ok: true, descriptor: makeDescriptor(updatedBatch) }),
     });
@@ -184,14 +185,15 @@ describe("BatchProposalTable — edits", () => {
     renderTable(onUpdated);
 
     const selects = screen.getAllByRole("combobox");
+    expect(selects[0]).toHaveTextContent("debit/daily");
     await user.click(selects[0]);
-    await user.click(await screen.findByRole("option", { name: "Nu" }));
+    await user.click(await screen.findByRole("option", { name: "savings" }));
 
     expect(global.fetch).toHaveBeenCalledWith(
       "/api/proposals/batch-edit",
       expect.objectContaining({
         method: "POST",
-        body: JSON.stringify({ proposalId: PROPOSAL_ID, op: "setCardLabel", optionIdx: 1 }),
+        body: JSON.stringify({ proposalId: PROPOSAL_ID, op: "setWallet", optionIdx: 1 }),
       })
     );
     expect(onUpdated).toHaveBeenCalledWith(makeDescriptor(updatedBatch));
@@ -217,7 +219,7 @@ describe("BatchProposalTable — edit failures", () => {
     );
   });
 
-  it("surfaces an alert and does not call onUpdated when setCardLabel fails", async () => {
+  it("surfaces an alert and does not call onUpdated when setWallet fails", async () => {
     (global.fetch as ReturnType<typeof vi.fn>).mockResolvedValue({
       json: async () => ({ ok: false, message: "Proposal is already approved." }),
     });
@@ -228,7 +230,7 @@ describe("BatchProposalTable — edit failures", () => {
 
     const selects = screen.getAllByRole("combobox");
     await user.click(selects[0]);
-    await user.click(await screen.findByRole("option", { name: "Nu" }));
+    await user.click(await screen.findByRole("option", { name: "savings" }));
 
     expect(onUpdated).not.toHaveBeenCalled();
     expect(window.alert).toHaveBeenCalledWith(

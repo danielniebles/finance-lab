@@ -1,6 +1,7 @@
 // Pending web cards after a reload (ADR-086): which rows come back, how a
 // stored row turns back into a card, and how the rest stop being pending.
-// Only the web channel: a Telegram card keeps its own buttons in that chat.
+// Only cards shown in the web chat: its own and the ones ingested for it
+// ("shortcut"). A Telegram card keeps its own buttons in that chat.
 
 import { db } from "@/lib/db";
 import { buildFallbackFields } from "./formatting";
@@ -11,7 +12,7 @@ export const WEB_PROPOSAL_TTL_DAYS = 7;
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-const PENDING_WEB = { channel: "web", status: "pending" } as const;
+const PENDING_WEB = { channel: { in: ["web", "shortcut"] }, status: "pending" };
 
 export type RestoredProposal = ProposalDescriptor & { createdAt: Date };
 

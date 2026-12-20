@@ -49,6 +49,23 @@ export async function buildWalletResolver(): Promise<WalletResolver> {
   };
 }
 
+/**
+ * Every wallet as a picker option, spending wallets first, so the first one is
+ * the default payer of everyday purchases. A name used in two accounts carries
+ * its account's.
+ */
+export async function listPayingWallets(): Promise<{ id: string; label: string }[]> {
+  const wallets = await db.wallet.findMany({
+    select: { id: true, name: true, account: { select: { name: true } } },
+    orderBy: [{ isSpending: "desc" }, { sortOrder: "asc" }, { name: "asc" }],
+  });
+  const isRepeated = (name: string) => wallets.filter((w) => w.name === name).length > 1;
+  return wallets.map((w) => ({
+    id: w.id,
+    label: isRepeated(w.name) ? `${w.account.name} ${w.name}` : w.name,
+  }));
+}
+
 /** Convenience one-shot resolver for a single label (a fresh prefetch per call). */
 export async function resolveWalletId(label: string): Promise<string | null> {
   const resolver = await buildWalletResolver();

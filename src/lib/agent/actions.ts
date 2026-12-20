@@ -47,7 +47,7 @@ import {
 import { db } from "@/lib/db";
 import { revalidatePath } from "next/cache";
 import { TransactionSource } from "@/generated/prisma";
-import { buildWalletResolver } from "@/lib/resolve-wallet";
+import { listPayingWallets } from "@/lib/resolve-wallet";
 import type {
   VaultKind,
   VaultGoalType,
@@ -450,8 +450,8 @@ async function undoAddTransaction(params: Record<string, unknown>): Promise<void
 // Reads the batch state AS MUTATED IN params by the toggle/edit callbacks
 // (bt:/be:/bs:/bc:) — NOT the original tool-call input — since the user may
 // have toggled/edited items since the card was first shown. Only INCLUDED
-// items are created; every included row's wallet is the batch-level
-// cardLabel (never a rule's wallet — the handoff is explicit this batch flow
+// items are created; every included row is paid from the
+// batch-level walletId (never a rule's wallet — the handoff is explicit this batch flow
 // differs from the single-transaction ADR-033 auto-record exception, which
 // only reused the rule's wallet in a different flow, single-item, not this
 // one). Returns { createdIds, count, total, message } — `message` is picked
@@ -476,13 +476,11 @@ async function executeAddTransactionsBatch(
   const batch = params.batch as BatchDescriptor;
   const included = batch.items.filter((item) => item.included);
 
-  // Resolved ONCE for the whole batch (ADR-036/037, HANDOFF §3b) — every
-  // included row shares the same wallet label (batch.cardLabel), so a single
-  // resolveWalletId() lookup covers the whole batch. This write site
-  // bypasses createTransaction()'s choke point (interactive $transaction),
-  // so the same resolver rule is replicated inline here.
-  const resolveWallet = await buildWalletResolver();
-  const walletId = resolveWallet(batch.cardLabel);
+  // Never resolved from cardLabel: a card can share its name with a wallet
+  // that doesn't pay for it (ADR-088). Cards from before walletId existed are
+  // paid from the default spending wallet. The label stays as the row's text,
+  // so the ledger still says which card it was.
+  const walletId = batch.walletId ?? (await listPayingWallets())[0]?.id ?? null;
 
   const createdIds = await db.$transaction(async (tx) => {
     const ids: string[] = [];

@@ -121,13 +121,8 @@ export async function setBatchItemCategory(
   return { ok: true, descriptor };
 }
 
-/**
- * Sets batch.cardLabel from batch.cardLabelOptions[optIdx] — applies to
- * EVERY included row's wallet at approve time (the executor reads
- * batch.cardLabel directly, not a per-item wallet), per the handoff's
- * explicit "wallet is the batch-level cardLabel, not the rule's wallet" rule.
- */
-export async function setBatchCardLabel(
+/** Sets the wallet every included row is paid from (ADR-088), from batch.walletOptions[optIdx]. */
+export async function setBatchWallet(
   proposalId: string,
   optIdx: number,
 ): Promise<ApplyBatchEditResult> {
@@ -135,12 +130,12 @@ export async function setBatchCardLabel(
   if ("error" in loaded) return { ok: false, message: loaded.error };
 
   const { batch, params } = loaded;
-  const option = batch.cardLabelOptions[optIdx];
+  const option = batch.walletOptions?.[optIdx];
   if (!option) {
-    return { ok: false, message: `Card label option index out of range: ${optIdx}` };
+    return { ok: false, message: `Wallet option index out of range: ${optIdx}` };
   }
 
-  const updatedBatch: BatchDescriptor = { ...batch, cardLabel: option.label };
+  const updatedBatch: BatchDescriptor = { ...batch, walletId: option.id };
 
   const descriptor = await persistBatch(proposalId, params, updatedBatch);
   return { ok: true, descriptor };

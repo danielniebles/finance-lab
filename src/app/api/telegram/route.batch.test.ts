@@ -39,11 +39,11 @@ vi.mock("@/lib/agent/apply-proposal-edit", () => ({ applyProposalEdit: vi.fn() }
 
 const toggleBatchItemMock = vi.fn();
 const setBatchItemCategoryMock = vi.fn();
-const setBatchCardLabelMock = vi.fn();
+const setBatchWalletMock = vi.fn();
 vi.mock("@/lib/agent/apply-batch-edit", () => ({
   toggleBatchItem: (...args: unknown[]) => toggleBatchItemMock(...args),
   setBatchItemCategory: (...args: unknown[]) => setBatchItemCategoryMock(...args),
-  setBatchCardLabel: (...args: unknown[]) => setBatchCardLabelMock(...args),
+  setBatchWallet: (...args: unknown[]) => setBatchWalletMock(...args),
 }));
 
 const sendMessageMock = vi.fn().mockResolvedValue(undefined);
@@ -65,8 +65,8 @@ const toTelegramBatchCategoryMessageMock = vi.fn().mockReturnValue({
   text: "batch category picker",
   reply_markup: { inline_keyboard: [] },
 });
-const toTelegramBatchCardLabelMessageMock = vi.fn().mockReturnValue({
-  text: "batch card-label picker",
+const toTelegramBatchWalletMessageMock = vi.fn().mockReturnValue({
+  text: "batch wallet picker",
   reply_markup: { inline_keyboard: [] },
 });
 vi.mock("@/lib/telegram/render", () => ({
@@ -75,7 +75,7 @@ vi.mock("@/lib/telegram/render", () => ({
   toTelegramAutoRecordMessage: vi.fn(),
   toTelegramBatchMessage: (...args: unknown[]) => toTelegramBatchMessageMock(...args),
   toTelegramBatchCategoryMessage: (...args: unknown[]) => toTelegramBatchCategoryMessageMock(...args),
-  toTelegramBatchCardLabelMessage: (...args: unknown[]) => toTelegramBatchCardLabelMessageMock(...args),
+  toTelegramBatchWalletMessage: (...args: unknown[]) => toTelegramBatchWalletMessageMock(...args),
 }));
 
 vi.mock("@/lib/agent/actions", () => ({ REVERSIBLE_ACTIONS: ["propose_add_transactions_batch"] }));
@@ -88,9 +88,9 @@ const BATCH = {
     { id: "cat-going-out", label: "Going Out" },
     { id: "cat-groceries", label: "Groceries" },
   ],
-  cardLabelOptions: [
-    { id: "Visa Platino", label: "Visa Platino" },
-    { id: "Mastercard Oro", label: "Mastercard Oro" },
+  walletOptions: [
+    { id: "w-daily", label: "debit/daily" },
+    { id: "w-savings", label: "savings" },
   ],
   items: [
     { vendor: "Rappi", amount: 45000, appCategoryId: "cat-going-out", included: true },
@@ -201,8 +201,8 @@ describe("POST /api/telegram — batch category open (be:) and set (bs:)", () =>
   });
 });
 
-describe("POST /api/telegram — card label open (bo) and set (bc:)", () => {
-  it("opens the card-label picker", async () => {
+describe("POST /api/telegram — wallet open (bo) and set (bc:)", () => {
+  it("opens the wallet picker", async () => {
     findUniqueMock.mockResolvedValue({
       id: "prop-1",
       action: "propose_add_transactions_batch",
@@ -215,20 +215,20 @@ describe("POST /api/telegram — card label open (bo) and set (bc:)", () => {
     await pendingAfterCallback;
 
     expect(res.status).toBe(200);
-    expect(toTelegramBatchCardLabelMessageMock).toHaveBeenCalledWith(
+    expect(toTelegramBatchWalletMessageMock).toHaveBeenCalledWith(
       expect.objectContaining({ id: "prop-1" }),
     );
-    expect(editMessageTextMock).toHaveBeenCalledWith(12345, 42, "batch card-label picker", expect.anything());
+    expect(editMessageTextMock).toHaveBeenCalledWith(12345, 42, "batch wallet picker", expect.anything());
   });
 
-  it("sets the card label and re-renders the batch card view", async () => {
-    setBatchCardLabelMock.mockResolvedValue({ ok: true, descriptor: makeBatchDescriptor() });
+  it("sets the wallet and re-renders the batch card view", async () => {
+    setBatchWalletMock.mockResolvedValue({ ok: true, descriptor: makeBatchDescriptor() });
 
     const res = await POST(makeRequest(makeCallbackUpdate("prop-1:bc:1", 6)));
     await pendingAfterCallback;
 
     expect(res.status).toBe(200);
-    expect(setBatchCardLabelMock).toHaveBeenCalledWith("prop-1", 1);
+    expect(setBatchWalletMock).toHaveBeenCalledWith("prop-1", 1);
     expect(toTelegramBatchMessageMock).toHaveBeenCalled();
   });
 });

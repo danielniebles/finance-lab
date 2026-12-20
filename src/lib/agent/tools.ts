@@ -532,7 +532,7 @@ export const TOOLS: Anthropic.Tool[] = [
   {
     name: "propose_add_transactions_batch",
     description:
-      "Propose adding multiple expense transactions extracted from a credit-card statement screenshot. Extract every row visible in the image as { vendor, amount, date?, appCategoryName?, scratched?, pending? } — amount is always a positive magnitude (the resolver negates it, since card purchases are always expenses), scratched is your best-effort guess for whether the row is visibly crossed out (pre-excludes it; the user can re-include it on the card). Rows marked as pending (\"Pendiente\", \"En proceso\") are purchases that will post later: ALWAYS include them in items with pending: true, never leave them out — the user decides on the card whether to add them. For appCategoryName, guess the category from what you know about the vendor (e.g. \"Éxito\" → Supermarket, \"Rappi\" → Going Out) — same as you would for a single bank-notification transaction; omit it only if you have no idea. Optionally pass cardLabel (the card/wallet these purchases were made on) — defaults to a generic label if you can't tell. Categories and inclusion are resolved automatically (counterparty rules by vendor first, then your appCategoryName guess, else a generic default) and are editable per row on the resulting card; never ask per-row clarifying questions. Emits ONE batch action card — does NOT mutate data.",
+      "Propose adding multiple expense transactions extracted from a credit-card statement screenshot. Extract every row visible in the image as { vendor, amount, date?, appCategoryName?, scratched?, pending? } — amount is always a positive magnitude (the resolver negates it, since card purchases are always expenses), scratched is your best-effort guess for whether the row is visibly crossed out (pre-excludes it; the user can re-include it on the card). Rows marked as pending (\"Pendiente\", \"En proceso\") are purchases that will post later: ALWAYS include them in items with pending: true, never leave them out — the user decides on the card whether to add them. For appCategoryName, guess the category from what you know about the vendor (e.g. \"Éxito\" → Supermarket, \"Rappi\" → Going Out) — same as you would for a single bank-notification transaction; omit it only if you have no idea. Optionally pass cardLabel (the credit card these purchases were made on) — defaults to a generic label if you can't tell. The card never decides which wallet pays: that is the default spending wallet, editable on the card, unless the user names another one (walletName). Categories and inclusion are resolved automatically (counterparty rules by vendor first, then your appCategoryName guess, else a generic default) and are editable per row on the resulting card; never ask per-row clarifying questions. Emits ONE batch action card — does NOT mutate data.",
     input_schema: {
       type: "object",
       properties: {
@@ -552,7 +552,8 @@ export const TOOLS: Anthropic.Tool[] = [
             required: ["vendor", "amount"],
           },
         },
-        cardLabel: { type: "string", description: "Card/wallet label these purchases were made on (optional — defaults to a generic label, editable on the card)" },
+        cardLabel: { type: "string", description: "Name of the credit card these purchases were made on, e.g. \"RappiCard\" (optional)" },
+        walletName: { type: "string", description: "Wallet the money comes from, ONLY when the user says it in their own words (e.g. \"paid from savings\"). Never take it from the screenshot or the card's name" },
       },
       required: ["items"],
     },

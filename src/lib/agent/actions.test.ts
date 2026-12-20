@@ -79,13 +79,14 @@ vi.mock("@/lib/db", () => ({
   },
 }));
 
+import { db } from "@/lib/db";
 import { PROPOSAL_ACTIONS } from "./actions";
 import type { BatchDescriptor } from "./types";
 
 const BATCH: BatchDescriptor = {
   cardLabel: "Visa Platino",
   categoryOptions: [{ id: "cat-going-out", label: "Going Out" }],
-  cardLabelOptions: [],
+  walletOptions: [],
   items: [
     { vendor: "Rappi", amount: 45000, date: "2026-07-01", appCategoryId: "cat-going-out", included: true },
     { vendor: "Uber", amount: 12000, appCategoryId: "cat-going-out", included: false },
@@ -111,13 +112,25 @@ describe("propose_add_transactions_batch — execute", () => {
     expect(txCreateMock).toHaveBeenCalledTimes(2);
   });
 
-  it("uses the batch-level cardLabel as wallet for every created row", async () => {
+  it("pays every row from the chosen wallet and keeps the card as its text", async () => {
     const def = PROPOSAL_ACTIONS.propose_add_transactions_batch;
-    await def.execute({ batch: BATCH }, { proposalId: "prop-1" });
+    await def.execute({ batch: { ...BATCH, walletId: "w-savings" } }, { proposalId: "prop-1" });
 
     for (const row of txCreatedRows) {
-      expect(row.wallet).toBe("Visa Platino");
+      expect(row).toMatchObject({ wallet: "Visa Platino", walletId: "w-savings" });
     }
+  });
+
+  it("pays an older card without a wallet from the default spending one, whatever the card is called", async () => {
+    vi.mocked(db.wallet.findMany).mockResolvedValueOnce([
+      { id: "w-daily", name: "debit/daily", account: { name: "Bancolombia" } },
+      { id: "w-rappi", name: "Rappi", account: { name: "Rappi" } },
+    ] as never);
+
+    const def = PROPOSAL_ACTIONS.propose_add_transactions_batch;
+    await def.execute({ batch: { ...BATCH, cardLabel: "Rappi" } }, { proposalId: "prop-1" });
+
+    expect(txCreatedRows[0].walletId).toBe("w-daily");
   });
 
   it("negates the amount (card purchases are always expenses)", async () => {

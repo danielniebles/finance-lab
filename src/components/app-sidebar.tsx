@@ -45,6 +45,7 @@ const settingsItems = [
   // Legacy: only maps categories of historical MoneyLover imports (import is deprecated).
   { title: "Legacy mappings", href: "/settings/mappings" },
   { title: "Rules", href: "/settings/rules" },
+  { title: "Notifications", href: "/settings/notifications" },
   { title: "Appearance", href: "/settings/appearance" },
 ];
 

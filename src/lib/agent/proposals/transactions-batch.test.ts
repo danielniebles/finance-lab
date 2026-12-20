@@ -1,7 +1,7 @@
 // Resolver tests for propose_add_transactions_batch (ADR-034 — card-screenshot
 // batch ingestion). Focus: per-item category resolution (rule match by
 // vendor, then appCategoryName guess, then vendor history, then no-name fallback), scratch-out →
-// included mapping, card-label shortlist degrade behavior, and the two
+// included mapping, the wallet that pays, and the two
 // blocking cases (no items, no categories).
 
 import { describe, it, expect, vi, beforeEach } from "vitest";
@@ -12,8 +12,8 @@ vi.mock("@/lib/queries/expenses", () => ({
 vi.mock("@/lib/queries/counterparty-rules", () => ({
   matchCounterpartyRule: vi.fn(),
 }));
-vi.mock("@/lib/queries/installments", () => ({
-  getCardSummaries: vi.fn(),
+vi.mock("@/lib/resolve-wallet", () => ({
+  listPayingWallets: vi.fn(),
 }));
 vi.mock("@/lib/queries/category-history", () => ({
   getHistoricalCategoryId: vi.fn(),
@@ -21,14 +21,14 @@ vi.mock("@/lib/queries/category-history", () => ({
 
 import { getCategories } from "@/lib/queries/expenses";
 import { matchCounterpartyRule } from "@/lib/queries/counterparty-rules";
-import { getCardSummaries } from "@/lib/queries/installments";
+import { listPayingWallets } from "@/lib/resolve-wallet";
 import { getHistoricalCategoryId } from "@/lib/queries/category-history";
 import { resolveAddTransactionsBatch, computeBatchTotal, buildBatchDisplay } from "./transactions-batch";
 import type { BatchDescriptor } from "../types";
 
 const getCategoriesMock = getCategories as unknown as ReturnType<typeof vi.fn>;
 const matchCounterpartyRuleMock = matchCounterpartyRule as unknown as ReturnType<typeof vi.fn>;
-const getCardSummariesMock = getCardSummaries as unknown as ReturnType<typeof vi.fn>;
+const listPayingWalletsMock = vi.mocked(listPayingWallets);
 const getHistoricalCategoryIdMock = getHistoricalCategoryId as unknown as ReturnType<typeof vi.fn>;
 
 const GOING_OUT_ID = "cat-going-out";
@@ -48,12 +48,17 @@ const rappiItem = (overrides?: Record<string, unknown>) => ({
 });
 
 const VISA_PLATINO = "Visa Platino";
+const WALLETS = [
+  { id: "w-daily", label: "debit/daily" },
+  { id: "w-savings", label: "savings" },
+  { id: "w-rappi", label: "Rappi" },
+];
 
 beforeEach(() => {
   vi.clearAllMocks();
   getCategoriesMock.mockResolvedValue(CATEGORIES);
   matchCounterpartyRuleMock.mockResolvedValue(null);
-  getCardSummariesMock.mockResolvedValue([]);
+  listPayingWalletsMock.mockResolvedValue(WALLETS);
   getHistoricalCategoryIdMock.mockResolvedValue(undefined);
 });
 
@@ -157,31 +162,20 @@ describe("resolveAddTransactionsBatch", () => {
     expect(batch.cardLabel).toBe(VISA_PLATINO);
   });
 
-  it("builds cardLabelOptions from existing CreditCard names when any exist", async () => {
-    getCardSummariesMock.mockResolvedValue([
-      { id: "card-1", name: VISA_PLATINO, color: null, creditLimit: null, paymentDueDay: null, outstandingDebt: 0, monthlyObligation: 0, installmentCount: 0 },
-    ]);
+  it("pays from the default spending wallet, even when a wallet has the card's name (ADR-088)", async () => {
+    const result = await resolveAddTransactionsBatch({ items: [rappiItem()], cardLabel: "Rappi" });
 
-    const result = await resolveAddTransactionsBatch({
-      items: [rappiItem()],
-      cardLabel: VISA_PLATINO,
-    });
     const batch = result.params.batch as BatchDescriptor;
-    const labels = batch.cardLabelOptions.map((o) => o.label);
-    expect(labels).toContain(VISA_PLATINO);
-    expect(labels).toContain("Other…");
+    expect(batch).toMatchObject({ cardLabel: "Rappi", walletId: "w-daily", walletOptions: WALLETS });
+    expect(result.fields).toContainEqual({ label: "Paid from", value: "debit/daily" });
   });
 
-  it("degrades to just the default label + Other… when no CreditCards exist", async () => {
-    const result = await resolveAddTransactionsBatch({
-      items: [rappiItem()],
-      cardLabel: "Generic Card",
-    });
-    const batch = result.params.batch as BatchDescriptor;
-    expect(batch.cardLabelOptions).toEqual([
-      { id: "Generic Card", label: "Generic Card" },
-      { id: "__other__", label: "Other…" },
-    ]);
+  it("pays from the wallet the user named, and asks when none has that name", async () => {
+    const named = await resolveAddTransactionsBatch({ items: [rappiItem()], walletName: "Savings" });
+    expect((named.params.batch as BatchDescriptor).walletId).toBe("w-savings");
+
+    const unknown = await resolveAddTransactionsBatch({ items: [rappiItem()], walletName: "Nequi" });
+    expect(unknown.blockingMessage).toContain("debit/daily, savings, Rappi");
   });
 
   it("computes the title with included count and total", async () => {
@@ -201,7 +195,7 @@ describe("computeBatchTotal", () => {
     const batch: BatchDescriptor = {
       cardLabel: "Visa",
       categoryOptions: [],
-      cardLabelOptions: [],
+      walletOptions: [],
       items: [
         { vendor: "A", amount: 1000, appCategoryId: "c1", included: true },
         { vendor: "B", amount: 2000, appCategoryId: "c1", included: false },
@@ -217,7 +211,7 @@ describe("buildBatchDisplay", () => {
     const batch: BatchDescriptor = {
       cardLabel: "Visa",
       categoryOptions: [{ id: "c1", label: "Groceries" }],
-      cardLabelOptions: [],
+      walletOptions: [],
       items: [{ vendor: "A", amount: 1000, appCategoryId: "c1", included: true }],
     };
     const { title, fields } = buildBatchDisplay(batch);

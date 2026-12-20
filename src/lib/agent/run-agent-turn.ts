@@ -453,7 +453,8 @@ export async function runAgentTurn(args: {
   messages: { role: ChatRole; content: MessageParam["content"] }[];
   context?: { module?: string; focus?: { month: number; year: number }; entityId?: string; route?: string };
   onTextDelta?: (delta: string) => void;
-  channel?: "web" | "telegram";
+  /** "shortcut": ingested for the web chat. What goes to Telegram runs as "telegram", whatever sent it. */
+  channel?: "web" | "telegram" | "shortcut";
   /** See ToolLoopArgs.forceInitialToolUse — set for machine-forwarded input only. */
   forceInitialToolUse?: boolean;
 }): Promise<AgentTurnResult> {

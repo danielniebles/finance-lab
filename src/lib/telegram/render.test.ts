@@ -170,7 +170,7 @@ describe("toTelegramBatchMessage", () => {
         batch: {
           cardLabel: "Visa",
           categoryOptions: [{ id: "cat-1", label: "Going Out" }],
-          cardLabelOptions: [{ id: "Visa", label: "Visa" }],
+          walletOptions: [{ id: "Visa", label: "Visa" }],
           items: [
             { vendor: "Rappi", amount: 45_000, appCategoryId: "cat-1", included: true, pendingDetected: true },
             { vendor: "Uber", amount: 12_000, appCategoryId: "cat-1", included: true },

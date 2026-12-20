@@ -18,7 +18,7 @@ vi.mock("@/lib/db", () => ({
 }));
 
 import { db } from "@/lib/db";
-import { toggleBatchItem, setBatchItemCategory, setBatchCardLabel } from "./apply-batch-edit";
+import { toggleBatchItem, setBatchItemCategory, setBatchWallet } from "./apply-batch-edit";
 import type { BatchDescriptor } from "./types";
 
 const BATCH: BatchDescriptor = {
@@ -27,10 +27,9 @@ const BATCH: BatchDescriptor = {
     { id: "cat-going-out", label: "Going Out" },
     { id: "cat-groceries", label: "Groceries" },
   ],
-  cardLabelOptions: [
-    { id: "Visa Platino", label: "Visa Platino" },
-    { id: "Mastercard Oro", label: "Mastercard Oro" },
-    { id: "__other__", label: "Otra…" },
+  walletOptions: [
+    { id: "w-daily", label: "debit/daily" },
+    { id: "w-savings", label: "savings" },
   ],
   items: [
     { vendor: "Rappi", amount: 45000, appCategoryId: "cat-going-out", included: true },
@@ -162,20 +161,20 @@ describe("setBatchItemCategory", () => {
   });
 });
 
-describe("setBatchCardLabel", () => {
-  it("sets batch.cardLabel from cardLabelOptions[optIdx] — applies to every included row's wallet at approve time", async () => {
+describe("setBatchWallet", () => {
+  it("sets the wallet and leaves the card's name alone", async () => {
     vi.mocked(db.pendingProposal.findUnique).mockResolvedValue(makePendingProposal() as never);
 
-    const result = await setBatchCardLabel("prop-1", 1);
+    const result = await setBatchWallet("prop-1", 1);
 
     expect(result.ok).toBe(true);
-    expect(result.descriptor?.batch?.cardLabel).toBe("Mastercard Oro");
+    expect(result.descriptor?.batch).toMatchObject({ walletId: "w-savings", cardLabel: "Visa Platino" });
   });
 
   it("fails gracefully on an out-of-range option index", async () => {
     vi.mocked(db.pendingProposal.findUnique).mockResolvedValue(makePendingProposal() as never);
 
-    const result = await setBatchCardLabel("prop-1", 99);
+    const result = await setBatchWallet("prop-1", 99);
 
     expect(result.ok).toBe(false);
   });

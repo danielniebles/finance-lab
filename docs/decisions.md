@@ -878,10 +878,30 @@ Two supporting changes. `tool_choice: {type:"any"}` on the **first** model call 
 ## ADR-087 — Images over HTTP, and ingest delivered to the web Advisor
 
 **Decision:** `POST /api/ingest` takes `{ text?, image?, deliverTo? }` and the web chat takes images.
-- **`deliverTo`** is `"telegram"` (default, so the existing Shortcut is unchanged) or `"web"`: the turn runs on channel `web` (`runTurnForWeb`), so its cards come back in the chat as in ADR-086, and nothing goes to Telegram.
-- **No auto-record on web delivery.** The web has no notice with Edit / Undo for it, so a purchase matching an auto-record rule arrives as a card. Revisit with push notifications.
+- **`deliverTo`** is `"telegram"` (default, so the existing Shortcut is unchanged) or `"web"`: the turn runs on channel `shortcut` (`runTurnForWeb`), whose cards come back in the chat as in ADR-086.
+- **Auto-record on web delivery** came with its notice (ADR-089); before it, such a purchase arrived as a card.
 - **Images** are base64, with or without a data URL prefix or line breaks; the type is read from the bytes. HEIC is refused: the Shortcut converts to JPEG. The browser shrinks to 1568 px first. Bytes are never stored; the history keeps `📸 [image]` plus the text.
 - **Forced tool call** for anything ingested and for a web image sent without text. A web image with text is free-form chat, so it isn't forced.
 - **Arrivals:** the chat adds outside messages and cards when the app comes back to the front, and checks every 4 s (up to 2 min) while the last outside message has no answer. Its own messages are never reloaded, so sent images and answered cards stay on screen.
 
 **Why:** Screenshots only worked through Telegram, and what the Shortcut sent there showed in the web chat without its card.
+
+## ADR-088 — A card statement is paid from a wallet, not from the card's name
+
+**Decision:** A batch from a card screenshot carries the paying wallet (`walletId`, picked from `walletOptions`) apart from `cardLabel`, which is only the card's name. Supersedes the "wallet = `cardLabel`" rule of ADR-034.
+- **Default:** the first spending wallet (`listPayingWallets`: `isSpending` first, then sort order). The model passes `walletName` only when the user says which wallet pays; a name matching none blocks and lists the options.
+- **On the card** the picker is "Paid from" (web and Telegram, `setWallet`). It used to list credit cards.
+- **On approval** rows link to `walletId` and keep the card's name as their `wallet` text, so the ledger still says which card it was. Cards from before this have no `walletId` and use the default.
+
+**Why:** The picker never offered debit/daily, and the wallet was resolved from the card's name. "Rappi" and "Nu" are both a card and a savings wallet, so a statement labelled "Rappi" would have come out of the Rappi wallet, while "RappiCard" landed in debit/daily only because nothing matched.
+
+## ADR-089 — Push notifications for what waits in the web Advisor
+
+**Decision:** After a web-delivered ingest turn, `notifyWebArrival` sends a push naming the cards to approve and what a rule recorded; tapping it opens the Advisor.
+- **Fallback:** when no push service accepts it (no device, no keys, failure), the same text goes to Telegram. An accepted push can still be missed by a device that dropped it; the card waits in the chat either way.
+- **Devices** are `PushSubscription` rows, turned on in Settings › Notifications. A 404 or 410 deletes the row; the settings page saves the device again whenever it opens.
+- **Auto-record works on web delivery**, since the user is now told. Undo is "Undo last" in the chat. Typing in the web chat still gives a card.
+- `public/sw.js` handles pushes only: no caching, no fetch handler.
+- **Env:** `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` (`npx web-push generate-vapid-keys`). Replacing them means turning notifications on again on each device.
+
+**Why:** Without Telegram nothing said a card was waiting, and web cards expire after 7 days. On iPhone push needs the app on the home screen (iOS 16.4+), and its notifications can't carry Approve buttons.

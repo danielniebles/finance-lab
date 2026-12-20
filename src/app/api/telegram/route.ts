@@ -19,7 +19,7 @@ import { applyProposalEdit } from "@/lib/agent/apply-proposal-edit";
 import {
   toggleBatchItem,
   setBatchItemCategory,
-  setBatchCardLabel,
+  setBatchWallet,
 } from "@/lib/agent/apply-batch-edit";
 import {
   sendMessage,
@@ -34,7 +34,7 @@ import {
   toTelegramAutoRecordMessage,
   toTelegramBatchMessage,
   toTelegramBatchCategoryMessage,
-  toTelegramBatchCardLabelMessage,
+  toTelegramBatchWalletMessage,
 } from "@/lib/telegram/render";
 import { formatCOP } from "@/lib/format";
 import { REVERSIBLE_ACTIONS } from "@/lib/agent/actions";
@@ -475,20 +475,20 @@ async function tryHandleEditCallback(cbq: TelegramCallbackQuery, data: string): 
 // `bt:{idx}`/`bs:{idx}:{optIdx}`/`bc:{optIdx}` mutate the batch state stored on
 // PendingProposal.params.batch and re-render the batch card view — they do
 // NOT approve. `be:{idx}`/`bo` are read-only navigation (open the category or
-// card-label picker); `bback` restores the default batch card. Mirrors
+// wallet picker); `bback` restores the default batch card. Mirrors
 // tryHandleEditCallback's dispatch shape exactly.
 
 async function editMessageWithBatchProposal(
   chatId: number,
   messageId: number,
   proposal: ProposalDescriptor,
-  view: "card" | "cardLabel" | { itemIdx: number },
+  view: "card" | "wallet" | { itemIdx: number },
 ): Promise<void> {
   const { text, reply_markup } =
     view === "card"
       ? toTelegramBatchMessage(proposal)
-      : view === "cardLabel"
-        ? toTelegramBatchCardLabelMessage(proposal)
+      : view === "wallet"
+        ? toTelegramBatchWalletMessage(proposal)
         : toTelegramBatchCategoryMessage(proposal, view.itemIdx);
   await editMessageText(chatId, messageId, text, { reply_markup });
 }
@@ -543,7 +543,7 @@ async function handleBatchCategorySetCallback(
   await editMessageWithBatchProposal(chatId, messageId, result.descriptor, "card");
 }
 
-async function handleBatchCardLabelOpenCallback(cbq: TelegramCallbackQuery, proposalId: string): Promise<void> {
+async function handleBatchWalletOpenCallback(cbq: TelegramCallbackQuery, proposalId: string): Promise<void> {
   const chatId = cbq.message?.chat?.id;
   const messageId = cbq.message?.message_id;
   if (chatId == null || messageId == null) return;
@@ -555,17 +555,17 @@ async function handleBatchCardLabelOpenCallback(cbq: TelegramCallbackQuery, prop
   }
 
   await answerCallbackQuery(cbq.id, "");
-  await editMessageWithBatchProposal(chatId, messageId, proposal, "cardLabel");
+  await editMessageWithBatchProposal(chatId, messageId, proposal, "wallet");
 }
 
-async function handleBatchCardLabelSetCallback(cbq: TelegramCallbackQuery, proposalId: string, optIdx: number): Promise<void> {
+async function handleBatchWalletSetCallback(cbq: TelegramCallbackQuery, proposalId: string, optIdx: number): Promise<void> {
   const chatId = cbq.message?.chat?.id;
   const messageId = cbq.message?.message_id;
   if (chatId == null || messageId == null) return;
 
-  const result = await setBatchCardLabel(proposalId, optIdx);
+  const result = await setBatchWallet(proposalId, optIdx);
   if (!result.ok || !result.descriptor) {
-    await answerCallbackQuery(cbq.id, result.message ?? "Could not set card label.");
+    await answerCallbackQuery(cbq.id, result.message ?? "Could not set wallet.");
     return;
   }
 
@@ -591,8 +591,8 @@ async function handleBatchBackCallback(cbq: TelegramCallbackQuery, proposalId: s
 const BATCH_TOGGLE_RE = /^(.+):bt:(\d+)$/;
 const BATCH_CATEGORY_SET_RE = /^(.+):bs:(\d+):(\d+)$/;
 const BATCH_CATEGORY_OPEN_RE = /^(.+):be:(\d+)$/;
-const BATCH_CARD_LABEL_OPEN_RE = /^(.+):bo$/;
-const BATCH_CARD_LABEL_SET_RE = /^(.+):bc:(\d+)$/;
+const BATCH_WALLET_OPEN_RE = /^(.+):bo$/;
+const BATCH_WALLET_SET_RE = /^(.+):bc:(\d+)$/;
 const BATCH_BACK_RE = /^(.+):bback$/;
 
 async function tryHandleBatchCallback(cbq: TelegramCallbackQuery, data: string): Promise<boolean> {
@@ -614,15 +614,15 @@ async function tryHandleBatchCallback(cbq: TelegramCallbackQuery, data: string):
     return true;
   }
 
-  const cardLabelOpenMatch = data.match(BATCH_CARD_LABEL_OPEN_RE);
-  if (cardLabelOpenMatch) {
-    await handleBatchCardLabelOpenCallback(cbq, cardLabelOpenMatch[1]);
+  const walletOpenMatch = data.match(BATCH_WALLET_OPEN_RE);
+  if (walletOpenMatch) {
+    await handleBatchWalletOpenCallback(cbq, walletOpenMatch[1]);
     return true;
   }
 
-  const cardLabelSetMatch = data.match(BATCH_CARD_LABEL_SET_RE);
-  if (cardLabelSetMatch) {
-    await handleBatchCardLabelSetCallback(cbq, cardLabelSetMatch[1], Number(cardLabelSetMatch[2]));
+  const walletSetMatch = data.match(BATCH_WALLET_SET_RE);
+  if (walletSetMatch) {
+    await handleBatchWalletSetCallback(cbq, walletSetMatch[1], Number(walletSetMatch[2]));
     return true;
   }
 

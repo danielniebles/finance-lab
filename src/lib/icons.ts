@@ -82,6 +82,7 @@ export const ShareIcon = icon(Ph.ShareNetworkIcon);
 export const AttachImageIcon = icon(Ph.ImageIcon);
 export const UploadIcon = icon(Ph.UploadSimpleIcon);
 export const RefreshIcon = icon(Ph.ArrowsClockwiseIcon);
+export const NotificationIcon = icon(Ph.BellIcon);
 export const UndoIcon = icon(Ph.ArrowUUpLeftIcon);
 export const SendIcon = icon(Ph.PaperPlaneRightIcon);
 export const ExpandIcon = icon(Ph.ArrowsOutSimpleIcon);

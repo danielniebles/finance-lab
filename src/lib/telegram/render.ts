@@ -126,8 +126,8 @@ export function toTelegramEditOptionsMessage(
 //   bt:{idx}          — toggle item[idx].included
 //   be:{idx}          — open the category picker for item[idx]
 //   bs:{idx}:{optIdx} — set item[idx].appCategoryId from categoryOptions[optIdx]
-//   bo                — open the card-label picker (read-only navigation)
-//   bc:{optIdx}       — set batch.cardLabel from cardLabelOptions[optIdx]
+//   bo                — open the wallet picker (read-only navigation)
+//   bc:{optIdx}       — set batch.walletId from walletOptions[optIdx]
 //   bback             — restore the default batch card view (from either picker)
 // approve/dismiss reuse the EXISTING `${proposalId}:approve|dismiss` format —
 // no new code needed there, the generic fallback in route.ts already handles it.
@@ -147,7 +147,7 @@ function batchItemLine(item: BatchDescriptor["items"][number], idx: number, cate
   return `${idx + 1}. ${marker} ${escapeHtml(item.vendor)} ${escapeHtml(formatCOP(-Math.abs(item.amount)))} → ${escapeHtml(categoryLabel)}${scratchNote}${pendingNote}`;
 }
 
-/** Full batch review card: numbered list + per-item toggle/edit buttons + card-label + approve/dismiss. */
+/** Full batch review card: numbered list + per-item toggle/edit buttons + wallet + approve/dismiss. */
 export function toTelegramBatchMessage(p: ProposalDescriptor): TelegramRenderedMessage {
   const batch = p.batch;
   if (!batch) {
@@ -156,6 +156,7 @@ export function toTelegramBatchMessage(p: ProposalDescriptor): TelegramRenderedM
   }
 
   const categoryById = new Map(batch.categoryOptions.map((c) => [c.id, c.label]));
+  const wallet = batch.walletOptions?.find((option) => option.id === batch.walletId);
   const includedCount = batch.items.filter((i) => i.included).length;
   const total = batch.items
     .filter((i) => i.included)
@@ -167,7 +168,7 @@ export function toTelegramBatchMessage(p: ProposalDescriptor): TelegramRenderedM
 
   const text = [
     `<b>${escapeHtml(p.title)}</b>`,
-    `Card: ${escapeHtml(batch.cardLabel)}`,
+    `Card: ${escapeHtml(batch.cardLabel)}${wallet ? `\nPaid from: ${escapeHtml(wallet.label)}` : ""}`,
     lines.join("\n"),
     `Included: ${includedCount} · Total: ${escapeHtml(formatCOP(total))}`,
   ].join("\n\n");
@@ -180,7 +181,7 @@ export function toTelegramBatchMessage(p: ProposalDescriptor): TelegramRenderedM
     ]);
   });
 
-  inline_keyboard.push([{ text: "💳 Card", callback_data: `${p.id}:bo` }]);
+  inline_keyboard.push([{ text: "💳 Paid from", callback_data: `${p.id}:bo` }]);
   inline_keyboard.push(
     p.choices.map((choice) => ({
       text: choice.id === "approve" ? `✅ Approve ${includedCount}` : "❌ Discard",
@@ -216,15 +217,15 @@ export function toTelegramBatchCategoryMessage(
 }
 
 /**
- * Card-label picker — same shape, over batch.cardLabelOptions, using the
+ * Picker for the wallet that pays — same shape, over batch.walletOptions, using the
  * `bc:{optIdx}` format (no item index needed, it's a batch-level field).
  */
-export function toTelegramBatchCardLabelMessage(p: ProposalDescriptor): TelegramRenderedMessage {
+export function toTelegramBatchWalletMessage(p: ProposalDescriptor): TelegramRenderedMessage {
   const batch = p.batch;
-  const text = `<b>${escapeHtml(p.title)}</b>\n\nCard:`;
+  const text = `<b>${escapeHtml(p.title)}</b>\n\nPaid from:`;
 
-  const optionButtons: InlineButton[] = (batch?.cardLabelOptions ?? []).map((opt, optIdx) => ({
-    text: opt.id === batch?.cardLabel || opt.label === batch?.cardLabel ? `✓ ${opt.label}` : opt.label,
+  const optionButtons: InlineButton[] = (batch?.walletOptions ?? []).map((opt, optIdx) => ({
+    text: opt.id === batch?.walletId ? `✓ ${opt.label}` : opt.label,
     callback_data: `${p.id}:bc:${optIdx}`,
   }));
 

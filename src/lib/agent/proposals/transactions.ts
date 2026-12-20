@@ -258,17 +258,11 @@ async function buildNormalTransactionCard(args: NormalCardArgs): Promise<Resolve
   ]);
 }
 
-// Channels whose reply/notification actually reaches Telegram — auto-record
-// is scoped to these (Daniel's explicit decision, reconcile pass). The web
-// chat channel has no rendering at all for an auto-recorded transaction (no
-// NDJSON event, no card UI) — building that is an explicit, separate
-// follow-up. `runAgentTurn`'s channel is normalized to "telegram" for BOTH
-// the live Telegram webhook AND the /api/ingest "shortcut" entry point
-// (see deliver-to-telegram.ts, which always calls runAgentTurn with
-// `channel: "telegram"` regardless of its own opts.channel) — so gating on
-// "telegram" here already covers both real delivery paths; "web" is the only
-// other value this function ever receives.
-const AUTO_RECORD_CHANNELS = new Set(["telegram"]);
+// Channels that tell the user about an auto-recorded transaction: "telegram"
+// with its own message (the live chat and whatever ingest delivers there),
+// "shortcut" (ingested for the web chat) with a push notification or a
+// Telegram one (ADR-089). Typing in the web chat shows a card instead.
+const AUTO_RECORD_CHANNELS = new Set(["telegram", "shortcut"]);
 
 export async function resolveAddTransaction(
   input: Record<string, unknown>,
@@ -286,11 +280,9 @@ export async function resolveAddTransaction(
   // (ADR-033): create the transaction immediately instead of a normal card.
   // The rule's category/wallet OVERRIDE the message's guessed category and
   // stated account — "transfer to account X" is a payment to whatever the
-  // rule says, never a self-transfer. Scoped to channels that actually
-  // deliver to Telegram (see AUTO_RECORD_CHANNELS) — on "web" this falls
-  // through to the normal editable card below, exactly as if no rule had
-  // matched, since the web chat UI has no rendering for an auto-recorded
-  // notice yet.
+  // rule says, never a self-transfer. Scoped to channels that notify about it
+  // (see AUTO_RECORD_CHANNELS) — on "web" this falls through to the normal
+  // editable card below, exactly as if no rule had matched.
   if (
     rule &&
     rule.autoRecord &&

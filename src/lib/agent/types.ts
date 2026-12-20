@@ -49,10 +49,11 @@ export type BatchItem = {
  * repurposing `editable`.
  */
 export type BatchDescriptor = {
-  cardLabel: string; // batch-level, editable
+  cardLabel: string; // the card the purchases were made on, as text; never decides the wallet (ADR-088)
+  walletId?: string; // the wallet that pays, editable; missing on cards older than ADR-088
   items: BatchItem[];
   categoryOptions: { id: string; label: string }[]; // shared shortlist for every item's category
-  cardLabelOptions: { id: string; label: string }[]; // shortlist for the cardLabel picker
+  walletOptions?: { id: string; label: string }[]; // every wallet, the default one first; missing like walletId
 };
 
 export type ProposalDescriptor = {

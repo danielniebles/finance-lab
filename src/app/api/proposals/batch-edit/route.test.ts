@@ -8,11 +8,11 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 
 const toggleBatchItemMock = vi.fn();
 const setBatchItemCategoryMock = vi.fn();
-const setBatchCardLabelMock = vi.fn();
+const setBatchWalletMock = vi.fn();
 vi.mock("@/lib/agent/apply-batch-edit", () => ({
   toggleBatchItem: (...args: unknown[]) => toggleBatchItemMock(...args),
   setBatchItemCategory: (...args: unknown[]) => setBatchItemCategoryMock(...args),
-  setBatchCardLabel: (...args: unknown[]) => setBatchCardLabelMock(...args),
+  setBatchWallet: (...args: unknown[]) => setBatchWalletMock(...args),
 }));
 
 import { POST } from "./route";
@@ -63,12 +63,12 @@ describe("POST /api/proposals/batch-edit", () => {
     expect(setBatchItemCategoryMock).not.toHaveBeenCalled();
   });
 
-  it("dispatches op=setCardLabel to setBatchCardLabel", async () => {
-    setBatchCardLabelMock.mockResolvedValue({ ok: true, descriptor: { id: "prop-1" } });
+  it("dispatches op=setWallet to setBatchWallet", async () => {
+    setBatchWalletMock.mockResolvedValue({ ok: true, descriptor: { id: "prop-1" } });
 
-    await POST(makeRequest({ proposalId: "prop-1", op: "setCardLabel", optionIdx: 1 }));
+    await POST(makeRequest({ proposalId: "prop-1", op: "setWallet", optionIdx: 1 }));
 
-    expect(setBatchCardLabelMock).toHaveBeenCalledWith("prop-1", 1);
+    expect(setBatchWalletMock).toHaveBeenCalledWith("prop-1", 1);
   });
 
   it("400s on an unknown op", async () => {

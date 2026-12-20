@@ -196,7 +196,7 @@ describe("resolveProposal — execute()-returned message escape hatch", () => {
     vi.mocked(db.pendingProposal.findUnique).mockResolvedValue(
       makeProposal({
         action: "propose_add_transactions_batch",
-        params: { batch: { cardLabel: "Visa", items: [], categoryOptions: [], cardLabelOptions: [] } },
+        params: { batch: { cardLabel: "Visa", items: [], categoryOptions: [], walletOptions: [] } },
       }) as never,
     );
 
@@ -217,7 +217,7 @@ describe("resolveProposal — execute()-returned message escape hatch", () => {
     vi.mocked(db.pendingProposal.findUnique).mockResolvedValue(
       makeProposal({
         action: "propose_add_transactions_batch",
-        params: { batch: { cardLabel: "Visa", items: [], categoryOptions: [], cardLabelOptions: [] } },
+        params: { batch: { cardLabel: "Visa", items: [], categoryOptions: [], walletOptions: [] } },
       }) as never,
     );
 
