@@ -39,7 +39,7 @@ function makeProposal(overrides: Partial<ProposalEvent> = {}): ProposalEvent {
     label: "Add transaction: -11,956 COP",
     fields: [{ label: "Amount", value: "-11,956 COP" }],
     proposalId: "proposal-db-1",
-    approved: null,
+    status: "pending",
     ...overrides,
   };
 }
@@ -79,7 +79,7 @@ describe("ActionCard — normal (non-editable) proposal", () => {
     expect(screen.queryByRole("combobox")).not.toBeInTheDocument();
   });
 
-  it("dismiss is stored, then calls updateProposal(id, false)", async () => {
+  it("dismiss is stored, then calls updateProposal(id, dismissed)", async () => {
     const user = userEvent.setup();
     vi.mocked(global.fetch).mockResolvedValue({
       json: async () => ({ ok: true, message: "Dismissed" }),
@@ -94,7 +94,7 @@ describe("ActionCard — normal (non-editable) proposal", () => {
         body: JSON.stringify({ proposalId: "proposal-db-1", choiceId: "dismiss" }),
       }),
     );
-    expect(updateProposalMock).toHaveBeenCalledWith("local-1", false);
+    expect(updateProposalMock).toHaveBeenCalledWith("local-1", "dismissed");
   });
 
   it("keeps the card waiting when the dismiss isn't stored", async () => {
@@ -108,6 +108,27 @@ describe("ActionCard — normal (non-editable) proposal", () => {
 
     expect(window.alert).toHaveBeenCalled();
     expect(updateProposalMock).not.toHaveBeenCalled();
+  });
+});
+
+describe("ActionCard — answered", () => {
+  it.each([
+    ["approved", "Approved"],
+    ["dismissed", "Dismissed"],
+    ["undone", "Approved, then undone"],
+    ["expired", "Expired without an answer"],
+  ] as const)("shows %s instead of the buttons", (status, label) => {
+    render(<ActionCard proposal={makeProposal({ status })} />);
+
+    expect(screen.getByText(label)).toBeInTheDocument();
+    expect(screen.queryByRole("button")).not.toBeInTheDocument();
+  });
+
+  it("shows the picked category as text", () => {
+    render(<ActionCard proposal={makeProposal({ status: "approved", editable: [EDITABLE_FIELD] })} />);
+
+    expect(screen.getByText("Transport")).toBeInTheDocument();
+    expect(screen.queryByRole("combobox")).not.toBeInTheDocument();
   });
 });
 

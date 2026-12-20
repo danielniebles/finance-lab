@@ -3,7 +3,7 @@
 import { db } from "@/lib/db";
 import {
   expirePendingWebProposals,
-  restorePendingWebProposals,
+  restoreWebProposals,
 } from "@/lib/agent/pending-proposals";
 
 // Event rows (role "event") are the system's own record of what happened —
@@ -17,9 +17,10 @@ async function getMessages() {
   });
 }
 
-/** What the web chat shows on load: the conversation and the cards still waiting for an answer (ADR-086). */
+/** What the web chat shows on load: the conversation and its cards, waiting or answered (ADR-086). */
 export async function getChatHistory() {
-  const [messages, proposals] = await Promise.all([getMessages(), restorePendingWebProposals()]);
+  const messages = await getMessages();
+  const proposals = await restoreWebProposals(messages[0]?.createdAt);
   return { messages, proposals };
 }
 

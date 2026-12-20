@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useLayoutEffect, useRef, type ReactNode } from "react";
 import Image from "next/image";
 import ReactMarkdown, { type Components } from "react-markdown";
 import remarkGfm from "remark-gfm";
@@ -100,29 +100,55 @@ function MessageBubble({ message }: { message: Message }) {
   );
 }
 
+function EmptyChat() {
+  return (
+    <div className="flex flex-1 items-center justify-center p-6">
+      <div className="text-center space-y-2 max-w-xs">
+        <p className="text-sm font-medium">Your financial advisor</p>
+        <p className="text-xs text-muted-foreground">
+          Ask anything about your spending, loans, or whether a purchase
+          makes sense right now.
+        </p>
+      </div>
+    </div>
+  );
+}
+
+/** The conversation and its only scroll area. `header` scrolls with the messages. */
 export function ChatMessages({
   items,
   isLoading,
+  header,
+  className,
+  contentClassName,
 }: {
   items: ChatItem[];
   isLoading: boolean;
+  header?: ReactNode;
+  className?: string;
+  contentClassName?: string;
 }) {
   const bottomRef = useRef<HTMLDivElement>(null);
 
-  useEffect(() => {
-    bottomRef.current?.scrollIntoView({ behavior: "smooth" });
-  }, [items]);
+  const hasScrolled = useRef(false);
+
+  const newestItem = items.at(-1);
+
+  // The stored conversation opens at its end, before it is painted; only what
+  // comes later glides in. Answering an older card leaves the scroll where it is.
+  useLayoutEffect(() => {
+    if (!bottomRef.current) return;
+    bottomRef.current.scrollIntoView({ behavior: hasScrolled.current ? "smooth" : "instant" });
+    hasScrolled.current = true;
+  }, [newestItem]);
+
+  const scrollArea = cn("flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto overscroll-contain p-4", className);
 
   if (items.length === 0) {
     return (
-      <div className="flex-1 flex items-center justify-center p-6">
-        <div className="text-center space-y-2 max-w-xs">
-          <p className="text-sm font-medium">Your financial advisor</p>
-          <p className="text-xs text-muted-foreground">
-            Ask anything about your spending, loans, or whether a purchase
-            makes sense right now.
-          </p>
-        </div>
+      <div className={scrollArea}>
+        {header}
+        <EmptyChat />
       </div>
     );
   }
@@ -131,28 +157,31 @@ export function ChatMessages({
   const isWaitingForReply = isLoading && !isProposal(lastItem) && lastItem.role === "user";
 
   return (
-    <div className="flex-1 overflow-y-auto p-4 space-y-4">
-      {items.map((item) =>
-        isProposal(item) ? (
-          <div key={item.id} className="flex justify-start">
-            <div className="w-full max-w-[92%]">
-              <ActionCard proposal={item} />
+    <div className={scrollArea}>
+      {header}
+      <div className={cn("space-y-4", contentClassName)}>
+        {items.map((item) =>
+          isProposal(item) ? (
+            <div key={item.id} className="flex justify-start">
+              <div className="w-full max-w-[92%]">
+                <ActionCard proposal={item} />
+              </div>
+            </div>
+          ) : (
+            <MessageBubble key={item.id} message={item} />
+          ),
+        )}
+
+        {isWaitingForReply && (
+          <div className="flex justify-start">
+            <div className="bg-muted rounded-2xl rounded-bl-sm px-3.5 py-2.5">
+              <TypingDots dotClassName="bg-muted-foreground" />
             </div>
           </div>
-        ) : (
-          <MessageBubble key={item.id} message={item} />
-        ),
-      )}
+        )}
 
-      {isWaitingForReply && (
-        <div className="flex justify-start">
-          <div className="bg-muted rounded-2xl rounded-bl-sm px-3.5 py-2.5">
-            <TypingDots dotClassName="bg-muted-foreground" />
-          </div>
-        </div>
-      )}
-
-      <div ref={bottomRef} />
+        <div ref={bottomRef} />
+      </div>
     </div>
   );
 }

@@ -15,6 +15,9 @@ export type ProposalChoice = {
   style?: "primary" | "danger";
 };
 
+/** PendingProposal.status. Every one but "pending" is final for the card's buttons. */
+export type ProposalStatus = "pending" | "approved" | "dismissed" | "expired" | "undone";
+
 /** One label/value line on the card. Stored with the proposal so a reload shows the same card (ADR-086). */
 export type ProposalField = { label: string; value: string };
 

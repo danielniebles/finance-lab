@@ -4,7 +4,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { act, render, screen, waitFor } from "@testing-library/react";
 import { ChatProvider, useChat } from "./chat-provider";
 import { ChatMessages } from "./chat-messages";
-import { appendArrivals, isAwaitingReply } from "./use-chat-sync";
+import { appendArrivals, applyStoredAnswers, isAwaitingReply } from "./use-chat-sync";
+import type { ProposalStatus } from "@/lib/agent/types";
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 
@@ -22,7 +23,7 @@ const row = (id: string, role: "user" | "assistant", minute: number, channel: st
   createdAt: at(minute),
   channel,
 });
-const card = (id: string, minute: number) => ({
+const card = (id: string, minute: number, status: ProposalStatus = "pending") => ({
   id,
   action: "x",
   params: {},
@@ -30,6 +31,7 @@ const card = (id: string, minute: number) => ({
   fields: [],
   reasoning: "",
   choices: [],
+  status,
   createdAt: at(minute),
 });
 
@@ -47,10 +49,26 @@ describe("appendArrivals", () => {
   it("returns the same list when nothing is new, live cards included", () => {
     const live = {
       id: "local-card", type: "proposal" as const, action: "x", params: {}, label: "", fields: [],
-      proposalId: "p1", approved: null,
+      proposalId: "p1", status: "pending" as const,
     };
     const shown = [row("s1", "user", 1, "telegram"), live];
     expect(appendArrivals(shown, [row("s1", "user", 1, "telegram")], [card("p1", 2)])).toBe(shown);
+  });
+});
+
+describe("applyStoredAnswers", () => {
+  const live = (status: ProposalStatus) => ({
+    id: "local-card", type: "proposal" as const, action: "x", params: {}, label: "", fields: [],
+    proposalId: "p1", status,
+  });
+
+  it("shows an answer given on another device", () => {
+    expect(applyStoredAnswers([live("pending")], [card("p1", 2, "approved")])).toEqual([live("approved")]);
+  });
+
+  it("keeps the answer given here over a stored pending one", () => {
+    const shown = [live("approved")];
+    expect(applyStoredAnswers(shown, [card("p1", 2)])).toBe(shown);
   });
 });
 

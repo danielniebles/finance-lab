@@ -1,4 +1,4 @@
-// Cards still waiting for an answer come back when the chat loads (ADR-086).
+// Cards, waiting or answered, come back when the chat loads (ADR-086).
 
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen, waitFor } from "@testing-library/react";
@@ -24,6 +24,7 @@ const RESTORED = {
   fields: [{ label: "Top up", value: "$ 462.490" }],
   reasoning: "",
   choices: [],
+  status: "pending",
   createdAt: new Date("2026-12-19T12:01:00Z"),
 };
 
@@ -84,6 +85,24 @@ describe("ChatProvider — restored cards", () => {
       proposalId: "prop-1",
       choiceId: "dismiss",
     });
+  });
+
+  it("marks the card an approved undo reversed", async () => {
+    const undo = {
+      ...RESTORED, id: "prop-2", title: "Undo: pay", action: "propose_undo_last",
+      params: { targetProposalId: "prop-1" }, createdAt: new Date("2026-12-19T12:03:00Z"),
+    };
+    getChatHistoryMock.mockResolvedValue({
+      messages: MESSAGES,
+      proposals: [{ ...RESTORED, status: "approved" }, undo],
+    });
+    fetchMock.mockResolvedValue({ json: async () => ({ ok: true, message: "Approved" }) });
+    renderChat();
+
+    await userEvent.click(await screen.findByRole("button", { name: "Approve" }));
+
+    expect(await screen.findByText("Approved, then undone")).toBeInTheDocument();
+    expect(screen.getByText("Approved")).toBeInTheDocument();
   });
 
   it("shows a card once when it arrives both restored and live", async () => {

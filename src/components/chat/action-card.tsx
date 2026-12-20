@@ -2,7 +2,7 @@
 
 import { Fragment, useState } from "react";
 import { useRouter } from "next/navigation";
-import { CircleCheckIcon, CircleXIcon } from "@/lib/icons";
+import { CircleCheckIcon, CircleXIcon, ClockIcon, UndoIcon } from "@/lib/icons";
 import { Button } from "@/components/ui/button";
 import {
   Select,
@@ -16,7 +16,7 @@ import { useChat } from "./chat-provider";
 import type { ProposalEvent } from "./chat-provider";
 import { BatchProposalTable } from "./batch-proposal-table";
 import { DEFAULT_APPROVE_MESSAGE } from "@/lib/agent/types";
-import type { EditableField, ProposalDescriptor } from "@/lib/agent/types";
+import type { EditableField, ProposalDescriptor, ProposalStatus } from "@/lib/agent/types";
 import { TONE_CLASSES } from "@/lib/status";
 
 // ─── Param display helpers ────────────────────────────────────────────────────
@@ -195,6 +195,15 @@ function EditableFieldsSection({
   );
 }
 
+/** An answered card has no pickers, so what was picked reads as plain fields. */
+function withChosenOptions(proposal: ProposalEvent): ProposalEvent {
+  const chosen = (proposal.editable ?? []).map((field) => ({
+    label: field.label,
+    value: field.options.find((opt) => opt.id === field.selectedId)?.label ?? "—",
+  }));
+  return { ...proposal, fields: [...proposal.fields, ...chosen] };
+}
+
 // ─── Proposal body (batch table, or fields + editable field) ─────────────────
 //
 // Batch proposals (propose_add_transactions_batch, ADR-034) render an
@@ -224,11 +233,44 @@ function ProposalBody({
 
   return (
     <>
-      <ProposalFieldsDisplay proposal={proposal} />
+      <ProposalFieldsDisplay proposal={isPending ? proposal : withChosenOptions(proposal)} />
       {isPending && (
         <EditableFieldsSection proposal={proposal} onFieldUpdated={onDescriptorUpdated} />
       )}
     </>
+  );
+}
+
+// ─── Outcome (what was answered) ──────────────────────────────────────────────
+
+const OUTCOMES: Record<
+  Exclude<ProposalStatus, "pending">,
+  { label: string; Icon: typeof CircleCheckIcon }
+> = {
+  approved: { label: "Approved", Icon: CircleCheckIcon },
+  dismissed: { label: "Dismissed", Icon: CircleXIcon },
+  undone: { label: "Approved, then undone", Icon: UndoIcon },
+  expired: { label: "Expired without an answer", Icon: ClockIcon },
+};
+
+function ProposalOutcome({ status, message }: { status: ProposalStatus; message?: string }) {
+  if (status === "pending") return null;
+  const { label, Icon } = OUTCOMES[status];
+  return (
+    <div className="space-y-1 pt-1">
+      <div
+        className={cn(
+          "flex items-center gap-1.5 text-xs font-medium",
+          status === "approved" ? "text-success" : "text-muted-foreground",
+        )}
+      >
+        <Icon className="size-4" aria-hidden="true" />
+        {label}
+      </div>
+      {message && message !== DEFAULT_APPROVE_MESSAGE && (
+        <p className="text-muted-foreground text-xs">{message}</p>
+      )}
+    </div>
   );
 }
 
@@ -244,8 +286,8 @@ export function ActionCard({ proposal }: Props) {
   const router = useRouter();
   const { updateProposal, updateProposalDescriptor } = useChat();
 
-  const isPending = proposal.approved === null;
-  const isApproved = proposal.approved === true;
+  const isPending = proposal.status === "pending";
+  const isApproved = proposal.status === "approved";
 
   // Both answers are stored: a card dismissed only on screen would come back on reload (ADR-086).
   async function handleResolve(choiceId: "approve" | "dismiss") {
@@ -259,10 +301,10 @@ export function ActionCard({ proposal }: Props) {
       const data = (await res.json()) as { ok: boolean; message: string };
       if (!data.ok) throw new Error(data.message);
       if (choiceId === "dismiss") {
-        updateProposal(proposal.id, false);
+        updateProposal(proposal.id, "dismissed");
         return;
       }
-      updateProposal(proposal.id, true, data.message);
+      updateProposal(proposal.id, "approved", data.message);
       router.refresh();
     } catch (err) {
       console.error(`[ActionCard] ${choiceId} failed:`, err);
@@ -307,22 +349,8 @@ export function ActionCard({ proposal }: Props) {
             Dismiss
           </Button>
         </div>
-      ) : isApproved ? (
-        <div className="space-y-1 pt-1">
-          <div className="flex items-center gap-1.5 text-success text-xs font-medium">
-            <CircleCheckIcon className="size-4" aria-hidden="true" />
-            Approved
-          </div>
-          {proposal.resolvedMessage && proposal.resolvedMessage !== DEFAULT_APPROVE_MESSAGE && (
-            <p className="text-muted-foreground text-xs">{proposal.resolvedMessage}</p>
-          )}
-        </div>
       ) : (
-        // dismissed
-        <div className="flex items-center gap-1.5 text-muted-foreground text-xs pt-1">
-          <CircleXIcon className="size-4" aria-hidden="true" />
-          Dismissed
-        </div>
+        <ProposalOutcome status={proposal.status} message={proposal.resolvedMessage} />
       )}
     </div>
   );

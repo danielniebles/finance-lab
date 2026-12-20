@@ -125,7 +125,7 @@ export function ChatInput({
   }
 
   return (
-    <div className="border-t border-border">
+    <div>
       {hasHistory && onUndo && (
         <div className="flex justify-start px-3 pt-2">
           <Button

@@ -55,12 +55,14 @@ export function FloatingChat() {
         </div>
 
         <ChatMessages items={items} isLoading={isLoading} />
-        <ChatInput
-          onSend={sendMessage}
-          disabled={isLoading}
-          hasHistory={items.length > 0}
-          onUndo={() => sendMessage("undo last")}
-        />
+        <div className="border-t border-border">
+          <ChatInput
+            onSend={sendMessage}
+            disabled={isLoading}
+            hasHistory={items.length > 0}
+            onUndo={() => sendMessage("undo last")}
+          />
+        </div>
       </div>
 
       {/* Toggle button */}

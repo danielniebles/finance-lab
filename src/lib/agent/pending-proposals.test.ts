@@ -16,8 +16,9 @@ vi.mock("@/lib/db", () => ({
 }));
 
 import { db } from "@/lib/db";
+import { Prisma } from "@/generated/prisma";
 import { clearHistory } from "@/lib/actions/chat";
-import { restorePendingWebProposals, toRestoredProposal } from "./pending-proposals";
+import { restoreWebProposals, toRestoredProposal } from "./pending-proposals";
 
 const NOW = new Date("2026-12-19T12:00:00Z");
 const PENDING_WEB = { channel: { in: ["web", "shortcut"] }, status: "pending" };
@@ -28,6 +29,7 @@ function makeRow(overrides: Record<string, unknown> = {}) {
     action: "propose_pay_from_vault",
     params: { vaultId: "v1", topUp: 462_490, payments: [{ label: "Botox" }], vaultName: "Skin Care" },
     title: "Pay $ 1.160.000 from Skin Care",
+    status: "pending",
     fields: [{ label: "Vault", value: "Skin Care" }] as unknown,
     editable: null as unknown,
     createdAt: NOW,
@@ -64,11 +66,11 @@ describe("toRestoredProposal", () => {
   });
 });
 
-describe("restorePendingWebProposals", () => {
+describe("restoreWebProposals", () => {
   it("expires web cards older than 7 days before reading the pending ones", async () => {
     vi.mocked(db.pendingProposal.findMany).mockResolvedValue([makeRow()] as never);
 
-    const restored = await restorePendingWebProposals(NOW);
+    const restored = await restoreWebProposals(undefined, NOW);
 
     expect(db.pendingProposal.updateMany).toHaveBeenCalledWith({
       where: { ...PENDING_WEB, createdAt: { lt: new Date("2026-12-12T12:00:00Z") } },
@@ -81,6 +83,26 @@ describe("restorePendingWebProposals", () => {
       vi.mocked(db.pendingProposal.findMany).mock.invocationCallOrder[0],
     );
     expect(restored.map((p) => p.id)).toEqual(["prop-1"]);
+  });
+
+  it("adds the answered cards of the conversation shown, without auto-records", async () => {
+    vi.mocked(db.pendingProposal.findMany).mockResolvedValue([makeRow({ status: "approved" })] as never);
+
+    const restored = await restoreWebProposals(NOW, NOW);
+
+    const where = vi.mocked(db.pendingProposal.findMany).mock.calls[0][0]?.where;
+    expect(where).toEqual({
+      OR: [
+        PENDING_WEB,
+        {
+          channel: PENDING_WEB.channel,
+          status: { not: "pending" },
+          createdAt: { gte: NOW },
+          fields: { not: Prisma.DbNull },
+        },
+      ],
+    });
+    expect(restored[0].status).toBe("approved");
   });
 });
 

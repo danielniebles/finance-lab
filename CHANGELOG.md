@@ -9,6 +9,8 @@ user-facing change (new feature, fix, redesign) — skip pure internal
 refactors/chores unless they're worth remembering.
 
 ## 2026-12-19
+- Advisor: answered cards stay in the chat with their outcome (approved, dismissed, undone, expired)
+- Advisor: one scroll on phones, compact header, opens at the last message
 - Advisor: push notifications for what waits in the web chat, Telegram as fallback (ADR-089)
 - Fix: card statements are paid from the wallet on the card, debit/daily by default, not from the card's name (ADR-088)
 - Advisor: images in the web chat and through `/api/ingest`, with optional delivery to the web (ADR-087)

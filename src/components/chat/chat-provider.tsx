@@ -10,7 +10,12 @@ import {
   type SetStateAction,
 } from "react";
 import { clearHistory as clearHistoryDB } from "@/lib/actions/chat";
-import type { BatchDescriptor, EditableField, ProposalDescriptor } from "@/lib/agent/types";
+import type {
+  BatchDescriptor,
+  EditableField,
+  ProposalDescriptor,
+  ProposalStatus,
+} from "@/lib/agent/types";
 import { useChatSync } from "./use-chat-sync";
 
 export type Message = {
@@ -30,7 +35,7 @@ export type ProposalEvent = {
   label: string;
   fields: { label: string; value: string }[];
   proposalId?: string; // DB id from backend — used by ActionCard to resolve
-  approved: boolean | null; // null = pending, true = approved, false = dismissed
+  status: ProposalStatus;
   editable?: EditableField[];
   batch?: BatchDescriptor;
   /**
@@ -85,7 +90,7 @@ type ChatContextValue = {
   closeChat: () => void;
   sendMessage: (content: string, image?: string) => Promise<void>;
   clearHistory: () => Promise<void>;
-  updateProposal: (id: string, approved: boolean, resolvedMessage?: string) => void;
+  updateProposal: (id: string, status: ProposalStatus, resolvedMessage?: string) => void;
   updateProposalDescriptor: (id: string, descriptor: ProposalDescriptor) => void;
 };
 
@@ -114,7 +119,7 @@ function handleNdjsonLine(line: string, { onTextDelta, onProposal }: StreamCallb
         label: event.label ?? event.action ?? "",
         fields: event.fields ?? [],
         proposalId: event.proposalId,
-        approved: null,
+        status: "pending",
         editable: event.editable,
         batch: event.batch,
       });
@@ -158,16 +163,30 @@ export function useChat() {
   return ctx;
 }
 
+/** Stores a card's answer. An approved undo also marks the card it reversed. */
+function answerProposal(
+  items: ChatItem[],
+  id: string,
+  status: ProposalStatus,
+  resolvedMessage?: string,
+): ChatItem[] {
+  const answered = items.find((item): item is ProposalEvent => "type" in item && item.id === id);
+  if (!answered) return items;
+  const undoneId =
+    answered.action === "propose_undo_last" && status === "approved"
+      ? answered.params.targetProposalId
+      : undefined;
+  return items.map((item) => {
+    if (!("type" in item)) return item;
+    if (item.id === id) return { ...item, status, resolvedMessage };
+    return undoneId && item.proposalId === undoneId ? { ...item, status: "undone" } : item;
+  });
+}
+
 function useProposalUpdaters(setItems: Dispatch<SetStateAction<ChatItem[]>>) {
   const updateProposal = useCallback(
-    (id: string, approved: boolean, resolvedMessage?: string) => {
-      setItems((prev) =>
-        prev.map((item) =>
-          item.id === id && "type" in item && (item as ProposalEvent).type === "proposal"
-            ? { ...(item as ProposalEvent), approved, resolvedMessage }
-            : item
-        )
-      );
+    (id: string, status: ProposalStatus, resolvedMessage?: string) => {
+      setItems((prev) => answerProposal(prev, id, status, resolvedMessage));
     },
     [setItems]
   );

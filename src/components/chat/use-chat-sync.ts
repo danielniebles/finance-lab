@@ -21,7 +21,7 @@ function toProposalEvent(proposal: RestoredProposal): ProposalEvent & { createdA
     label: proposal.title,
     fields: proposal.fields,
     proposalId: proposal.id,
-    approved: null,
+    status: proposal.status,
     editable: proposal.editable,
     batch: proposal.batch,
     createdAt: proposal.createdAt,
@@ -48,6 +48,25 @@ export function appendArrivals(
   const newCards = proposals.filter((p) => !shown.has(p.id)).map(toProposalEvent);
   if (newMessages.length === 0 && newCards.length === 0) return items;
   return [...items, ...placeProposalsInHistory<Message, ProposalEvent & { createdAt: Date }>(newMessages, newCards)];
+}
+
+/**
+ * Brings to the cards on screen the answers given somewhere else (another
+ * device). A stored "pending" never wins: it may have been read just before
+ * the answer given here. Returns the same array when nothing changed.
+ */
+export function applyStoredAnswers(items: ChatItem[], proposals: RestoredProposal[]): ChatItem[] {
+  const answers = new Map(
+    proposals.filter((p) => p.status !== "pending").map((p) => [p.id, p.status]),
+  );
+  const storedStatus = (item: ChatItem) =>
+    "type" in item ? answers.get(item.proposalId ?? "") : undefined;
+  const isStale = (item: ChatItem) =>
+    "type" in item && storedStatus(item) !== undefined && storedStatus(item) !== item.status;
+  if (!items.some(isStale)) return items;
+  return items.map((item) =>
+    isStale(item) ? { ...(item as ProposalEvent), status: storedStatus(item)! } : item,
+  );
 }
 
 /** Whether the last message came from outside and its turn is still running. */
@@ -81,7 +100,7 @@ export function useChatSync(
       const messages = history.messages as StoredMessage[];
       const { proposals } = history;
       if (isLoaded) {
-        setItems((prev) => appendArrivals(prev, messages, proposals));
+        setItems((prev) => appendArrivals(applyStoredAnswers(prev, proposals), messages, proposals));
       } else {
         isLoaded = true;
         setMessages(messages);
