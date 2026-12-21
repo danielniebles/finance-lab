@@ -181,6 +181,14 @@ describe("matchCounterpartyRule", () => {
     expect(exact?.id).toBe("short");
   });
 
+  it("matches a merchant behind a payment processor's prefix", async () => {
+    dbMock.counterpartyRule.findMany.mockResolvedValue([
+      { ...ACCOUNT_RULE, id: "uber", matchType: "MERCHANT", matchValue: "UBER*RIDES" },
+    ]);
+    const result = await matchCounterpartyRule({ merchant: "DLO UBER*RIDES", direction: "EXPENSE" });
+    expect(result?.id).toBe("uber");
+  });
+
   it("skips a merchant rule whose direction conflicts and keeps looking", async () => {
     dbMock.counterpartyRule.findMany.mockResolvedValue([
       { ...ACCOUNT_RULE, id: "income-only", matchType: "MERCHANT", matchValue: "UBERRIDES", direction: "INCOME" },

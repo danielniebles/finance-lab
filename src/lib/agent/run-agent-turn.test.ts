@@ -49,6 +49,7 @@ vi.mock("@/lib/queries/counterparty-rules", () => ({
 }));
 vi.mock("@/lib/queries/category-history", () => ({
   getHistoricalCategoryId: vi.fn().mockResolvedValue(undefined),
+  getCounterpartyHistory: vi.fn().mockResolvedValue({ categoryIds: [], tagNames: [] }),
 }));
 
 vi.mock("@/lib/actions/chat", () => ({
@@ -114,7 +115,7 @@ import { getTagsByNames } from "@/lib/queries/tags";
 import { listDriveFiles } from "@/lib/actions/drive";
 import { createTransaction } from "@/lib/actions/transactions";
 import { matchCounterpartyRule } from "@/lib/queries/counterparty-rules";
-import { getHistoricalCategoryId } from "@/lib/queries/category-history";
+import { getCounterpartyHistory } from "@/lib/queries/category-history";
 import type { LoansOverview } from "@/lib/queries/loans";
 import type { InstallmentRow } from "@/lib/queries/installments";
 import type { CategoryOption } from "@/lib/queries/expenses";
@@ -1409,10 +1410,15 @@ function makeRule(overrides?: Partial<CounterpartyRuleRow>): CounterpartyRuleRow
   };
 }
 
-describe("resolveAddTransaction — category history fallback", () => {
+describe("resolveAddTransaction — counterparty history (ADR-090)", () => {
+  const history = (categoryIds: string[], tagNames: string[] = []) =>
+    vi.mocked(getCounterpartyHistory).mockResolvedValueOnce({ categoryIds, tagNames });
+  const categoryField = (result: Awaited<ReturnType<typeof resolveAddTransaction>>) =>
+    result.editable?.find((e) => e.field === "appCategoryId");
+
   it("uses the counterparty's category history when appCategoryName matches nothing", async () => {
     vi.mocked(getCategories).mockResolvedValue([makeCategory(), GOING_OUT]);
-    vi.mocked(getHistoricalCategoryId).mockResolvedValueOnce(GOING_OUT.id);
+    history([GOING_OUT.id]);
 
     const result = await resolveAddTransaction({
       amount: -6_953,
@@ -1420,22 +1426,57 @@ describe("resolveAddTransaction — category history fallback", () => {
       counterpartyMerchant: "UBER RIDES",
     });
 
-    expect(getHistoricalCategoryId).toHaveBeenCalledWith("UBER RIDES");
+    expect(getCounterpartyHistory).toHaveBeenCalledWith("UBER RIDES");
     expect(result.params.appCategoryId).toBe(GOING_OUT.id);
   });
 
-  it("keeps a resolvable appCategoryName guess over the history", async () => {
+  it("puts the history ahead of the model's guess, which stays on the shortlist", async () => {
     vi.mocked(getCategories).mockResolvedValue([makeCategory(), GOING_OUT, TRANSPORT]);
-    vi.mocked(getHistoricalCategoryId).mockResolvedValueOnce(GOING_OUT.id);
+    history([GOING_OUT.id]);
+
+    const result = await resolveAddTransaction({
+      amount: -11_939,
+      appCategoryName: "Transport",
+      counterpartyMerchant: "DLO UBER*RIDES",
+    });
+
+    expect(result.params.appCategoryId).toBe(GOING_OUT.id);
+    expect(categoryField(result)?.options.map((o) => o.id).slice(0, 2)).toEqual([GOING_OUT.id, TRANSPORT.id]);
+  });
+
+  it("keeps the model's guess when the counterparty has no history", async () => {
+    vi.mocked(getCategories).mockResolvedValue([makeCategory(), GOING_OUT, TRANSPORT]);
 
     const result = await resolveAddTransaction({
       amount: -6_953,
       appCategoryName: "Transport",
-      counterpartyMerchant: "UBER RIDES",
+      counterpartyMerchant: "NEW PLACE",
     });
 
-    expect(getHistoricalCategoryId).not.toHaveBeenCalled();
     expect(result.params.appCategoryId).toBe(TRANSPORT.id);
+  });
+
+  it("adds the counterparty's usual tags when the message has none", async () => {
+    vi.mocked(getCategories).mockResolvedValue([makeCategory(), GOING_OUT]);
+    history([GOING_OUT.id], ["uber"]);
+
+    const result = await resolveAddTransaction({ amount: -11_939, counterpartyMerchant: "UBER*RIDES" });
+
+    expect(result.params.tagNames).toEqual(["uber"]);
+    expect(result.fields).toContainEqual({ label: "Tags", value: "#uber" });
+  });
+
+  it("keeps the message's own hashtags over the usual ones", async () => {
+    vi.mocked(getCategories).mockResolvedValue([makeCategory(), GOING_OUT]);
+    history([GOING_OUT.id], ["uber"]);
+
+    const result = await resolveAddTransaction({
+      amount: -11_939,
+      counterpartyMerchant: "UBER*RIDES",
+      tags: ["work"],
+    });
+
+    expect(result.params.tagNames).toEqual(["work"]);
   });
 });
 

@@ -120,4 +120,23 @@ describe("ChatProvider — restored cards", () => {
     await screen.findByText("Second reply");
     expect(screen.getAllByText(TITLE)).toHaveLength(1);
   });
+
+  it("updates a card on screen in place when a turn changes it (ADR-090)", async () => {
+    const event = {
+      type: "proposal", proposalId: "prop-1", action: "propose_pay_from_vault", label: TITLE,
+      fields: [{ label: "Top up", value: "$ 100.000" }],
+    };
+    fetchMock.mockResolvedValue(
+      new Response(`${JSON.stringify(event)}\n${JSON.stringify({ type: "text", delta: "Changed it" })}\n`),
+    );
+    renderChat();
+    await screen.findByText("$ 462.490");
+
+    await userEvent.click(screen.getByRole("button", { name: "Send" }));
+
+    await screen.findByText("Changed it");
+    expect(screen.getByText("$ 100.000")).toBeInTheDocument();
+    expect(screen.queryByText("$ 462.490")).not.toBeInTheDocument();
+    expect(screen.getAllByText(TITLE)).toHaveLength(1);
+  });
 });

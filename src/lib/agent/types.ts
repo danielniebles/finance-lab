@@ -71,6 +71,8 @@ export type ProposalDescriptor = {
   editable?: EditableField[];
   /** Present only for propose_add_transactions_batch (ADR-034). */
   batch?: BatchDescriptor;
+  /** An existing card changed this turn (set_card_category, ADR-090), not a new one. */
+  updated?: boolean;
 };
 
 /**

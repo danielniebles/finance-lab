@@ -261,6 +261,21 @@ describe("saveAssistantTurn", () => {
     );
   });
 
+  it("records a card changed this turn as edited, not as a new card (ADR-090)", async () => {
+    await saveAssistantTurn(
+      undefined,
+      [{ ...PROPOSAL, updated: true, params: { appCategoryId: "going-out" } }],
+      "web",
+    );
+
+    expect(saveMessage).toHaveBeenCalledTimes(1);
+    expect(saveMessage).toHaveBeenCalledWith(
+      EVENT_ROLE,
+      expect.stringContaining("proposal_edited id=p1 appCategoryId=going-out"),
+      "web",
+    );
+  });
+
   it("still persists a turn whose only output is a proposal (ADR-027)", async () => {
     await saveAssistantTurn(undefined, [PROPOSAL], "telegram");
 

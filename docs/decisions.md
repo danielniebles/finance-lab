@@ -907,3 +907,12 @@ Two supporting changes. `tool_choice: {type:"any"}` on the **first** model call 
 - **Env:** `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` (`npx web-push generate-vapid-keys`). Replacing them means turning notifications on again on each device.
 
 **Why:** Without Telegram nothing said a card was waiting, and web cards expire after 7 days. On iPhone push needs the app on the home screen (iOS 16.4+), and its notifications can't carry Approve buttons.
+
+## ADR-090 — Processor prefixes, history before the guess, and a category typed for a card already up
+
+**Decision:** Three changes to how a single transaction card is drafted.
+- **Processor prefixes:** the loose merchant key drops a payment processor's name in front of the merchant (`DLOCAL`, `DLO`, `DL`, `PAYU`, `PAYPAL`, `MERCADOPAGO`, `MERPAGO`), only when a space or `*` follows. "DLO UBER*RIDES" now matches an `UBER*RIDES` rule, and the history search starts at "UBER".
+- **History before the model's guess** (amends ADR-061, where history was only the fallback): the card's category is a hashtag's default category, else the one the user gave this counterparty most often, else the model's guess, else the first category. The shortlist lists the history's categories first, then the model's guess. With no hashtag in the message, the card carries the tags found on at least half of this counterparty's past transactions (e.g. `#uber`). Batch cards keep ADR-061 as it was.
+- **A category typed for a card already up** (after "Other…", or "that one is Going Out") goes through the `set_card_category` tool. It changes the newest pending transaction card (or the one named by id) in place, adding the category to its shortlist if missing, and logs `proposal_edited`. The web chat updates the card where it is; Telegram sends it again, and both messages answer the same card.
+
+**Why:** A Nu notification for "DLO UBER*RIDES" (2026-12-21) matched none of three Uber rules and came out as Car, the model's guess, though every past Uber ride was Going Out with `#uber`; Going Out wasn't even on the shortlist. Typing the category after "Other…" drafted a second card while the first stayed pending, so approving both would have recorded the purchase twice.

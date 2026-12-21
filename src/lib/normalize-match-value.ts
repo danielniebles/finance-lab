@@ -32,13 +32,26 @@ export function normalizeMatchValue(matchType: RuleMatchType, raw: string): stri
  * the same merchant several ways ("UBER RIDES", "UBER*RIDES", "UBERRIDES"),
  * so rules are compared on this key, not on the stored matchValue. The stored
  * value stays readable (normalizeMatchValue) — only the comparison is loose.
+ * A payment processor's prefix is dropped too ("DLO UBER*RIDES" is Uber), see
+ * stripProcessorPrefix.
  */
 export function counterpartyMatchKey(raw: string): string {
-  return raw
+  return stripProcessorPrefix(raw)
     .normalize("NFD")
     .replace(/\p{M}/gu, "")
     .toUpperCase()
     .replace(/[^\p{L}\p{N}]/gu, "");
+}
+
+// Payment processors that put their own name before the merchant's in a bank
+// message: dLocal ("DLO UBER*RIDES", "DL*UBER RIDES"), PayU, PayPal,
+// Mercado Pago. Only dropped when a space or "*" follows, so a merchant whose
+// name merely starts with these letters ("DLUX") keeps them.
+const PROCESSOR_PREFIX = /^\s*(?:DLOCAL|DLO|DL|PAYU|PAYPAL|MERCADOPAGO|MERPAGO)\s*[*\s]\s*(?=\S)/i;
+
+/** The merchant's own name, without a payment processor's prefix in front of it. */
+export function stripProcessorPrefix(raw: string): string {
+  return raw.replace(PROCESSOR_PREFIX, "");
 }
 
 // A rule key this short ("UB", "A") would match almost anything as a prefix.

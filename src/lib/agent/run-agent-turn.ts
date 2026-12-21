@@ -23,6 +23,7 @@ import { READ_TOOLS, runReadTool } from "./read-tools";
 import { buildProposalTitle, buildProposalFields } from "./formatting";
 import { resolveComplexProposal, type ResolvedProposal } from "./proposals";
 import { logEvent, type ChatRole } from "./events";
+import { SET_CARD_CATEGORY_TOOL, setCardCategory } from "./card-category";
 
 const anthropic = new Anthropic();
 
@@ -152,6 +153,24 @@ async function processProposalToolBlock(
   };
 }
 
+/** set_card_category (ADR-090): changes a card already up; the turn re-sends it, marked updated. */
+async function processCardCategoryBlock(
+  toolBlock: ToolUseBlock,
+  toolInput: Record<string, unknown>,
+  proposals: ProposalDescriptor[],
+): Promise<ToolResultBlockParam> {
+  const result = await setCardCategory(toolInput);
+  if (!result.ok) {
+    return { type: "tool_result", tool_use_id: toolBlock.id, content: result.message, is_error: true };
+  }
+  proposals.push({ ...result.descriptor, updated: true });
+  return {
+    type: "tool_result",
+    tool_use_id: toolBlock.id,
+    content: `The card's category is now ${result.categoryName}; it is still waiting for the user's approval. Say so in one line. Do not draft another card for this transaction.`,
+  };
+}
+
 async function processToolUseBlocks(
   blocks: Anthropic.Messages.ContentBlock[],
   channel: string,
@@ -169,6 +188,9 @@ async function processToolUseBlocks(
     if (READ_TOOLS.has(toolBlock.name)) {
       lastTool = toolBlock.name;
       toolResults.push(await processReadToolBlock(toolBlock, toolInput));
+    } else if (toolBlock.name === SET_CARD_CATEGORY_TOOL) {
+      lastTool = toolBlock.name;
+      toolResults.push(await processCardCategoryBlock(toolBlock, toolInput, proposals));
     } else if (PROPOSAL_TOOLS.has(toolBlock.name)) {
       lastTool = toolBlock.name;
       toolResults.push(

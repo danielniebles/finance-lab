@@ -11,7 +11,8 @@
 
 import { getCategories, type CategoryOption } from "@/lib/queries/expenses";
 import { matchCounterpartyRule } from "@/lib/queries/counterparty-rules";
-import { getHistoricalCategoryId } from "@/lib/queries/category-history";
+import { getCounterpartyHistory, getHistoricalCategoryId } from "@/lib/queries/category-history";
+import { EMPTY_HISTORY, type CounterpartyHistory } from "@/lib/category-history";
 import { getTagsByNames } from "@/lib/queries/tags";
 import { looksLikeRealAccountNumber } from "@/lib/normalize-match-value";
 import { formatCOP } from "@/lib/format";
@@ -70,10 +71,10 @@ export async function resolveFallbackCategory(
 }
 
 /**
- * Build the editable shortlist: the resolved guess first, then a few more
- * categories (alphabetically, since getCategories() is already name-sorted —
- * simplest heuristic that doesn't need extra usage-tracking for v1), then the
- * synthetic "Other…" option always last.
+ * Build the editable shortlist: the resolved guess first, then the `preferred`
+ * categories (the counterparty's history, then the model's own guess, ADR-090),
+ * then alphabetical ones to fill it (getCategories() is already name-sorted),
+ * then the synthetic "Other…" option always last.
  *
  * Exported for reuse by proposals/transactions-batch.ts (ADR-034) — the
  * batch's per-item `categoryOptions` shortlist reuses this exact heuristic.
@@ -81,10 +82,15 @@ export async function resolveFallbackCategory(
 export function buildCategoryShortlist(
   categories: CategoryOption[],
   guess: CategoryOption,
+  preferredIds: string[] = [],
 ): EditableOption[] {
-  const rest = categories.filter((c) => c.id !== guess.id).slice(0, SHORTLIST_SIZE - 1);
-  const options = [guess, ...rest].map((c) => ({ id: c.id, label: c.name }));
-  return [...options, OTHER_OPTION];
+  const picked = [guess];
+  const add = (c: CategoryOption | undefined) => {
+    if (c && picked.length < SHORTLIST_SIZE && !picked.some((p) => p.id === c.id)) picked.push(c);
+  };
+  for (const id of preferredIds) add(categories.find((c) => c.id === id));
+  for (const c of categories) add(c);
+  return [...picked.map((c) => ({ id: c.id, label: c.name })), OTHER_OPTION];
 }
 
 /**
@@ -178,6 +184,27 @@ function historyCounterparty(input: Record<string, unknown>, note: string | unde
   return merchant || sender || note;
 }
 
+/** The counterparty's past categories and tags; empty when the message names no one. */
+async function lookupHistory(counterparty: string | undefined): Promise<CounterpartyHistory> {
+  return counterparty?.trim() ? getCounterpartyHistory(counterparty) : EMPTY_HISTORY;
+}
+
+/**
+ * The card's category (ADR-090): a hashtag's default category (a
+ * user-configured mapping), then what the user gave this counterparty before,
+ * then the model's own guess, then the first category. An explicit
+ * CounterpartyRule match never gets here: it short-circuits into auto-record.
+ */
+function pickCardCategory(
+  categories: CategoryOption[],
+  history: CounterpartyHistory,
+  modelGuess: CategoryOption | undefined,
+  categoryOverrideId: string | undefined,
+): CategoryOption {
+  const byId = (id: string | undefined) => (id ? categories.find((c) => c.id === id) : undefined);
+  return byId(categoryOverrideId) ?? byId(history.categoryIds[0]) ?? modelGuess ?? categories[0];
+}
+
 type NormalCardArgs = {
   input: Record<string, unknown>;
   amount: number;
@@ -197,7 +224,7 @@ type NormalCardArgs = {
  * additional branching of its own beyond the category guess/blocking check.
  */
 async function buildNormalTransactionCard(args: NormalCardArgs): Promise<ResolvedProposal> {
-  const { input, amount, date, wallet, note, hadCounterpartyMatch, tagNames, categoryOverrideId } = args;
+  const { input, amount, date, wallet, note, hadCounterpartyMatch, categoryOverrideId } = args;
   const appCategoryName = input.appCategoryName as string | undefined;
 
   const categories = await getCategories();
@@ -208,15 +235,11 @@ async function buildNormalTransactionCard(args: NormalCardArgs): Promise<Resolve
       input,
     );
   }
-  // A matched tag's default category takes priority over the model's own
-  // free-text guess (a real, user-configured mapping beats an LLM guess) —
-  // but never over an explicit CounterpartyRule match, which short-circuits
-  // into auto-record before this function is ever called. A guess that names
-  // no real category falls back to the counterparty's history.
-  const guess =
-    (categoryOverrideId && categories.find((c) => c.id === categoryOverrideId)) ||
-    findCategoryByName(categories, appCategoryName) ||
-    (await resolveFallbackCategory(categories, historyCounterparty(input, note)));
+  const history = await lookupHistory(historyCounterparty(input, note));
+  const modelGuess = findCategoryByName(categories, appCategoryName);
+  const guess = pickCardCategory(categories, history, modelGuess, categoryOverrideId);
+  // No hashtag in the message: the tags this counterparty usually carries.
+  const tagNames = args.tagNames.length > 0 ? args.tagNames : history.tagNames;
 
   const params: Record<string, unknown> = {
     amount,
@@ -246,7 +269,8 @@ async function buildNormalTransactionCard(args: NormalCardArgs): Promise<Resolve
     ...(tagNames.length > 0 ? [{ label: "Tags", value: tagNames.map((t) => `#${t}`).join(" ") }] : []),
   ];
 
-  const editable: EditableOption[] = buildCategoryShortlist(categories, guess);
+  const preferredIds = [...history.categoryIds, ...(modelGuess ? [modelGuess.id] : [])];
+  const editable: EditableOption[] = buildCategoryShortlist(categories, guess, preferredIds);
 
   return buildResolvedProposal(params, title, fields, [
     {

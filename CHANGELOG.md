@@ -8,6 +8,12 @@ Going forward, add a dated entry here as part of any `/commit` that ships a
 user-facing change (new feature, fix, redesign) — skip pure internal
 refactors/chores unless they're worth remembering.
 
+## 2026-12-21
+
+- **Advisor:** a merchant behind a payment processor ("DLO UBER*RIDES") matches its rule, so the Nu Uber notification records itself again (ADR-090).
+- **Advisor:** with no rule, the card takes the category you gave that merchant before, ahead of the model's guess; those categories head the shortlist and the merchant's usual tag (e.g. `#uber`) comes along.
+- **Advisor:** naming a category in chat for a card already up (after "Other…") changes that card instead of drafting a second one that could also be approved.
+
 ## 2026-12-20
 
 - **Advisor:** a screenshot of one payment (transfer receipt, store receipt) is drafted like a bank message: one card, the receipt's date, the recipient checked against counterparty rules, the default wallet unless another shows, and a transfer to a person counts as a payment, not a loan.

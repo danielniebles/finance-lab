@@ -58,6 +58,7 @@ export const EVENT_PREFIX = "⟦event⟧";
 
 export type AgentEventName =
   | "proposal_created"
+  | "proposal_edited"
   | "proposal_approved"
   | "proposal_dismissed"
   | "auto_recorded"

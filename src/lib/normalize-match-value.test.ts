@@ -4,7 +4,10 @@ import {
   counterpartyMatchKey,
   looksLikeRealAccountNumber,
   normalizeMatchValue,
+  stripProcessorPrefix,
 } from "./normalize-match-value";
+
+const UBER_STAR = "UBER*RIDES";
 
 describe("normalizeMatchValue", () => {
   describe("ACCOUNT — digits only", () => {
@@ -48,12 +51,35 @@ describe("normalizeMatchValue", () => {
 
 describe("counterpartyMatchKey", () => {
   it("gives the same key to every spelling of a merchant", () => {
-    const keys = ["UBER RIDES", "UBER*RIDES", "UBERRIDES", " uber-rides "].map(counterpartyMatchKey);
+    const keys = ["UBER RIDES", UBER_STAR, "UBERRIDES", " uber-rides "].map(counterpartyMatchKey);
     expect(new Set(keys)).toEqual(new Set(["UBERRIDES"]));
   });
 
   it("drops accents", () => {
     expect(counterpartyMatchKey("Juan Pérez")).toBe("JUANPEREZ");
+  });
+});
+
+describe("stripProcessorPrefix", () => {
+  it("drops a payment processor's name before the merchant", () => {
+    expect(stripProcessorPrefix("DLO UBER*RIDES")).toBe(UBER_STAR);
+    expect(stripProcessorPrefix("DL*UBER RIDES")).toBe("UBER RIDES");
+    expect(stripProcessorPrefix("dLocal *Spotify")).toBe("Spotify");
+    expect(stripProcessorPrefix("PAYPAL *NETFLIX")).toBe("NETFLIX");
+  });
+
+  it("keeps a merchant whose name only starts with those letters", () => {
+    expect(stripProcessorPrefix("DLUX STORE")).toBe("DLUX STORE");
+    expect(stripProcessorPrefix("PAYUNI")).toBe("PAYUNI");
+    expect(stripProcessorPrefix(UBER_STAR)).toBe(UBER_STAR);
+  });
+
+  it("keeps a bare processor name with nothing after it", () => {
+    expect(stripProcessorPrefix("DLO ")).toBe("DLO ");
+  });
+
+  it("gives the processor-prefixed spelling the same match key", () => {
+    expect(counterpartyMatchKey("DLO UBER*RIDES")).toBe(counterpartyMatchKey(UBER_STAR));
   });
 });
 

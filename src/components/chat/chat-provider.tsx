@@ -149,12 +149,27 @@ async function consumeChatStream(body: ReadableStream<Uint8Array>, callbacks: St
   }
 }
 
-/** Adds a live card, unless the history load already brought it (ADR-086). */
+/**
+ * Adds a live card. A card already on screen (the history load brought it,
+ * ADR-086, or set_card_category changed it, ADR-090) is updated in place
+ * instead, keeping its answer and its spot in the chat.
+ */
 function addProposal(items: ChatItem[], proposal: ProposalEvent): ChatItem[] {
-  const isShown = items.some(
-    (item) => "type" in item && item.proposalId != null && item.proposalId === proposal.proposalId,
+  const isSame = (item: ChatItem) =>
+    "type" in item && item.proposalId != null && item.proposalId === proposal.proposalId;
+  if (!items.some(isSame)) return [...items, proposal];
+  return items.map((item) =>
+    isSame(item)
+      ? {
+          ...(item as ProposalEvent),
+          params: proposal.params,
+          label: proposal.label,
+          fields: proposal.fields,
+          editable: proposal.editable,
+          batch: proposal.batch,
+        }
+      : item,
   );
-  return isShown ? items : [...items, proposal];
 }
 
 export function useChat() {

@@ -85,3 +85,12 @@ describe("buildSystemPrompt — single-payment receipt screenshots", () => {
     expect(prompt).toContain("A transfer to a person is a payment (a service, a purchase), never a loan");
   });
 });
+
+describe("buildSystemPrompt — category named for a card already up (ADR-090)", () => {
+  const prompt = buildSystemPrompt({ now: new Date("2026-12-21") });
+
+  it("changes the card in place instead of drafting a second one", () => {
+    expect(prompt).toContain("call set_card_category: the same card changes in place");
+    expect(prompt).toContain("Never draft a second propose_add_transaction for that purchase");
+  });
+});

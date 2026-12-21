@@ -33,7 +33,8 @@ import type { AgentTurnResult, AutoRecordedNotice, ProposalDescriptor } from "@/
 // agent turn through the identical logic, without duplicating it.
 export async function saveAssistantTurn(
   text: string | undefined,
-  proposals: Pick<ProposalDescriptor, "id" | "action" | "title">[],
+  proposals: (Pick<ProposalDescriptor, "id" | "action" | "title"> &
+    Partial<Pick<ProposalDescriptor, "updated" | "params">>)[],
   channel: "web" | "telegram" | "shortcut",
   autoRecorded: AutoRecordedNotice[] = [],
 ): Promise<void> {
@@ -42,6 +43,10 @@ export async function saveAssistantTurn(
   }
 
   for (const proposal of proposals) {
+    if (proposal.updated) {
+      await logEvent("proposal_edited", { id: proposal.id, appCategoryId: proposal.params?.appCategoryId as string }, channel);
+      continue;
+    }
     await logEvent(
       "proposal_created",
       { id: proposal.id, action: proposal.action, title: proposal.title },
