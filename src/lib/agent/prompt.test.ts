@@ -70,3 +70,18 @@ describe("buildSystemPrompt — purchases paid from a vault (ADR-085)", () => {
     expect(prompt).toContain("counts it twice");
   });
 });
+
+describe("buildSystemPrompt — single-payment receipt screenshots", () => {
+  const prompt = buildSystemPrompt({ now: new Date("2026-12-20") });
+
+  it("treats a one-payment receipt like a bank notification", () => {
+    expect(prompt).toContain("is a bank notification in image form and follows the rule above exactly");
+    expect(prompt).toContain("Take the date printed on it");
+  });
+
+  it("routes by counterparty, keeps the default wallet, and never assumes a loan", () => {
+    expect(prompt).toContain("many are named after people");
+    expect(prompt).toContain("omit it and the default spending wallet applies");
+    expect(prompt).toContain("A transfer to a person is a payment (a service, a purchase), never a loan");
+  });
+});

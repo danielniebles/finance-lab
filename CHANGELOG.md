@@ -8,6 +8,10 @@ Going forward, add a dated entry here as part of any `/commit` that ships a
 user-facing change (new feature, fix, redesign) — skip pure internal
 refactors/chores unless they're worth remembering.
 
+## 2026-12-20
+
+- **Advisor:** a screenshot of one payment (transfer receipt, store receipt) is drafted like a bank message: one card, the receipt's date, the recipient checked against counterparty rules, the default wallet unless another shows, and a transfer to a person counts as a payment, not a loan.
+
 ## 2026-12-19
 - Advisor on phones: no zoom when typing, and the conversation takes the space of the bottom menu while the keyboard is up
 - Advisor: answered cards stay in the chat with their outcome (approved, dismissed, undone, expired)
