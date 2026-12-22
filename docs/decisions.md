@@ -1,6 +1,6 @@
 # Decisions
 
-> Last updated: 2026-12-10
+> Last updated: 2026-12-22
 
 ## ADR-001 — Next.js 15 App Router with async Server Components
 
@@ -916,3 +916,15 @@ Two supporting changes. `tool_choice: {type:"any"}` on the **first** model call 
 - **A category typed for a card already up** (after "Other…", or "that one is Going Out") goes through the `set_card_category` tool. It changes the newest pending transaction card (or the one named by id) in place, adding the category to its shortlist if missing, and logs `proposal_edited`. The web chat updates the card where it is; Telegram sends it again, and both messages answer the same card.
 
 **Why:** A Nu notification for "DLO UBER*RIDES" (2026-12-21) matched none of three Uber rules and came out as Car, the model's guess, though every past Uber ride was Going Out with `#uber`; Going Out wasn't even on the shortlist. Typing the category after "Other…" drafted a second card while the first stayed pending, so approving both would have recorded the purchase twice.
+
+## ADR-091 — MoneyLover history loaded once, by script, without moving balances
+
+**Decision:** `scripts/import-moneylover-history.mjs` loads the full Debit Card and Savings exports (2022 to July 2026). It is a one-off beside the retired import (ADR-054), which files a whole export under one month and replaces that month's batch.
+- **Balances don't move.** Rows are stored at UTC noon and must predate their wallet's `openingDate` (ADR-037). The script compares every wallet's balance inside the transaction, with the app's own rule, and rolls back if one changes.
+- **Moves aren't spending.** Rows MoneyLover marks "Exclude from report" and transfers between own wallets get `isTransfer`; money lent to family goes to "Loans", also `isTransfer`. No `Loan` is created or linked: the loans in the app are the source of truth.
+- **Categories:** Debit keeps its MoneyLover mapping, except card payments filed as Bills & Utilities, which go to Credit Cards. Savings has almost only "Withdrawal", so its category comes from the note.
+- **Duplicates:** rows already stored are skipped (same amount, same day or one apart). A Savings expense with a similar one in Debit is imported and reported: these are payments split across the two wallets, not repeats.
+- **Review:** `.scratch/moneylover/savings-review.csv` (git-ignored) lists every Savings row; edits there win over the rules.
+- Row ids are `mlh_` + a hash of the content, so a second run adds nothing and the import can be deleted by prefix.
+
+**Why:** Yearly costs, what happens to each prima, and where savings went need more than the months the app had.
