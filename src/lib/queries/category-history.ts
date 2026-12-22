@@ -12,7 +12,9 @@ const HISTORY_LIMIT = 200;
 /**
  * The categories and usual tags the user gave past transactions with this
  * counterparty (merchant, sender or note text). Transfers are left out: they
- * carry no spending category.
+ * carry no spending category. So are MoneyLover rows: the history import
+ * (ADR-091) sorted those by rule, not by the user, and a row the user edits
+ * becomes MANUAL (ADR-035).
  */
 export async function getCounterpartyHistory(counterparty: string): Promise<CounterpartyHistory> {
   const token = historySearchToken(counterparty);
@@ -22,6 +24,7 @@ export async function getCounterpartyHistory(counterparty: string): Promise<Coun
     where: {
       note: { contains: token, mode: "insensitive" },
       appCategoryId: { not: null },
+      source: "MANUAL",
       isTransfer: false,
     },
     orderBy: { date: "desc" },

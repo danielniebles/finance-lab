@@ -925,6 +925,7 @@ Two supporting changes. `tool_choice: {type:"any"}` on the **first** model call 
 - **Categories:** Debit keeps its MoneyLover mapping, except card payments filed as Bills & Utilities, which go to Credit Cards. Savings has almost only "Withdrawal", so its category comes from the note.
 - **Duplicates:** rows already stored are skipped (same amount, same day or one apart). A Savings expense with a similar one in Debit is imported and reported: these are payments split across the two wallets, not repeats.
 - **Review:** `.scratch/moneylover/savings-review.csv` (git-ignored) lists every Savings row; edits there win over the rules.
+- **The Advisor doesn't learn from it:** counterparty history (ADR-090) reads MANUAL rows only, since these categories came from rules, not from the user.
 - Row ids are `mlh_` + a hash of the content, so a second run adds nothing and the import can be deleted by prefix.
 
 **Why:** Yearly costs, what happens to each prima, and where savings went need more than the months the app had.
