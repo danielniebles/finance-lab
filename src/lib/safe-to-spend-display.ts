@@ -237,6 +237,11 @@ export function namesSummary(names: string[], max = 3): string {
 
 const MONTHS_SHORT = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
+/** What this period's plan sets aside to save: income minus budget (ADR-083). 0 without a budget. */
+export function plannedSaving(savings: { income: number; budget: number } | null | undefined): number {
+  return savings ? savings.income - savings.budget : 0;
+}
+
 /** "Dec 21" — the date's UTC calendar day, as stored dates and period bounds are built (ADR-081). */
 export function shortDayLabel(d: Date): string {
   return `${MONTHS_SHORT[d.getUTCMonth()]} ${d.getUTCDate()}`;

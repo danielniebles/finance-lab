@@ -114,6 +114,8 @@ export function toneForRecurringStatus(status: RecurringExpenseRow["status"]): T
   switch (status) {
     case "Funded":
       return "positive";
+    case "Planned":
+      return "neutral";
     case "Underfunded":
     case "DueSoon":
       return "caution";
@@ -169,6 +171,11 @@ export function toneForBillDifference(difference: number): Tone {
 }
 
 /** Safe to spend (ADR-067): below zero is danger, under the usual daily pace is caution. */
+/** Costs due before the next prima: whether the rest still fits in the months left (ADR-093). */
+export function toneForCostPace(onTrack: boolean): { tone: Tone; label: string } {
+  return onTrack ? { tone: "positive", label: "On track" } : { tone: "caution", label: "At risk" };
+}
+
 export function toneForSafeToSpend(state: "short" | "tight" | "comfortable" | "income-late"): { tone: Tone; label: string } {
   if (state === "income-late") return { tone: "caution", label: "Income late" };
   if (state === "short") return { tone: "danger", label: "Short" };

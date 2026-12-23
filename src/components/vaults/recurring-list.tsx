@@ -10,7 +10,7 @@ import { cn } from "@/lib/utils";
 import { RecurringExpenseForm, type RecurringFormContext } from "./recurring-expense-form";
 import { RecurringPayDialog } from "./recurring-pay-dialog";
 import { RecurringDetailDialog } from "./recurring-detail-dialog";
-import { CoverageCell, statusLabel } from "./recurring-coverage";
+import { CoverageCell, SetAside, statusLabel } from "./recurring-coverage";
 import type { RecurringExpenseRow } from "@/lib/queries/recurring";
 import type { VaultWithMetrics } from "@/lib/queries/vaults";
 
@@ -84,8 +84,7 @@ function RecurringRow({ item, onOpen }: { item: RecurringExpenseRow; onOpen: () 
           <CoverageCell item={item} />
         </span>
         <span className="text-right max-lg:col-start-2 max-lg:text-left">
-          <Money value={item.setAsideThisMonth} />
-          <span className="text-xs text-muted-foreground">/mo</span>
+          <SetAside item={item} />
         </span>
         <ChevronRightIcon className="size-4 text-muted-foreground max-lg:hidden" aria-hidden="true" />
       </button>

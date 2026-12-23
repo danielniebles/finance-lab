@@ -929,3 +929,48 @@ Two supporting changes. `tool_choice: {type:"any"}` on the **first** model call 
 - Row ids are `mlh_` + a hash of the content, so a second run adds nothing and the import can be deleted by prefix.
 
 **Why:** Yearly costs, what happens to each prima, and where savings went need more than the months the app had.
+
+## ADR-092 — Home shows what needs you; yearly costs get planned; a split can pay
+
+*Yearly costs and the salary split: replaced by ADR-093.*
+
+**Decision:** Home keeps Available balance and Safe to spend, and below them only things to act on. Each one leaves the page once it's done and comes back when it needs the user again.
+- **Off Home:** month snapshot (savings rate, variable burn, fixed %), wallets strip, vaults, obligations, spending and insights. The readings stay in Expenses, Trends, Vaults, Installments and Loans.
+- **Payment lines:** an `IncomeAllocationRule` can be a payment (`name`, `appCategoryId`, fixed `amount`, `percent` 0) beside its vault and wallet lines. Approving records it as an expense from the landing wallet; `IncomeAllocation.transactionId` ties it to the receipt, so "Undo split" deletes it, and deleting the expense removes the tie. Percent lines follow what landed; payments keep their amount. The split can't move more than the income.
+- **Yearly costs** (`lib/yearly-costs.ts`): expenses with the same note (accents, plurals and numbers ignored) whose gaps are all about 12 months, or about 6 with at least three times. A skipped year still counts, 18 months without it means it stopped, and the amount is the last year's average. Read from 48 months, 150,000 or more. A cost seen once is never called yearly. Essentials bought in 10 or more of the last 12 months (Supermarket, Pets) are left out: a note that shows up twice a year there is everyday shopping. Car is an Essential paid now and then, so its tax stays.
+- **Where each is paid from:** a vault (the envelope vault already holding its category, else "Yearly costs"), each prima (a payment line, the default when its name says "prima"), or not planned (kept in `PeriodicPurchaseDismissal` under `yearly:`). Budgets aren't changed. A cost sent to a vault asks for money from the next financial month (`RecurringExpense.startsOn`): planning it late in a month would otherwise turn Safe to spend negative that same day.
+- **Salary split:** a salary with no split gets a suggestion: what each envelope vault costs per month less what other splits already send it, then 5% into the first open-ended vault. "No split" stops it (`salary-split:`). Saved from Home, it applies from the next salary: ones already landed are recorded as received with nothing moved.
+- **To do:** unpaid installments and bills; recurring costs due within 14 days (Pay when covered, Fund when short); vaults behind this month, unless a split still to land this month funds them; and the essential whose median month is over 10% above its budget.
+
+**Why:** The percentages on Home led to no action. What does change the month is planning costs that come once a year and setting money aside when the salary lands. Mom's prima is paid straight from each prima, so an envelope for it would only add a step.
+
+## ADR-093 — Costs that come back are covered by date, with whatever is spare
+
+**Replaces** the monthly percentage for yearly costs, the suggested salary split and the Home yearly card of ADR-092, and the Periodic purchases card of ADR-084. Detection stays as those describe it.
+
+**Decision:** One rule for spare money, wherever it comes from (what a month leaves, a prima, a bonus): first what's due before the next prima, soonest first; the rest is savings. The salary is for the month.
+- **By date:** half-yearly and yearly costs ask for no monthly amount and change no budget. A vault's unassigned money covers its costs by date (`lib/vault-allocation.ts` `byDate`). Missing a month is fine: Home warns ("At risk") only when what's missing by some date no longer fits in the month ends left, at what a usual month leaves (median income minus budgets).
+- **Out of each salary:** purchases every 1 to 4 months can't wait for a prima. Planning one sets `RecurringExpense.inBudget`: it keeps its monthly part and raises its category's budget by it; editing, unplanning or deleting it, or archiving its vault, takes that back.
+- **Left over this month** (`lib/leftover.ts`): in the last 7 days, what the spending wallet holds, less what's still to pay, less a reserve. The reserve is read from the data, not fixed: what those same closing days cost in the last 6 periods, second-highest. Rounded down to 50,000. The user can change every amount, the reserve too.
+- **An extra landing** (`lib/landing-plan.ts`; any income that isn't SALARY): payments first, then known costs until the next prima, then its vault and wallet lines, then savings (a transfer when it landed elsewhere). Its lines to recurring vaults no longer apply: the date does that. A line to a goal vault stops at what the goal lacks.
+- **Paid from each prima** is offered only to half-yearly costs. A yearly one found as a payment line is flagged, since each prima would pay it.
+- **One place to plan:** Blocks › Costs that come back (To plan, Planned, Not planned). Home's review opens the same rows with the same save. Every save and move has Undo.
+- **Safe to spend:** money set aside from a spending wallet for a cost by date counts as this period's saving. Without it, moving the leftover would show as overspending.
+- **Archiving a vault** takes its costs out of the plan and the recurring list (`active = false`); they wait in To plan with no vault chosen, unless another one already holds their category. Planning one again moves the money saved for it. "Put back" does the same when the cost's vault is archived.
+- **A budget kept on purpose** is remembered as `budget:<category>:<amount>` in `PeriodicPurchaseDismissal`: asked again only if the budget changes.
+
+**Why:** The big costs of the year are already paid with the primas. Asking for a share of every salary on top left nothing to save on paper and got skipped in practice. By date, 300,000 left in December goes to the birthday six days away instead of being spread over eleven envelopes. Unplanned is for emergencies, so nothing feeds it by default.
+
+## ADR-094 — A vault is archived empty; giving money back is a refund, not income
+
+**Decision:** A vault with a balance can't be archived until its money has somewhere to go: a wallet, or another vault. Undo brings back the vault, its money and its costs.
+
+- **Where the money came from** (`lib/vault-money.ts`): withdrawals use up the oldest deposits, so the balance is made of the latest ones. Each part is `spent` (left a wallet as an expense, ADR-045), `earmarked` (taken off a wallet's balance with no expense) or `unsourced` (only written down).
+- **Back to a wallet:** a `spent` part becomes a positive transaction linked to its vault entry, in the category it was set aside under. An `earmarked` part only goes back on the wallet's balance. An `unsourced` part leaves the vault and changes no wallet: giving it to one would invent money.
+- **A refund lowers spending and is never income** (`lib/refunds.ts`: `incomeOf`, `spendOf`), in the analysis, Trends, Pace, ledger totals and Safe to spend. It counts in the month it happens. A category's own figure stops at 0 when the refund is larger; the month's total takes all of it.
+- **To another vault:** a withdrawal and a deposit per source wallet, both naming it, so no balance changes and the money keeps its origin. Moving a planned cost between vaults does the same. The moved money counts as `earmarked`: if it's later given back, the wallet gets it but no category is lowered.
+- **An archived vault gets nothing:** income splits skip its line, which stays in the landing wallet.
+- **Deleting a refund** in the ledger puts the money back in its vault and brings the vault back.
+- **The Advisor** has to ask where the money goes before it proposes archiving.
+
+**Why:** The balance of an archived vault stayed in it with no way to see it or take it out, and Loans' net worth dropped by that much. As income, a refund would have raised the savings rate with money that was already the user's.

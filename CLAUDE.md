@@ -46,7 +46,7 @@ src/
 │   ├── globals.css               # Theme tokens: :root/.light, .dark, .signal, .dark.signal, .native, .dark.native
 │   ├── themes/native.css         # Native family: data-slot redraws a token can't express (switch, solid tile, large title, sheet); ADR-078
 │   └── (app)/                    # Sidebar shell
-│       ├── overview/             # Home: balance, Safe to spend, month snapshot, wallets, vaults, obligations, insights
+│       ├── overview/             # Home: balance, Safe to spend, what's left over this month, to-dos, known costs, coming up (ADR-092, ADR-093)
 │       ├── expenses/             # Ledger + Analysis views (?view=ledger|analysis)
 │       ├── installments/         # Credit-card installments
 │       ├── loans/                # Savings & Loans: net worth, accounts, debtors
@@ -116,8 +116,8 @@ Read `DESIGN.md` before building UI; §7 maps it to code. `/settings/design-syst
 - `InstallmentPayment` — records each paid slot; remaining is 0 once every slot is paid (ADR-065)
 
 **Module 2b — Vaults + Income**
-- `Vault`, `VaultEntry`, `RecurringExpense` (`vaultPriority` = priority order), `Vault.fundingCategoryId`, `VaultEarmark` — each entry's part per expense envelope; unassigned money covers in priority order (ADR-072)
-- `IncomeSchedule` (occurrences derived, never stored), `IncomeAllocationRule` (vault/wallet + %), `IncomeReceipt` (RECEIVED/SKIPPED), `IncomeAllocation` (ADR-069). Split vault moves are categorized expenses, not transfers (ADR-070)
+- `Vault`, `VaultEntry`, `RecurringExpense` (`vaultPriority` = priority order), `Vault.fundingCategoryId`, `VaultEarmark` — each entry's part per expense envelope; unassigned money covers in priority order (ADR-072). A vault is archived empty; money given back is a refund: use `incomeOf`/`spendOf` (`lib/refunds.ts`), never the sign alone (ADR-094)
+- `IncomeSchedule` (occurrences derived, never stored), `IncomeAllocationRule` (vault/wallet + %, or a payment: name + category + fixed amount, ADR-092), `IncomeReceipt` (RECEIVED/SKIPPED), `IncomeAllocation` (ADR-069). Split vault moves are categorized expenses, not transfers (ADR-070)
 - `Wallet.isSpending` — base of Safe to spend on Home (ADR-067/068); `InstallmentSuggestionDismissal`
 
 **Module 3 — Loans**

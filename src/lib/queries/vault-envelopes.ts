@@ -34,6 +34,8 @@ type ExpenseWithEarmarks = {
   estimatedAmount: number;
   nextDueDate: Date;
   vaultPriority: number | null;
+  startsOn: Date | null;
+  inBudget: boolean;
   appCategoryId: string | null;
   earmarks: { amount: number; vaultEntry: { vaultId: string; date: Date } }[];
 };
@@ -48,6 +50,8 @@ export function toEnvelopeItems(vaultId: string, expenses: ExpenseWithEarmarks[]
       estimatedAmount: r.estimatedAmount,
       nextDueDate: r.nextDueDate,
       vaultPriority: r.vaultPriority,
+      startsOn: r.startsOn,
+      byDate: !r.inBudget,
       appCategoryId: r.appCategoryId,
       ...envelopeTotals(
         here.map((e) => ({ amount: e.amount, date: e.vaultEntry.date })),
@@ -63,6 +67,7 @@ export async function loadVaultEnvelopes(client: Client, vaultId: string, period
     where: { id: vaultId },
     select: {
       name: true,
+      archivedAt: true,
       fundingCategoryId: true,
       entries: { select: { amount: true } },
       recurringExpenses: EXPENSES_WITH_EARMARKS,

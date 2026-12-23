@@ -4,7 +4,10 @@ import type { AccountWithWallets } from "@/lib/queries/wallets";
 import { toneForLiquidity } from "@/lib/status";
 import { cn } from "@/lib/utils";
 import { Panel } from "./panel";
-import { walletHref } from "./wallets-strip";
+
+export function walletHref(walletId: string): string {
+  return `/expenses?view=ledger&walletId=${encodeURIComponent(walletId)}`;
+}
 
 // Kept as an export for existing callers/tests; the rule lives in lib/status.
 export const liquidityTone = toneForLiquidity;

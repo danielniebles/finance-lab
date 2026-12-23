@@ -45,6 +45,7 @@ import {
   deleteCounterpartyRule,
 } from "@/lib/actions/counterparty-rules";
 import { db } from "@/lib/db";
+import type { ArchiveMoney } from "@/lib/vault-money";
 import { revalidatePath } from "next/cache";
 import { TransactionSource } from "@/generated/prisma";
 import { listPayingWallets } from "@/lib/resolve-wallet";
@@ -147,7 +148,8 @@ async function executeVaultWithdrawal(
 async function executeArchiveVault(
   params: Record<string, unknown>,
 ): Promise<void> {
-  await archiveVault(params.vaultId as string);
+  const res = await archiveVault(params.vaultId as string, params.money as ArchiveMoney | undefined);
+  if (res.error) throw new Error(res.error);
 }
 
 // ─── Recurring actions ────────────────────────────────────────────────────────

@@ -27,21 +27,26 @@ import { localISODate } from "@/lib/form-format";
 import { dateInputValue } from "@/lib/format";
 import {
   KIND_LABELS,
+  movedPercent,
   percentToCover,
   rulesError,
-  rulesTotal,
   splitAmounts,
   splitHorizon,
   todayValue,
   vaultNeed,
   type IncomeKindValue,
 } from "@/lib/income-display";
-import type { IncomePlan, IncomeScheduleRow } from "@/lib/queries/income";
+import type { IncomePlan, IncomeRuleRow, IncomeScheduleRow } from "@/lib/queries/income";
 import { TONE_CLASSES } from "@/lib/status";
 import { cn } from "@/lib/utils";
 import { seriesClass } from "./split-view";
 
-type RuleState = { key: number; target: string | null; percent: string };
+type PaymentState = { name: string; amount: string; categoryId: string | null };
+
+/** A vault or wallet share, or a payment (then target and percent are unused). */
+type RuleState = { key: number; target: string | null; percent: string; payment: PaymentState | null };
+
+type SchedulePlan = Pick<IncomePlan, "targets" | "wallets" | "categories">;
 
 type FormState = {
   name: string;
@@ -65,6 +70,14 @@ const KINDS = (Object.keys(KIND_LABELS) as IncomeKindValue[]).map((k) => ({ valu
 
 let ruleKey = 0;
 
+function ruleState(r: IncomeRuleRow): RuleState {
+  if (r.kind === "payment") {
+    const payment = { name: r.targetName, amount: String(Math.round(r.amount ?? 0)), categoryId: r.categoryId };
+    return { key: ++ruleKey, target: null, percent: "", payment };
+  }
+  return { key: ++ruleKey, target: r.vaultId ? `vault:${r.vaultId}` : `wallet:${r.walletId}`, percent: String(r.percent), payment: null };
+}
+
 function initialState(s: IncomeScheduleRow | undefined): FormState {
   if (!s) return { name: "", kind: "PRIMA", amount: "", firstDate: localISODate(new Date()), cadence: "6", walletId: null, rules: [] };
   return {
@@ -74,11 +87,7 @@ function initialState(s: IncomeScheduleRow | undefined): FormState {
     firstDate: dateInputValue(s.firstDate),
     cadence: String(s.cadenceMonths ?? 0),
     walletId: s.walletId,
-    rules: s.rules.map((r) => ({
-      key: ++ruleKey,
-      target: r.vaultId ? `vault:${r.vaultId}` : `wallet:${r.walletId}`,
-      percent: String(r.percent),
-    })),
+    rules: s.rules.map(ruleState),
   };
 }
 
@@ -90,7 +99,11 @@ function toInput(f: FormState): IncomeScheduleInput {
     firstDate: f.firstDate,
     cadenceMonths: Number(f.cadence) || null,
     walletId: f.walletId ?? "",
-    rules: f.rules.map((r) => ({ target: r.target, percent: Number(r.percent || 0) })),
+    rules: f.rules.map((r) => ({
+      target: r.target,
+      percent: Number(r.percent || 0),
+      payment: r.payment && { ...r.payment, amount: Number(r.payment.amount || 0) },
+    })),
   };
 }
 
@@ -180,6 +193,61 @@ function RuleRow({
   );
 }
 
+/** A payment made from the income when it lands (ADR-092): name, category, fixed amount. */
+function PaymentRow({
+  payment,
+  index,
+  categories,
+  onChange,
+  onRemove,
+}: {
+  payment: PaymentState;
+  index: number;
+  categories: IncomePlan["categories"];
+  onChange: (p: PaymentState) => void;
+  onRemove: () => void;
+}) {
+  return (
+    <div className="grid grid-cols-[0.625rem_minmax(0,1fr)_2.75rem] items-start gap-2 border-t border-border/60 py-2 first:border-t-0">
+      <span aria-hidden className={cn("mt-3.75 size-2.5 rounded-sm", seriesClass(index))} />
+      <div className="grid min-w-0 gap-2 sm:grid-cols-2">
+        <Input
+          aria-label={`Payment name for line ${index + 1}`}
+          value={payment.name}
+          onChange={(e) => onChange({ ...payment, name: e.target.value })}
+          placeholder="What you pay"
+          className="h-10 sm:col-span-2"
+        />
+        <OptionSelect
+          value={payment.categoryId}
+          onChange={(categoryId) => onChange({ ...payment, categoryId })}
+          options={categories.map((c) => ({ value: c.id, label: c.name }))}
+          placeholder="Category"
+          ariaLabel={`Payment category for line ${index + 1}`}
+        />
+        <MoneyInput
+          aria-label={`Payment amount for line ${index + 1}`}
+          value={payment.amount}
+          onValueChange={(amount) => onChange({ ...payment, amount })}
+          placeholder="0"
+        />
+      </div>
+      <Button type="button" variant="ghost" size="icon" className="-my-0.5 size-11" aria-label={`Remove line ${index + 1}`} onClick={onRemove}>
+        <CloseIcon aria-hidden />
+      </Button>
+    </div>
+  );
+}
+
+function AddLine({ label, onClick }: { label: string; onClick: () => void }) {
+  return (
+    <Button type="button" variant="ghost" size="sm" className="min-h-11 gap-1 text-xs text-muted-foreground" onClick={onClick}>
+      <AddIcon className="size-3.5" aria-hidden />
+      {label}
+    </Button>
+  );
+}
+
 function SplitFields({
   form,
   setForm,
@@ -187,11 +255,11 @@ function SplitFields({
 }: {
   form: FormState;
   setForm: (f: FormState) => void;
-  plan: Pick<IncomePlan, "targets" | "wallets">;
+  plan: SchedulePlan;
 }) {
   const amount = Number(form.amount || 0);
-  const rules = form.rules.map((r) => ({ percent: Number(r.percent || 0) }));
-  const total = rulesTotal(rules);
+  const rules = form.rules.map((r) => ({ percent: Number(r.percent || 0), amount: r.payment && Number(r.payment.amount || 0) }));
+  const moved = movedPercent(amount, rules);
   const { free } = splitAmounts(amount, rules);
   const landing = plan.wallets.find((w) => w.id === form.walletId)?.label ?? "the wallet";
   const [today] = useState(() => todayValue(new Date()));
@@ -204,40 +272,52 @@ function SplitFields({
       leading: <ColorDot color={t.color} />,
       need: t.vault ? vaultNeed(t.vault, until) : null,
     }));
+  const add = (r: Omit<RuleState, "key">) => setForm({ ...form, rules: [...form.rules, { key: ++ruleKey, ...r }] });
+  const remove = (i: number) => setForm({ ...form, rules: form.rules.filter((_, j) => j !== i) });
   const update = (i: number, r: RuleState) => setForm({ ...form, rules: form.rules.map((x, j) => (j === i ? r : x)) });
   return (
     <div className="flex flex-col gap-2">
       <div className="flex items-baseline justify-between gap-3">
         <FieldGroupLabel>Split when it lands</FieldGroupLabel>
-        <span className={cn("font-mono text-xs tabular-nums", total > 100 ? TONE_CLASSES.danger.text : "text-muted-foreground")}>
-          {total}% of 100
+        <span className={cn("font-mono text-xs tabular-nums", moved > 100 ? TONE_CLASSES.danger.text : "text-muted-foreground")}>
+          {moved}% of 100
         </span>
       </div>
       <div className="flex flex-col">
-        {form.rules.map((r, i) => (
-          <RuleRow
-            key={r.key}
-            rule={r}
-            index={i}
-            amount={amount}
-            othersPercent={total - Number(r.percent || 0)}
-            options={options}
-            onChange={(next) => update(i, next)}
-            onRemove={() => setForm({ ...form, rules: form.rules.filter((_, j) => j !== i) })}
-          />
-        ))}
+        {form.rules.map((r, i) =>
+          r.payment ? (
+            <PaymentRow
+              key={r.key}
+              payment={r.payment}
+              index={i}
+              categories={plan.categories}
+              onChange={(payment) => update(i, { ...r, payment })}
+              onRemove={() => remove(i)}
+            />
+          ) : (
+            <RuleRow
+              key={r.key}
+              rule={r}
+              index={i}
+              amount={amount}
+              othersPercent={moved - Number(r.percent || 0)}
+              options={options}
+              onChange={(next) => update(i, next)}
+              onRemove={() => remove(i)}
+            />
+          ),
+        )}
       </div>
-      <Button
-        type="button"
-        variant="ghost"
-        size="sm"
-        className="min-h-11 gap-1 self-start text-xs text-muted-foreground"
-        onClick={() => setForm({ ...form, rules: [...form.rules, { key: ++ruleKey, target: null, percent: "" }] })}
-      >
-        <AddIcon className="size-3.5" aria-hidden />
-        Add vault or wallet
-      </Button>
-      <FormReadout label={`Free · stays in ${landing}`}>
+      <div className="flex flex-wrap gap-x-2">
+        <AddLine label="Add vault or wallet" onClick={() => add({ target: null, percent: "", payment: null })} />
+        <AddLine label="Add payment" onClick={() => add({ target: null, percent: "", payment: { name: "", amount: "", categoryId: null } })} />
+      </div>
+      <p className="text-xs leading-relaxed text-muted-foreground">
+        {form.kind === "SALARY"
+          ? "Costs that come back don't need a percentage: what's left each month covers them by date."
+          : "Costs due before the next prima are covered first, by date, and the rest goes to savings. Add only payments, goals or other wallets."}
+      </p>
+      <FormReadout label={form.kind === "SALARY" ? `Free · stays in ${landing}` : "For known costs and savings"}>
         <Money value={free} />
       </FormReadout>
     </div>
@@ -290,7 +370,7 @@ export function ScheduleDialog({
   open: boolean;
   onOpenChange: (open: boolean) => void;
   schedule?: IncomeScheduleRow;
-  plan: Pick<IncomePlan, "targets" | "wallets">;
+  plan: SchedulePlan;
 }) {
   const [form, setForm] = useState(() => initialState(schedule));
   const [error, setError] = useState<string | null>(null);
@@ -304,7 +384,7 @@ export function ScheduleDialog({
     }
   }
 
-  const ruleProblem = form.rules.length > 0 ? rulesError(toInput(form).rules) : null;
+  const ruleProblem = form.rules.length > 0 ? rulesError(toInput(form).rules, Number(form.amount || 0)) : null;
 
   function submit(e: React.FormEvent) {
     e.preventDefault();

@@ -58,7 +58,7 @@ const DIRECTION_OPTIONS = [
   { value: "withdraw" as const, label: "Withdraw" },
 ];
 
-function walletOptions(accounts: AccountWithWallets[]) {
+export function walletOptions(accounts: AccountWithWallets[]) {
   return accounts.flatMap((a) =>
     a.wallets.map((w) => ({
       value: w.id,

@@ -1,7 +1,6 @@
 import Link from "next/link";
 import { SafeToSpendIcon } from "@/lib/icons";
-import { PayBills } from "@/components/bills/pay-bills";
-import { INLINE_LINK_CLASSES, Money, StatusChip, TEXT_LINK_CLASSES, TextLinkArrow } from "@/components/ds";
+import { INLINE_LINK_CLASSES, Money, StatusChip } from "@/components/ds";
 import type { WalletOption } from "@/components/shared/wallet-select";
 import type { BillsForMonth } from "@/lib/queries/bills";
 import type { SafeToSpendResult } from "@/lib/queries/safe-to-spend";
@@ -284,21 +283,11 @@ function OptionalRows({ data }: { data: SafeToSpendResult }) {
   );
 }
 
-function Breakdown({
-  data,
-  baseLabel,
-  payBills,
-  inSheet = false,
-}: {
-  data: SafeToSpendResult;
-  baseLabel: string;
-  payBills: PayBillsData;
-  inSheet?: boolean;
-}) {
+function Breakdown({ data, baseLabel }: { data: SafeToSpendResult; baseLabel: string }) {
   const { tone } = toneForSafeToSpend(data.state);
   const others = data.notCounted.filter((n) => n.label !== DEBTORS);
   return (
-    <div className="flex min-w-0 flex-col text-sm">
+    <div className="mt-4 flex min-w-0 flex-col text-sm">
       <div className="grid grid-cols-[0.75rem_minmax(0,1fr)_auto] items-center gap-3 border-b border-border/60 pb-2.5">
         <span />
         <span className="font-medium">
@@ -329,16 +318,6 @@ function Breakdown({
       ))}
       <div className="flex flex-wrap items-center justify-between gap-x-2.5 pt-1.5">
         <InstallmentSuggestionLink context={data.suggestions} />
-        {!inSheet && (
-          <PayBills
-            data={payBills.bills}
-            walletOptions={payBills.walletOptions}
-            className={cn(TEXT_LINK_CLASSES, "ml-auto cursor-pointer py-3")}
-          >
-            Pay bills
-            <TextLinkArrow />
-          </PayBills>
-        )}
       </div>
     </div>
   );
@@ -386,8 +365,8 @@ export function SafeToSpendPanel({ data, payBills }: { data: SafeToSpendResult; 
   if (data.spendingWalletNames.length === 0) return <SetupPrompt />;
 
   return (
-    <Panel className="grid gap-x-10 gap-y-5 md:grid-cols-2">
-      <div className="flex min-w-0 flex-col gap-4">
+    <Panel>
+      <div className="flex h-full min-w-0 flex-col gap-4">
         <div className="flex items-center justify-between gap-3">
           <SafeToSpendTitle />
           <StatusChip tone={status.tone}>{status.label}</StatusChip>
@@ -405,9 +384,6 @@ export function SafeToSpendPanel({ data, payBills }: { data: SafeToSpendResult; 
             </span>
           )}
         </div>
-        <div className="max-md:hidden">
-          <Bar data={data} />
-        </div>
         <p className="text-sm leading-relaxed text-muted-foreground">
           <Projection data={data} />
         </p>
@@ -416,11 +392,9 @@ export function SafeToSpendPanel({ data, payBills }: { data: SafeToSpendResult; 
           period={`${shortDayLabel(appToday())} – ${shortDayLabel(data.periodEnd)}`}
           payBills={payBills}
         >
-          <Breakdown data={data} baseLabel={baseLabel} payBills={payBills} inSheet />
+          <Bar data={data} />
+          <Breakdown data={data} baseLabel={baseLabel} />
         </SafeToSpendSheet>
-      </div>
-      <div className="max-md:hidden">
-        <Breakdown data={data} baseLabel={baseLabel} payBills={payBills} />
       </div>
     </Panel>
   );

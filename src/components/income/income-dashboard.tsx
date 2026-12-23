@@ -7,14 +7,16 @@ import { HeaderAction, Money, PageHeader, SectionHeader, StatusChip } from "@/co
 import { skipIncome, stopIncome } from "@/lib/actions/income";
 import { localISODate } from "@/lib/form-format";
 import { dateInputValue, formatStoredDate } from "@/lib/format";
-import { cadenceLabel, canMarkReceived, comingInRows, freePercent, needsAction, occurrenceLabel, rulesTotal, splitAmounts, type IncomeOccurrence } from "@/lib/income-display";
+import { cadenceLabel, canMarkReceived, comingInRows, freePercent, movedPercent, needsAction, occurrenceLabel, splitAmounts, type IncomeOccurrence } from "@/lib/income-display";
+import { isExtra } from "@/lib/landing-plan";
+import type { LoadedCostPlan } from "@/lib/queries/cost-plan";
 import type { IncomeHistoryRow, IncomePlan, IncomeScheduleRow } from "@/lib/queries/income";
 import { TONE_CLASSES, toneForIncome } from "@/lib/status";
 import { cn } from "@/lib/utils";
 import { ApproveDialog } from "./approve-dialog";
 import { ExpectedDialog, HistoryDialog } from "./occurrence-dialog";
 import { ScheduleDialog } from "./schedule-dialog";
-import { SplitBar, SplitLegs } from "./split-view";
+import { IncomeBreakdown, landingFor } from "./landing-view";
 
 type DialogState =
   | { kind: "schedule"; schedule?: IncomeScheduleRow }
@@ -33,27 +35,32 @@ function occKey(o: IncomeOccurrence): string {
   return `${o.scheduleId}:${dateInputValue(o.dueOn)}`;
 }
 
-function LandedCard({ o, s, onReview }: { o: IncomeOccurrence; s: IncomeScheduleRow; onReview: () => void }) {
+/** Pesos an income's plan moves out of the wallet it landed in. */
+function movedOf(o: IncomeOccurrence, s: IncomeScheduleRow, amount: number, plan: LoadedCostPlan): number {
+  const free = isExtra(s.kind) ? landingFor(o, s.rules, amount, plan).rest : splitAmounts(amount, s.rules).free;
+  return amount - free;
+}
+
+function LandedCard({ o, s, plan, onReview }: { o: IncomeOccurrence; s: IncomeScheduleRow; plan: LoadedCostPlan; onReview: () => void }) {
   const landed = o.actual ?? o.expected;
-  const { amounts } = splitAmounts(landed, s.rules);
-  const moved = amounts.reduce((a, b) => a + b, 0);
+  const moved = movedOf(o, s, landed, plan);
   return (
     <section className={cn(CARD, "flex flex-col gap-3")} aria-label={`${s.name} landed`}>
       <div className="flex flex-wrap items-center gap-2">
         <StatusChip tone="positive">Landed {o.match ? day(o.match.date) : ""}</StatusChip>
         <span className="text-xs text-muted-foreground">Nothing moves until you approve</span>
       </div>
-      <h2 className="font-heading text-lg font-semibold">Split {s.name}</h2>
+      <h2 className="font-heading text-lg font-semibold">{isExtra(s.kind) ? `${s.name} landed` : `Split ${s.name}`}</h2>
       <p className="text-sm text-muted-foreground">
         <Money value={landed} className="text-foreground" /> in {s.walletName}, matched to {s.name} (~
         <Money value={s.amount} />
-        ). The split moves <Money value={moved} className="text-foreground" />.
+        ). The {isExtra(s.kind) ? "plan" : "split"} uses <Money value={moved} className="text-foreground" />.
       </p>
-      <SplitBar percents={s.rules.map((r) => r.percent)} />
+      <IncomeBreakdown occurrence={o} schedule={s} amount={landed} plan={plan} />
       <div className="flex flex-wrap gap-2 max-sm:[&>*]:h-11 max-sm:[&>*]:flex-1">
         <Button onClick={onReview}>
           <IncomeSplitIcon aria-hidden="true" />
-          Review split
+          Review and approve
         </Button>
       </div>
     </section>
@@ -110,8 +117,7 @@ function LateCard({ o, s, onReceived }: { o: IncomeOccurrence; s: IncomeSchedule
   );
 }
 
-function NextHero({ o, s, onEdit, onReceived }: { o: IncomeOccurrence; s: IncomeScheduleRow; onEdit: () => void; onReceived: () => void }) {
-  const total = rulesTotal(s.rules);
+function NextHero({ o, s, plan, onEdit, onReceived }: { o: IncomeOccurrence; s: IncomeScheduleRow; plan: LoadedCostPlan; onEdit: () => void; onReceived: () => void }) {
   return (
     <section className={cn(CARD, "surface-glow flex flex-col gap-5")} aria-label={`Next: ${s.name}`}>
       <div className="flex flex-wrap items-start justify-between gap-3">
@@ -136,17 +142,18 @@ function NextHero({ o, s, onEdit, onReceived }: { o: IncomeOccurrence; s: Income
           </Button>
         </div>
       </div>
-      {s.rules.length > 0 ? (
+      {isExtra(s.kind) || s.rules.length > 0 ? (
         <div className="flex flex-col gap-3">
           <div className="flex items-baseline justify-between gap-3">
-            <span className="font-heading text-xs font-semibold uppercase tracking-wider text-muted-foreground">Planned split</span>
-            <span className="text-xs text-muted-foreground">{total}% moves · {freePercent(s.rules)}% stays free</span>
+            <span className="font-heading text-xs font-semibold uppercase tracking-wider text-muted-foreground">{isExtra(s.kind) ? "When it lands" : "Planned split"}</span>
+            <span className="text-xs text-muted-foreground">
+              {isExtra(s.kind) ? "What's due next, then savings" : `${movedPercent(o.expected, s.rules)}% moves · ${freePercent(o.expected, s.rules)}% stays free`}
+            </span>
           </div>
-          <SplitBar percents={s.rules.map((r) => r.percent)} />
-          <SplitLegs rules={s.rules} amount={o.expected} walletName={s.walletName} />
+          <IncomeBreakdown occurrence={o} schedule={s} amount={o.expected} plan={plan} />
         </div>
       ) : (
-        <p className="text-sm text-muted-foreground">No split yet: it all stays in {s.walletName}. Edit it to send part to vaults or a wallet.</p>
+        <p className="text-sm text-muted-foreground">No split yet: it all stays in {s.walletName}. Edit it to send part to vaults or a wallet, or to pay something from it.</p>
       )}
     </section>
   );
@@ -162,7 +169,7 @@ function RowChevron() {
 }
 
 function OccurrenceRow({ o, s, onOpen }: { o: IncomeOccurrence; s: IncomeScheduleRow; onOpen: () => void }) {
-  const split = s.rules.length > 0 ? ` · split ${rulesTotal(s.rules)}%` : "";
+  const split = !isExtra(s.kind) && s.rules.length > 0 ? ` · split ${movedPercent(o.expected, s.rules)}%` : "";
   return (
     <li className={ROW_ITEM}>
       <button type="button" onClick={onOpen} className={ROW}>
@@ -251,6 +258,7 @@ function IncomeDialogs({
       <ExpectedDialog
         o={expected}
         s={expected ? byId.get(expected.scheduleId) : undefined}
+        costPlan={plan.costPlan}
         onClose={() => setDialog(null)}
         onReceived={() => expected && setDialog({ kind: "approve", occurrence: expected })}
         onEdit={() => expected && setDialog({ kind: "schedule", schedule: byId.get(expected.scheduleId) })}
@@ -258,7 +266,7 @@ function IncomeDialogs({
       {dialog?.kind === "history" && <HistoryDialog row={dialog.row} s={byId.get(dialog.row.scheduleId)} onClose={() => setDialog(null)} />}
       <ScheduleDialog open={dialog?.kind === "schedule"} onOpenChange={close} schedule={dialog?.kind === "schedule" ? dialog.schedule : undefined} plan={plan} />
       {dialog?.kind === "approve" && (
-        <ApproveDialog open onOpenChange={close} occurrence={dialog.occurrence} schedule={byId.get(dialog.occurrence.scheduleId) as IncomeScheduleRow} />
+        <ApproveDialog open onOpenChange={close} occurrence={dialog.occurrence} schedule={byId.get(dialog.occurrence.scheduleId) as IncomeScheduleRow} costPlan={plan.costPlan} />
       )}
     </>
   );
@@ -287,12 +295,13 @@ export function IncomeDashboard({ plan }: { plan: IncomePlan }) {
       {actions.map((o) => {
         const s = byId.get(o.scheduleId) as IncomeScheduleRow;
         const review = () => setDialog({ kind: "approve", occurrence: o });
-        return o.status === "late" ? <LateCard key={occKey(o)} o={o} s={s} onReceived={review} /> : <LandedCard key={occKey(o)} o={o} s={s} onReview={review} />;
+        return o.status === "late" ? <LateCard key={occKey(o)} o={o} s={s} onReceived={review} /> : <LandedCard key={occKey(o)} o={o} s={s} plan={plan.costPlan} onReview={review} />;
       })}
       {hero && (
         <NextHero
           o={hero}
           s={byId.get(hero.scheduleId) as IncomeScheduleRow}
+          plan={plan.costPlan}
           onEdit={() => setDialog({ kind: "schedule", schedule: byId.get(hero.scheduleId) })}
           onReceived={() => setDialog({ kind: "approve", occurrence: hero })}
         />

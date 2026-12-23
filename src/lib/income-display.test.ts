@@ -7,6 +7,7 @@ import {
   buildOccurrences,
   declaredExpectedIncome,
   homeReminder,
+  movedPercent,
   occurrenceDates,
   occurrenceLabel,
   rulesError,
@@ -124,11 +125,28 @@ describe("split", () => {
   });
 
   it("validates the rules", () => {
-    expect(rulesError([{ percent: 60, target: "a" }, { percent: 50, target: "b" }])).toMatch(/100%/);
-    expect(rulesError([{ percent: 10, target: null }])).toMatch(/Pick/);
-    expect(rulesError([{ percent: 10, target: "a" }, { percent: 10, target: "a" }])).toMatch(/once/);
-    expect(rulesError([{ percent: 0, target: "a" }])).toMatch(/above 0/);
-    expect(rulesError([{ percent: 100, target: "a" }])).toBeNull();
+    expect(rulesError([{ percent: 60, target: "a" }, { percent: 50, target: "b" }], 1_000)).toMatch(/100%/);
+    expect(rulesError([{ percent: 10, target: null }], 1_000)).toMatch(/Pick/);
+    expect(rulesError([{ percent: 10, target: "a" }, { percent: 10, target: "a" }], 1_000)).toMatch(/once/);
+    expect(rulesError([{ percent: 0, target: "a" }], 1_000)).toMatch(/above 0/);
+    expect(rulesError([{ percent: 100, target: "a" }], 1_000)).toBeNull();
+  });
+
+  it("keeps a payment's fixed amount whatever lands (ADR-092)", () => {
+    const rules = [{ percent: 0, amount: 650_000 }, { percent: 10 }];
+    expect(splitAmounts(6_975_100, rules)).toEqual({ amounts: [650_000, 697_510], free: 5_627_590 });
+    expect(splitAmounts(5_000_000, rules)).toEqual({ amounts: [650_000, 500_000], free: 3_850_000 });
+    expect(movedPercent(6_500_000, rules)).toBe(20);
+    expect(freePercent(6_500_000, rules)).toBe(80);
+  });
+
+  it("validates payments and what they add up to", () => {
+    const pay = (o: object = {}) => ({ percent: 0, target: null, payment: { name: "Prima mamá", amount: 650_000, categoryId: "fam", ...o } });
+    expect(rulesError([pay(), pay({ name: "Prima Gilma" })], 6_975_100)).toBeNull();
+    expect(rulesError([pay({ name: " " })], 6_975_100)).toMatch(/name/);
+    expect(rulesError([pay({ categoryId: null })], 6_975_100)).toMatch(/category/);
+    expect(rulesError([pay({ amount: 0 })], 6_975_100)).toMatch(/amount/);
+    expect(rulesError([pay(), { percent: 95, target: "a" }], 6_975_100)).toMatch(/more than the income/);
   });
 });
 
@@ -157,9 +175,12 @@ describe("declaredExpectedIncome and reminders", () => {
       to: utc(2027, 1, 1),
       today: utc(2026, 12, 8),
     });
-    expect(homeReminder(occ, () => true)?.scheduleId).toBe("prima");
+    expect(homeReminder(occ, () => true)).toBeNull();
     const late = buildOccurrences({ schedules: [nomina], receipts: [], signals: [], from: utc(2026, 12, 1), to: utc(2027, 1, 1), today: utc(2026, 12, 20) });
     expect(homeReminder(late, () => false)?.status).toBe("late");
+    const salary = buildOccurrences({ schedules: [nomina], receipts: [], signals: [], from: utc(2026, 12, 1), to: utc(2027, 1, 1), today: utc(2026, 12, 8) });
+    expect(homeReminder(salary, () => false)).toBeNull();
+    expect(homeReminder(salary, () => true)).toBeNull();
   });
 });
 
@@ -247,7 +268,7 @@ describe("vault need and fill", () => {
 describe("percent totals", () => {
   it("rounds away float noise", () => {
     expect(rulesTotal([{ percent: 23.1 }, { percent: 2.3 }])).toBe(25.4);
-    expect(freePercent([{ percent: 23.1 }, { percent: 2.3 }])).toBe(74.6);
+    expect(freePercent(1_000, [{ percent: 23.1 }, { percent: 2.3 }])).toBe(74.6);
   });
 });
 

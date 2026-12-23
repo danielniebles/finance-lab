@@ -9,8 +9,9 @@ import { getBills, type BillsForMonth } from "@/lib/queries/bills";
 import { getCategoryAverages, getFlexibleNextInputs } from "@/lib/queries/spending-blocks";
 import { cardLandings, ENDING_WINDOW, flexibleNext, periodPlan, planCheck } from "@/lib/block-plan";
 import { PlanCheckCard } from "@/components/expenses/analysis/plan-check";
-import { PeriodicPurchasesCard } from "@/components/expenses/analysis/periodic-purchases";
-import { getPeriodicPurchases } from "@/lib/queries/periodic-purchases";
+import { CostsSection } from "@/components/cost-plan/costs-section";
+import { getCostReview } from "@/lib/queries/cost-plan";
+import { plannedSaving } from "@/lib/safe-to-spend-display";
 import { shiftMonth } from "@/lib/period-comparison-utils";
 import { MONTH_NAMES } from "@/lib/format";
 import { PlanHero } from "@/components/expenses/analysis/plan-hero";
@@ -178,21 +179,21 @@ function checkAgainstPlan(data: Analysis, blocks: BlockTotals[], safe: SafeToSpe
   });
 }
 
-/** What only the running period shows: Safe to spend and periodic purchases. */
+/** What only the running period shows: Safe to spend and the costs that come back. */
 async function runningPeriodData(open: boolean) {
   if (!open) return [null, null] as const;
-  return Promise.all([getSafeToSpend(), getPeriodicPurchases()]);
+  return Promise.all([getSafeToSpend(), getCostReview()]);
 }
 
 // The plan by block (ADR-082): the period's plan, Safe to spend checked against
 // it (running period only, ADR-083), Essentials against their recent average,
-// periodic purchases to set aside for (running period only, ADR-084) and
+// the plan for costs that come back (running period only, ADR-093) and
 // Flexible's next period. Every section full width, columns inside.
 async function BlocksView({ data, month, year, walletId }: UrlProps & { data: Analysis }) {
   const startDay = parseInt(process.env.FINANCIAL_MONTH_START_DAY ?? "1", 10);
   const { daysElapsed, daysInPeriod } = periodDays(month, year);
   const open = daysElapsed !== null && daysInPeriod !== null;
-  const [history, nextInputs, [safe, periodic]] = await Promise.all([
+  const [history, nextInputs, [safe, review]] = await Promise.all([
     getCategoryAverages(month, year, walletId),
     getFlexibleNextInputs(month, year),
     runningPeriodData(open),
@@ -214,9 +215,7 @@ async function BlocksView({ data, month, year, walletId }: UrlProps & { data: An
       <PlanHero plan={plan} daysLeft={open ? daysInPeriod - daysElapsed : null} safe={safe?.safe ?? null} />
       {safe && <PlanCheckCard data={safe} check={checkAgainstPlan(data, blocks, safe)} month={month} />}
       <EssentialsTrend rows={essentialRows(rows, history.averages)} rangeLabel={periodRangeLabel(history.from, history.to)} />
-      {periodic && (
-        <PeriodicPurchasesCard data={{ ...periodic, budgets: Object.fromEntries(periodic.budgets) }} plannedToSave={plan.planned} />
-      )}
+      {review && <CostsSection review={{ ...review, plannedToSave: plannedSaving(safe?.savings) }} today={appToday()} />}
       <FlexibleNextCard
         next={flexibleNext(nextInputs.slots, flexBudget)}
         month={next.month}

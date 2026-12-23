@@ -17,6 +17,10 @@ export type CoverageItem = {
   estimatedAmount: number;
   nextDueDate: Date;
   vaultPriority: number | null;
+  /** First day it asks for money (ADR-092); null = always. */
+  startsOn?: Date | null;
+  /** Covered by date (ADR-093): asks its vault only in the month it's due. */
+  byDate?: boolean;
 };
 
 /** An expense with its envelope in one vault. */
@@ -103,10 +107,19 @@ export type CoverageLine<T> = Envelope<T> & {
   stillNeeded: number;
 };
 
+/** Planned to start asking in a later financial month than `period`. */
+function startsLater(startsOn: Date | null | undefined, period: Period): boolean {
+  if (!startsOn) return false;
+  const { month, year } = financialMonthYear(new Date(startsOn), period.startDay ?? 1);
+  return year * 12 + month > period.year * 12 + period.month;
+}
+
 /**
  * A sinking fund's month, per expense. Each ask is worked out from the
  * envelope at the start of the month (today's coverage minus this month's
- * deposits into it), so depositing it doesn't move the target.
+ * deposits into it), so depositing it doesn't move the target. One that
+ * starts later asks for nothing yet, and one covered by date asks only in the
+ * month it's due, for all it lacks.
  */
 export function vaultCoverage<T extends EnvelopeItem>(
   balance: number,
@@ -117,7 +130,8 @@ export function vaultCoverage<T extends EnvelopeItem>(
   const lines = read.lines.map((line) => {
     const atStart = Math.max(0, line.covered - line.receivedThisMonth);
     const months = monthsUntilDue(new Date(line.nextDueDate), period.month, period.year, period.startDay);
-    const setAside = Math.max(0, line.estimatedAmount - atStart) / months;
+    const waits = startsLater(line.startsOn, period) || (line.byDate === true && months > 1);
+    const setAside = waits ? 0 : Math.max(0, line.estimatedAmount - atStart) / months;
     return { ...line, setAside, stillNeeded: Math.max(0, setAside - line.receivedThisMonth) };
   });
   const stillNeeded = lines.reduce((s, l) => s + l.stillNeeded, 0);

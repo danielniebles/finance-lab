@@ -249,11 +249,13 @@ export const TOOLS: Anthropic.Tool[] = [
   {
     name: "propose_archive_vault",
     description:
-      "Propose archiving a vault (met goal or abandoned). Emits an action card — does NOT mutate.",
+      "Propose archiving a vault (met goal or abandoned). If it still holds money, pass returnToWallet or moveToVault: ask the user which, never choose for them. Emits an action card — does NOT mutate.",
     input_schema: {
       type: "object",
       properties: {
-        vaultId: { type: "string", description: "Vault ID to archive" },
+        vaultId: { type: "string", description: "Vault ID or name to archive" },
+        returnToWallet: { type: "string", description: "Name of the wallet that gets its balance back. It lowers spending in the category it was set aside under; it isn't income." },
+        moveToVault: { type: "string", description: "Name of the vault that gets its balance instead" },
       },
       required: ["vaultId"],
     },

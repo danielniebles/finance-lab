@@ -1,4 +1,5 @@
 import { db } from "@/lib/db";
+import type { Prisma } from "@/generated/prisma";
 import {
   buildOccurrences,
   declaredExpectedIncome,
@@ -9,9 +10,11 @@ import {
   type VaultNeedLike,
   dayValue,
   groupMoves,
+  type SplitKind,
   type IncomeMove,
   type MoveLike,
 } from "@/lib/income-display";
+import { getCostPlan, type LoadedCostPlan } from "@/lib/queries/cost-plan";
 import { getVaults } from "@/lib/queries/vaults";
 import type { ExpectedFlow } from "@/lib/safe-to-spend-flows";
 
@@ -33,13 +36,20 @@ export type IncomeRuleRow = {
   walletId: string | null;
   targetName: string;
   color: string | null;
-  kind: "vault" | "wallet";
+  kind: SplitKind;
+  /** Payment lines (ADR-092): the fixed amount and the category it's recorded in. */
+  amount: number | null;
+  /** What its vault's goal still lacks; null without a goal. */
+  cap: number | null;
+  categoryId: string | null;
+  categoryName: string | null;
 };
 
 export type IncomeScheduleRow = ScheduleLike & {
   walletName: string;
   walletColor: string | null;
   walletIsSpending: boolean;
+  walletIsSavings: boolean;
   rules: IncomeRuleRow[];
 };
 
@@ -71,9 +81,13 @@ export type IncomePlan = {
   history: IncomeHistoryRow[];
   wallets: { id: string; label: string; color: string | null }[];
   targets: IncomeTargetOption[];
+  /** Categories a payment line can be recorded in. */
+  categories: { id: string; name: string }[];
+  /** Costs that come back: what a prima or any extra covers when it lands (ADR-093). */
+  costPlan: LoadedCostPlan;
 };
 
-type WalletWithAccount = { id: string; name: string; color: string | null; isSpending: boolean; accountId: string; account: { name: string; color: string | null; _count: { wallets: number } } };
+type WalletWithAccount = { id: string; name: string; color: string | null; isSpending: boolean; isSavings: boolean; accountId: string; account: { name: string; color: string | null; _count: { wallets: number } } };
 
 function walletLabel(w: WalletWithAccount): string {
   return w.account._count.wallets > 1 ? `${w.account.name} › ${w.name}` : w.account.name;
@@ -84,9 +98,50 @@ const walletSelect = {
   name: true,
   color: true,
   isSpending: true,
+  isSavings: true,
   accountId: true,
   account: { select: { name: true, color: true, _count: { select: { wallets: true } } } },
 } as const;
+
+function ruleKind(r: { vaultId: string | null; walletId: string | null }): SplitKind {
+  if (r.vaultId) return "vault";
+  return r.walletId ? "wallet" : "payment";
+}
+
+const ruleInclude = {
+  vault: { select: { name: true, color: true, goalType: true, archivedAt: true, targetAmount: true, entries: { select: { amount: true } } } },
+  wallet: { select: walletSelect },
+  appCategory: { select: { name: true } },
+} as const;
+
+type RuleWithTarget = Prisma.IncomeAllocationRuleGetPayload<{ include: typeof ruleInclude }>;
+
+function ruleTarget(r: RuleWithTarget): { targetName: string; color: string | null } {
+  if (r.vault) return { targetName: r.vault.name, color: r.vault.color };
+  if (r.wallet) return { targetName: walletLabel(r.wallet), color: r.wallet.color ?? r.wallet.account.color };
+  return { targetName: r.name ?? "—", color: null };
+}
+
+/** What a deadline goal still lacks. */
+function goalGap(vault: RuleWithTarget["vault"]): number | null {
+  if (vault?.goalType !== "FIXED_DEADLINE" || !vault.targetAmount) return null;
+  return Math.max(0, vault.targetAmount - vault.entries.reduce((s, e) => s + e.amount, 0));
+}
+
+function toRuleRow(r: RuleWithTarget): IncomeRuleRow {
+  return {
+    id: r.id,
+    percent: r.percent,
+    vaultId: r.vaultId,
+    walletId: r.walletId,
+    ...ruleTarget(r),
+    kind: ruleKind(r),
+    amount: r.amount,
+    cap: goalGap(r.vault),
+    categoryId: r.appCategoryId,
+    categoryName: r.appCategory?.name ?? null,
+  };
+}
 
 async function loadSchedules(): Promise<IncomeScheduleRow[]> {
   const rows = await db.incomeSchedule.findMany({
@@ -95,7 +150,7 @@ async function loadSchedules(): Promise<IncomeScheduleRow[]> {
       wallet: { select: walletSelect },
       rules: {
         orderBy: { sortOrder: "asc" },
-        include: { vault: { select: { name: true, color: true } }, wallet: { select: walletSelect } },
+        include: ruleInclude,
       },
     },
   });
@@ -112,15 +167,9 @@ async function loadSchedules(): Promise<IncomeScheduleRow[]> {
     walletName: walletLabel(s.wallet),
     walletColor: s.wallet.color ?? s.wallet.account.color,
     walletIsSpending: s.wallet.isSpending,
-    rules: s.rules.map((r) => ({
-      id: r.id,
-      percent: r.percent,
-      vaultId: r.vaultId,
-      walletId: r.walletId,
-      targetName: r.vault?.name ?? (r.wallet ? walletLabel(r.wallet) : "—"),
-      color: r.vault?.color ?? r.wallet?.color ?? r.wallet?.account.color ?? null,
-      kind: r.vaultId ? "vault" : "wallet",
-    })),
+    walletIsSavings: s.wallet.isSavings,
+    // Vaults of costs that come back are covered by date, not by percentage (ADR-093); an archived one gets nothing (ADR-094).
+    rules: s.rules.filter((r) => r.vault?.goalType !== "RECURRING" && !r.vault?.archivedAt).map(toRuleRow),
   }));
 }
 
@@ -135,6 +184,7 @@ async function loadSignals(schedules: ScheduleLike[], from: number, to: number):
         date: range,
         amount: { gt: 0 },
         isTransfer: false,
+        vaultEntry: { is: null },
         loan: { is: null },
         loanPayments: { none: {} },
       },
@@ -178,7 +228,9 @@ async function targetOptions(): Promise<{ wallets: IncomePlan["wallets"]; target
   return {
     wallets: walletRows,
     targets: [
-        ...[...vaults]
+      ...vaults
+        // Costs that come back are covered by date: no percentage to give them.
+        .filter((v) => v.goalType !== "RECURRING")
         .sort((a, b) => a.name.localeCompare(b.name))
         .map((v) => ({
           value: `vault:${v.id}`,
@@ -224,13 +276,21 @@ async function loadHistory(now: Date): Promise<IncomeHistoryRow[]> {
   const receipts = await db.incomeReceipt.findMany({
     where: { dueOn: { gte: historyFrom(now) } },
     orderBy: [{ dueOn: "desc" }],
-    include: { allocations: { include: { vaultEntry: { select: { vault: { select: { id: true, name: true, color: true } } } } } } },
+    include: {
+      allocations: {
+        include: {
+          vaultEntry: { select: { vault: { select: { id: true, name: true, color: true } } } },
+          transaction: { select: { id: true, note: true } },
+        },
+      },
+    },
   });
   const wallets = await transferTargets(receipts.flatMap((r) => r.allocations.flatMap((a) => (a.transferPairId ? [a.transferPairId] : []))));
   return receipts.map((r) => {
     const moves: MoveLike[] = r.allocations.flatMap((a): MoveLike[] => {
       const vault = a.vaultEntry?.vault;
       if (vault) return [{ kind: "vault", targetId: vault.id, name: vault.name, color: vault.color, amount: a.amount }];
+      if (a.transaction) return [{ kind: "payment", targetId: a.transaction.id, name: a.transaction.note ?? "Payment", color: null, amount: a.amount }];
       const wallet = a.transferPairId ? wallets.get(a.transferPairId) : undefined;
       return wallet ? [{ kind: "wallet", targetId: wallet.id, name: wallet.name, color: wallet.color, amount: a.amount }] : [];
     });
@@ -251,9 +311,15 @@ export async function getIncomePlan(now: Date = new Date()): Promise<IncomePlan>
   const from = today - LOOKBACK_DAYS * DAY_MS;
   const t = new Date(today);
   const to = Date.UTC(t.getUTCFullYear(), t.getUTCMonth() + HORIZON_MONTHS, t.getUTCDate());
-  const [schedules, options, history] = await Promise.all([loadSchedules(), targetOptions(), loadHistory(now)]);
+  const [schedules, options, history, categories, costPlan] = await Promise.all([
+    loadSchedules(),
+    targetOptions(),
+    loadHistory(now),
+    db.appCategory.findMany({ where: { isTransfer: false }, orderBy: { name: "asc" }, select: { id: true, name: true } }),
+    getCostPlan(now),
+  ]);
   const occurrences = await occurrencesFor(schedules, from, to, now);
-  return { schedules, occurrences, history, ...options };
+  return { schedules, occurrences, history, categories, costPlan, ...options };
 }
 
 /**

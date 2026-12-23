@@ -40,3 +40,13 @@ export function CoverageCell({ item }: { item: RecurringExpenseRow }) {
   );
 }
 
+/** What it asks for: a monthly part, or nothing monthly when it's covered by date (ADR-093). */
+export function SetAside({ item }: { item: RecurringExpenseRow }) {
+  if (item.fundingVaultId && !item.inBudget && item.setAsideThisMonth < 1) return <span className="text-sm text-muted-foreground">By date</span>;
+  return (
+    <>
+      <Money value={item.setAsideThisMonth} />
+      <span className="text-xs text-muted-foreground">/mo</span>
+    </>
+  );
+}

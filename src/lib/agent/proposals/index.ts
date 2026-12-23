@@ -10,6 +10,7 @@ import { resolveCreateInstallment, resolveMarkInstallmentPaid } from "./installm
 import { resolveCreateLoan, resolveRecordLoanPayment } from "./loans";
 import { resolveAccountAdjustment, resolveTransfer } from "./accounts";
 import { resolvePayFromVault } from "./vault-payments";
+import { resolveArchiveVault } from "./archive-vault";
 import { resolveUndoLast } from "./undo";
 import { resolveAddTransaction } from "./transactions";
 import { resolveAddTransactionsBatch } from "./transactions-batch";
@@ -66,6 +67,7 @@ export const RESOLVER_REGISTRY: Record<string, ComplexResolver> = {
   propose_update_counterparty_rule: (input) => resolveUpdateCounterpartyRule(input),
   propose_delete_counterparty_rule: (input) => resolveDeleteCounterpartyRule(input),
   propose_pay_from_vault: (input) => resolvePayFromVault(input),
+  propose_archive_vault: (input) => resolveArchiveVault(input),
   propose_undo_last: () => resolveUndoLast(),
 };
 

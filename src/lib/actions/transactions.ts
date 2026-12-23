@@ -71,7 +71,7 @@ export async function createTransaction(data: {
  * from Vaults does. An income split's record of either move goes too.
  */
 export async function deleteTransaction(id: string, opts: { unmarkSlots?: boolean } = {}) {
-  const existing = await db.transaction.findUnique({ where: { id }, select: { transferPairId: true, vaultEntry: { select: { id: true } } } });
+  const existing = await db.transaction.findUnique({ where: { id }, select: { transferPairId: true, vaultEntry: { select: { id: true, amount: true, vaultId: true } } } });
   const vaultEntryId = existing?.vaultEntry?.id;
   if (existing?.transferPairId) {
     await db.$transaction([
@@ -83,6 +83,10 @@ export async function deleteTransaction(id: string, opts: { unmarkSlots?: boolea
       db.incomeAllocation.deleteMany({ where: { vaultEntryId } }),
       db.vaultEntry.delete({ where: { id: vaultEntryId } }),
       db.transaction.delete({ where: { id } }),
+      // A refund's money goes back into its vault, which can't stay archived with it (ADR-094).
+      ...(existing.vaultEntry && existing.vaultEntry.amount < 0
+        ? [db.vault.update({ where: { id: existing.vaultEntry.vaultId }, data: { archivedAt: null } })]
+        : []),
     ]);
   } else if (opts.unmarkSlots) {
     await db.$transaction([

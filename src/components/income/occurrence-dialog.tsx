@@ -5,11 +5,13 @@ import { Button } from "@/components/ui/button";
 import { ColorDot, FormDialog, FormFooter, Money, StatusChip } from "@/components/ds";
 import { reopenIncome, skipIncome } from "@/lib/actions/income";
 import { dateInputValue, formatCOP, formatStoredDate } from "@/lib/format";
-import { cadenceLabel, canMarkReceived, occurrenceLabel, reopenLabel, type IncomeMove, type IncomeOccurrence } from "@/lib/income-display";
+import { cadenceLabel, canMarkReceived, occurrenceLabel, reopenLabel, SPLIT_KIND_LABELS, type IncomeMove, type IncomeOccurrence } from "@/lib/income-display";
+import { isExtra } from "@/lib/landing-plan";
+import type { LoadedCostPlan } from "@/lib/queries/cost-plan";
 import type { IncomeHistoryRow, IncomeScheduleRow } from "@/lib/queries/income";
 import { TONE_CLASSES, toneForIncome } from "@/lib/status";
 import { cn } from "@/lib/utils";
-import { SplitLegs } from "./split-view";
+import { IncomeBreakdown } from "./landing-view";
 
 function day(d: Date): string {
   return formatStoredDate(d, { weekday: "short", month: "short", day: "numeric" });
@@ -19,12 +21,14 @@ function day(d: Date): string {
 export function ExpectedDialog({
   o,
   s,
+  costPlan,
   onClose,
   onReceived,
   onEdit,
 }: {
   o: IncomeOccurrence | null;
   s: IncomeScheduleRow | undefined;
+  costPlan: LoadedCostPlan;
   onClose: () => void;
   onReceived: () => void;
   onEdit: () => void;
@@ -66,10 +70,10 @@ export function ExpectedDialog({
           {cadenceLabel(s.cadenceMonths).toLowerCase()}.
         </p>
       </div>
-      {s.rules.length > 0 ? (
+      {isExtra(s.kind) || s.rules.length > 0 ? (
         <div className="flex flex-col gap-1">
-          <span className="font-heading text-xs font-semibold uppercase tracking-wider text-muted-foreground">Split when it lands</span>
-          <SplitLegs rules={s.rules} amount={o.expected} walletName={s.walletName} />
+          <span className="font-heading text-xs font-semibold uppercase tracking-wider text-muted-foreground">When it lands</span>
+          <IncomeBreakdown occurrence={o} schedule={s} amount={o.expected} plan={costPlan} />
         </div>
       ) : (
         <p className="text-sm text-muted-foreground">No split: it all stays in {s.walletName}.</p>
@@ -89,7 +93,7 @@ function MoveList({ moves, free, walletName }: { moves: IncomeMove[]; free: numb
               {m.name}
             </span>
             <span className="text-xs text-muted-foreground">
-              {m.kind === "vault" ? "Vault" : "Transfer"}
+              {SPLIT_KIND_LABELS[m.kind]}
               {m.parts > 1 ? ` · ${m.parts} expenses` : ""}
             </span>
           </span>
@@ -108,6 +112,9 @@ function undoText(row: IncomeHistoryRow, moved: number): string {
   if (row.status === "skipped") return "It goes back to expected, and counts in Safe to spend again if it lands in a spending wallet.";
   if (row.moves.length === 0) return "It goes back to pending: Landed while its income transaction matches, so you can approve it again.";
   const names = row.moves.map((m) => m.name).join(", ");
+  if (row.moves.some((m) => m.kind === "payment")) {
+    return `Takes back ${formatCOP(moved)} (${names}): the moves and the payments' expenses are deleted. It goes back to Landed so you can split it again.`;
+  }
   return `Takes ${formatCOP(moved)} back out of ${names} and deletes those moves. It goes back to Landed so you can split it again.`;
 }
 

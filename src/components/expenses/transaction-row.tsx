@@ -373,6 +373,13 @@ function TransactionDialog({
 
 /** A vault move's transaction takes its vault entry with it (ADR-074); a split's can be undone whole in Income. */
 function VaultLinkNote({ item, link }: { item: LedgerItem; link: NonNullable<LedgerItem["vaultLink"]> }) {
+  if (item.amount > 0) {
+    return (
+      <p className="text-sm text-foreground">
+        The {link.vaultName} vault gave this money back. Deleting it puts {formatCOP(item.amount)} in the vault again, and brings the vault back if it&apos;s archived.
+      </p>
+    );
+  }
   return (
     <div className="flex flex-col gap-2 text-sm">
       <p className="text-foreground">

@@ -3,34 +3,47 @@ export const dynamic = "force-dynamic";
 import { PageHeader } from "@/components/ds";
 import { AddTransactionButton } from "@/components/expenses/add-transaction-button";
 import { BalanceCard } from "@/components/overview/home/balance-card";
-import { MonthSnapshot } from "@/components/overview/home/month-snapshot";
-import { WalletsStrip } from "@/components/overview/home/wallets-strip";
-import { VaultsPanel } from "@/components/overview/home/vaults-panel";
-import { ObligationsPanel } from "@/components/overview/home/obligations-panel";
-import { SpendingPanel } from "@/components/overview/home/spending-panel";
-import { InsightsPanel } from "@/components/overview/home/insights-panel";
-import { SafeToSpendPanel } from "@/components/overview/home/safe-to-spend-panel";
+import { ComingUpCard } from "@/components/overview/home/coming-up";
+import { HomeTodos } from "@/components/overview/home/home-todos";
+import { LandedSplitCard } from "@/components/overview/home/income-cards";
 import { IncomeReminder } from "@/components/overview/home/income-reminder";
+import { KnownCostsCard } from "@/components/overview/home/known-costs-card";
+import { LeftoverCard } from "@/components/overview/home/leftover-card";
+import { SafeToSpendPanel } from "@/components/overview/home/safe-to-spend-panel";
 import { getWalletBalances } from "@/lib/queries/wallets";
 import { getLoansOverview } from "@/lib/queries/loans";
-import { getVaultObligations } from "@/lib/queries/vaults";
-import { getMonthlyAnalysis } from "@/lib/queries/expenses";
+import { getVaultObligations, getVaults } from "@/lib/queries/vaults";
 import { getMonthSummary } from "@/lib/queries/installments";
-import { getForecast } from "@/lib/queries/forecast";
 import { getBills } from "@/lib/queries/bills";
+import { getCostReview } from "@/lib/queries/cost-plan";
+import { coveredBy, getComingUp, getHomeMonths, knownCosts } from "@/lib/queries/home";
+import { getLeftover } from "@/lib/queries/leftover";
 import { getSafeToSpend } from "@/lib/queries/safe-to-spend";
-import { getIncomePlan } from "@/lib/queries/income";
+import { getIncomePlan, type IncomePlan } from "@/lib/queries/income";
+import { getRecurringExpenses } from "@/lib/queries/recurring";
+import { COSTS_SECTION_ID, horizonLabel } from "@/lib/cost-plan-display";
 import { homeReminder } from "@/lib/income-display";
+import { homeTodos, vaultsFundedSoon } from "@/lib/home-plan";
+import { plannedSaving } from "@/lib/safe-to-spend-display";
 import { unpaidBills } from "@/lib/bill-display";
-import { currentFinancialMonth, getFinancialPeriodBounds } from "@/lib/financial-period-utils";
+import { appToday, currentFinancialMonth, getFinancialPeriodBounds } from "@/lib/financial-period-utils";
 import { periodProgress } from "@/lib/forecast-utils";
-import { buildHomeInsights } from "@/lib/home-insights";
 import { MONTH_NAMES } from "@/lib/format";
+import { cn } from "@/lib/utils";
 
-// Home: quick access to wallets, vaults and insights for the CURRENT
-// financial month (never "last imported month" — import is deprecated).
-// Layout: balance + month snapshot → safe to spend (ADR-067) → income reminder (ADR-069) → wallets → vaults + obligations →
-// spending + insights. See the "Home — refreshed" design artboard.
+/** An income that needs the user: a card when its plan waits for approval, a slim band when it's late. */
+function PendingIncome({ plan }: { plan: IncomePlan }) {
+  const schedules = new Map(plan.schedules.map((s) => [s.id, s]));
+  const next = homeReminder(plan.occurrences, (id) => (schedules.get(id)?.rules.length ?? 0) > 0);
+  const schedule = next ? schedules.get(next.scheduleId) : undefined;
+  if (!next || !schedule) return null;
+  if (next.status === "landed") return <LandedSplitCard occurrence={next} schedule={schedule} costPlan={plan.costPlan} />;
+  return <IncomeReminder occurrence={next} schedule={schedule} />;
+}
+
+// Home (ADR-092, ADR-093): what you have, what's safe to spend, what to do
+// with what's left over, what needs you now, and what's coming. Readings
+// without an action live in Expenses, Trends, Vaults, Installments and Loans.
 export default async function OverviewPage() {
   const startDay = parseInt(process.env.FINANCIAL_MONTH_START_DAY ?? "1", 10);
   const { month, year } = currentFinancialMonth(startDay);
@@ -38,26 +51,42 @@ export default async function OverviewPage() {
   const progress = periodProgress(new Date(), start, end);
   const monthLabel = MONTH_NAMES[month - 1];
 
-  const [wallets, loans, obligations, analysis, installments, forecast, bills, safeToSpend, income] = await Promise.all([
+  const [wallets, loans, obligations, vaults, recurring, installments, bills, safeToSpend, income, review, months] = await Promise.all([
     getWalletBalances(),
     getLoansOverview(),
     getVaultObligations(month, year),
-    getMonthlyAnalysis(month, year),
+    getVaults(),
+    getRecurringExpenses(month, year),
     getMonthSummary(month, year),
-    getForecast(month, year),
     getBills(month, year),
     getSafeToSpend(),
     getIncomePlan(),
+    getCostReview(),
+    getHomeMonths(),
+  ]);
+  const [leftover, coming] = await Promise.all([
+    getLeftover(safeToSpend),
+    getComingUp({ month, year, periodEnd: end, occurrences: income.occurrences, plan: review.plan }),
   ]);
 
-  const walletOptions = wallets.accounts.flatMap((a) => a.wallets.map((w) => ({ id: w.id, name: w.name })));
-  const activeDebtors = loans.debtors.filter((d) => d.totalOwed > 0).length;
-  const schedules = new Map(income.schedules.map((s) => [s.id, s]));
-  const reminder = homeReminder(income.occurrences, (id) => (schedules.get(id)?.rules.length ?? 0) > 0);
-  const reminderSchedule = reminder ? schedules.get(reminder.scheduleId) : undefined;
+  const { dated, ...known } = knownCosts(review.plan, end, months.capacity);
+  const payBills = { bills, walletOptions: wallets.accounts.flatMap((a) => a.wallets.map((w) => ({ id: w.id, name: w.name }))) };
+  const plannedToSave = plannedSaving(safeToSpend.savings);
+  const planHref = `/expenses?view=analysis&analysis=blocks#${COSTS_SECTION_ID}`;
+  const todos = homeTodos({
+    installments: installments.dueThisMonth,
+    bills: unpaidBills(bills.bills),
+    recurring: recurring.items,
+    vaults: obligations.vaults,
+    fundedSoon: vaultsFundedSoon(income, end),
+    coveredByLeftover: coveredBy(leftover, dated),
+    budgetGap: months.gap,
+    toPlan: review.toPlan,
+    today: appToday(),
+  });
 
   return (
-    <div className="mx-auto flex max-w-6xl flex-col gap-6">
+    <div className="mx-auto flex max-w-6xl flex-col gap-4 sm:gap-6">
       <PageHeader
         title="Overview"
         description={`${monthLabel} ${year}${progress ? ` · day ${progress.daysElapsed} of ${progress.daysInPeriod}` : ""}`}
@@ -65,57 +94,29 @@ export default async function OverviewPage() {
       />
 
       <div className="grid gap-4 lg:grid-cols-2">
-        <BalanceCard
-          accounts={wallets.accounts}
-          grandTotal={wallets.grandTotal}
-          liquidityRatio={loans.liquidityRatio}
-        />
-        <MonthSnapshot
-          data={{
-            monthLabel: `${monthLabel} ${year}`,
-            daysElapsed: progress?.daysElapsed ?? null,
-            daysInPeriod: progress?.daysInPeriod ?? null,
-            totalIncome: analysis.totalIncome,
-            totalExpenses: analysis.totalExpenses,
-            totalBudget: analysis.totalBudget,
-            realSavings: analysis.realSavings,
-            savingsRate: analysis.savingsRate,
-            variableBurnRate: analysis.variableBurnRate,
-            fixedActual: analysis.fixedActual,
-            fixedBudget: analysis.fixedBudget,
-          }}
+        <BalanceCard accounts={wallets.accounts} grandTotal={wallets.grandTotal} liquidityRatio={loans.liquidityRatio} />
+        <SafeToSpendPanel data={safeToSpend} payBills={payBills} />
+      </div>
+
+      <PendingIncome plan={income} />
+
+      <div className={cn("grid gap-4", leftover && "lg:grid-cols-2")}>
+        {leftover && (
+          <LeftoverCard leftover={leftover} dated={dated} until={horizonLabel(known.horizons.next, known.horizons.hasPrima)} savings={review.plan.savings} />
+        )}
+        <HomeTodos
+          todos={todos}
+          payBills={payBills}
+          recurring={recurring.items}
+          recurringVaults={vaults.filter((v) => v.goalType === "RECURRING")}
+          budgetGap={months.gap}
+          review={{ ...review, plannedToSave }}
+          planHref={planHref}
         />
       </div>
 
-      <SafeToSpendPanel data={safeToSpend} payBills={{ bills, walletOptions }} />
-      {reminder && reminderSchedule && <IncomeReminder occurrence={reminder} schedule={reminderSchedule} />}
-
-      <WalletsStrip accounts={wallets.accounts} />
-
-      <div className="grid gap-4 lg:grid-cols-2">
-        <VaultsPanel obligations={obligations} />
-        <ObligationsPanel
-          monthLabel={monthLabel}
-          dueThisMonth={installments.dueThisMonth}
-          totalDue={installments.totalDue}
-          totalObligation={installments.totalObligation}
-          inLoans={loans.inLoans}
-          activeDebtors={activeDebtors}
-        />
-      </div>
-
-      <div className="grid gap-4 lg:grid-cols-2">
-        <SpendingPanel
-          monthLabel={monthLabel}
-          rows={analysis.categoryBreakdown}
-          totalExpenses={analysis.totalExpenses}
-        />
-        <InsightsPanel
-          insights={buildHomeInsights(analysis.categoryBreakdown, unpaidBills(bills.bills))}
-          forecast={forecast}
-          payBills={{ bills, walletOptions }}
-        />
-      </div>
+      <KnownCostsCard data={known} planHref={planHref} />
+      <ComingUpCard data={coming} />
     </div>
   );
 }

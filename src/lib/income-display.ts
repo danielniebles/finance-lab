@@ -167,34 +167,75 @@ export function buildOccurrences(input: {
 
 // ─── Split ───────────────────────────────────────────────────────────────────
 
-export type RuleLike = { percent: number };
+/**
+ * A split line: a share of the income, or a payment's fixed `amount` (ADR-092).
+ * `cap` is what a goal still lacks: its share never goes over it (ADR-093).
+ */
+export type RuleLike = { percent: number; amount?: number | null; cap?: number | null };
 
 /** Sum of the rule percentages, rounded to 2 decimals so 23.1 + 2.3 reads 25.4. */
 export function rulesTotal(rules: RuleLike[]): number {
   return roundPercent(rules.reduce((s, r) => s + r.percent, 0));
 }
 
-/** Percent of the income that no rule moves. */
-export function freePercent(rules: RuleLike[]): number {
-  return roundPercent(100 - rulesTotal(rules));
+/** Each line's part of `amount`, in percent: payments are measured against it. */
+export function linePercents(amount: number, rules: RuleLike[]): number[] {
+  const share = (fixed: number) => (amount > 0 ? Math.round((fixed / amount) * 1000) / 10 : 0);
+  const capped = (r: RuleLike) => r.cap != null && (amount * r.percent) / 100 > r.cap;
+  return rules.map((r) => {
+    if (r.amount != null) return share(r.amount);
+    return capped(r) ? share(r.cap as number) : r.percent;
+  });
+}
+
+/** Percent of `amount` the split moves, payments included. */
+export function movedPercent(amount: number, rules: RuleLike[]): number {
+  return roundPercent(linePercents(amount, rules).reduce((s, p) => s + p, 0));
+}
+
+/** Percent of `amount` that no line moves. */
+export function freePercent(amount: number, rules: RuleLike[]): number {
+  return Math.max(0, roundPercent(100 - movedPercent(amount, rules)));
 }
 
 function roundPercent(p: number): number {
   return Math.round(p * 100) / 100;
 }
 
-/** null when the rules are valid; otherwise why not. */
-export function rulesError(rules: { percent: number; target: string | null }[]): string | null {
-  if (rules.some((r) => !r.target)) return "Pick a vault or wallet for every line.";
-  if (rules.some((r) => !(r.percent > 0))) return "Every line needs a percentage above 0.";
-  if (new Set(rules.map((r) => r.target)).size !== rules.length) return "Each vault or wallet can appear once.";
-  if (rulesTotal(rules) > 100) return "The split can't go over 100%.";
+/** A split line as the forms send it: `payment` lines carry a name, category and fixed amount. */
+export type RuleDraft = {
+  percent: number;
+  target: string | null;
+  payment?: { name: string; amount: number; categoryId: string | null } | null;
+};
+
+function paymentsError(payments: NonNullable<RuleDraft["payment"]>[]): string | null {
+  if (payments.some((p) => !p.name.trim())) return "Give every payment a name.";
+  if (payments.some((p) => !p.categoryId)) return "Pick a category for every payment.";
+  if (payments.some((p) => !(p.amount > 0))) return "Every payment needs an amount.";
   return null;
 }
 
-/** Each rule's share of `amount`, rounded to whole pesos; the free rest stays in the wallet. */
+function sharesError(shares: RuleDraft[]): string | null {
+  if (shares.some((r) => !r.target)) return "Pick a vault or wallet for every line.";
+  if (shares.some((r) => !(r.percent > 0))) return "Every line needs a percentage above 0.";
+  if (new Set(shares.map((r) => r.target)).size !== shares.length) return "Each vault or wallet can appear once.";
+  if (rulesTotal(shares) > 100) return "The split can't go over 100%.";
+  return null;
+}
+
+/** null when the rules are valid for an income of `amount`; otherwise why not. */
+export function rulesError(rules: RuleDraft[], amount: number): string | null {
+  const payments = rules.flatMap((r) => (r.payment ? [r.payment] : []));
+  const error = sharesError(rules.filter((r) => !r.payment)) ?? paymentsError(payments);
+  if (error || payments.length === 0) return error;
+  const { free } = splitAmounts(amount, rules.map((r) => ({ percent: r.percent, amount: r.payment?.amount })));
+  return free < 0 ? "The split moves more than the income." : null;
+}
+
+/** Each line's pesos: a payment's fixed amount, else its share of `amount` in whole pesos. The free rest stays in the wallet. */
 export function splitAmounts(amount: number, rules: RuleLike[]): { amounts: number[]; free: number } {
-  const amounts = rules.map((r) => Math.round((amount * r.percent) / 100));
+  const amounts = rules.map((r) => r.amount ?? Math.min(Math.round((amount * r.percent) / 100), Math.round(r.cap ?? Infinity)));
   return { amounts, free: amount - amounts.reduce((s, a) => s + a, 0) };
 }
 
@@ -264,7 +305,6 @@ export function percentToCover(need: number, amount: number, othersPercent: numb
 
 // ─── Display ─────────────────────────────────────────────────────────────────
 
-/** Needs the user: landed with a split to approve, or late. */
 /** An expected occurrence close enough that it may have landed without being detected. */
 export function canMarkReceived(o: IncomeOccurrence): boolean {
   return o.status === "expected" && o.daysAway <= RECEIVE_AHEAD_DAYS;
@@ -283,8 +323,9 @@ export function ledgerEffect(match: Pick<IncomeSignal, "source" | "amount"> | nu
   return { kind: "keep" };
 }
 
+/** Needs the user: landed with a split to approve, or late. An extra always has a plan: what's due next, then savings (ADR-093). */
 export function needsAction(o: IncomeOccurrence, hasRules: boolean): boolean {
-  return (o.status === "landed" && hasRules) || o.status === "late";
+  return (o.status === "landed" && (hasRules || o.kind !== "SALARY")) || o.status === "late";
 }
 
 export function occurrenceLabel(o: IncomeOccurrence): string {
@@ -317,14 +358,12 @@ export const KIND_LABELS: Record<IncomeKindValue, string> = {
   OTHER: "Other",
 };
 
-/** The next occurrence worth a Home reminder: a non-salary one within 21 days, or any needing action. */
+/** The income that needs the user on Home, if any. Expected ones are in Coming up. */
 export function homeReminder(
   occurrences: IncomeOccurrence[],
   hasRules: (scheduleId: string) => boolean,
 ): IncomeOccurrence | null {
-  const action = occurrences.find((o) => needsAction(o, hasRules(o.scheduleId)));
-  if (action) return action;
-  return occurrences.find((o) => o.status === "expected" && o.kind !== "SALARY" && o.daysAway <= 21) ?? null;
+  return occurrences.find((o) => needsAction(o, hasRules(o.scheduleId))) ?? null;
 }
 
 /**
@@ -362,7 +401,12 @@ export function comingInRows(occurrences: IncomeOccurrence[], cadenceOf: (schedu
 
 // ─── History (ADR-074) ───────────────────────────────────────────────────────
 
-export type MoveLike = { kind: "vault" | "wallet"; targetId: string; name: string; color: string | null; amount: number };
+export type SplitKind = "vault" | "wallet" | "payment";
+
+/** What a split line does, as its small label. */
+export const SPLIT_KIND_LABELS: Record<SplitKind, string> = { vault: "Vault", wallet: "Transfer", payment: "Payment" };
+
+export type MoveLike = { kind: SplitKind; targetId: string; name: string; color: string | null; amount: number };
 /** One line of what a received split moved; `parts` counts the entries it took (one per expense category). */
 export type IncomeMove = MoveLike & { parts: number };
 

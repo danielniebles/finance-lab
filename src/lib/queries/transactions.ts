@@ -1,4 +1,5 @@
 import { db } from "@/lib/db";
+import { incomeOf, spendOf } from "@/lib/refunds";
 import { getFinancialPeriodBounds } from "@/lib/financial-period-utils";
 import type { TransactionSource } from "@/generated/prisma";
 import type { TagOption } from "@/lib/queries/tags";
@@ -181,9 +182,12 @@ function matchesWallet(item: LedgerItem, walletId?: string): boolean {
   return !walletId || item.walletId === walletId;
 }
 
+/** A vault's refund counts with the expenses it takes away from (ADR-094). */
+const asFlow = (item: LedgerItem) => ({ amount: item.amount, vaultEntry: item.vaultLink });
+
 function matchesType(item: LedgerItem, type?: "expense" | "income"): boolean {
-  if (type === "expense") return item.amount < 0;
-  if (type === "income") return item.amount > 0;
+  if (type === "expense") return spendOf(asFlow(item)) !== 0;
+  if (type === "income") return incomeOf(asFlow(item)) > 0;
   return true;
 }
 
@@ -342,12 +346,9 @@ export async function getTransactionList(
   // type/search stay whole-month by design, so this set is NOT filteredItems.
   const walletScopedItems = allItems.filter((item) => matchesWallet(item, filters?.walletId));
 
-  const monthTotalIncome = walletScopedItems
-    .filter((item) => item.amount > 0 && !item.isTransfer)
-    .reduce((sum, item) => sum + item.amount, 0);
-  const monthTotalExpense = walletScopedItems
-    .filter((item) => item.amount < 0 && !item.isTransfer)
-    .reduce((sum, item) => sum + Math.abs(item.amount), 0);
+  const realItems = walletScopedItems.filter((item) => !item.isTransfer);
+  const monthTotalIncome = realItems.reduce((sum, item) => sum + incomeOf(asFlow(item)), 0);
+  const monthTotalExpense = realItems.reduce((sum, item) => sum + spendOf(asFlow(item)), 0);
 
   const filteredItems = allItems.filter((item) => matchesFilters(item, filters));
   const summaryItems = filters?.category

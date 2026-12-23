@@ -1,4 +1,5 @@
 import { db } from "@/lib/db";
+import { incomeOf, spendOf } from "@/lib/refunds";
 import type { SpendingBlock } from "@/generated/prisma";
 import { getFinancialPeriodBounds, financialMonthYear } from "@/lib/financial-period-utils";
 
@@ -188,13 +189,14 @@ function buildSpendByCategory(
   let uncategorizedCount = 0;
 
   for (const t of transactions) {
-    if (t.amount >= 0) continue;
+    const spend = spendOf(t);
+    if (spend === 0) continue;
     const appCategory = t.appCategory ?? t.moneyLoverCategory?.mapping?.appCategory;
     if (!appCategory) {
       uncategorizedCount++;
       continue;
     }
-    spendByCategory[appCategory.id] = (spendByCategory[appCategory.id] ?? 0) + Math.abs(t.amount);
+    spendByCategory[appCategory.id] = (spendByCategory[appCategory.id] ?? 0) + spend;
   }
 
   return { spendByCategory, uncategorizedCount };
@@ -215,7 +217,8 @@ function buildCategoryBreakdown(
   periodOpen: boolean,
 ) {
   return appCategories.map((cat) => {
-    const spent = spendByCategory[cat.id] ?? 0;
+    // A vault's refund (ADR-094) can be more than the period's spending.
+    const spent = Math.max(0, spendByCategory[cat.id] ?? 0);
     const items = cat.budgetItems;
 
     // Derive budget and type from line items
@@ -300,6 +303,7 @@ export async function getMonthlyAnalysis(month: number, year: number, walletId?:
       where: { date: { gte: start, lt: end }, isTransfer: false, ...(walletId ? { walletId } : {}) },
       include: {
         appCategory: true,
+        vaultEntry: { select: { id: true } },
         moneyLoverCategory: {
           include: { mapping: { include: { appCategory: true } } },
         },
@@ -311,12 +315,8 @@ export async function getMonthlyAnalysis(month: number, year: number, walletId?:
 
   const isInProgress = batch?.status === "IN_PROGRESS";
 
-  const totalIncome = transactions
-    .filter((t) => t.amount > 0)
-    .reduce((sum, t) => sum + t.amount, 0);
-  const totalExpenses = transactions
-    .filter((t) => t.amount < 0)
-    .reduce((sum, t) => sum + Math.abs(t.amount), 0);
+  const totalIncome = transactions.reduce((sum, t) => sum + incomeOf(t), 0);
+  const totalExpenses = transactions.reduce((sum, t) => sum + spendOf(t), 0);
 
   const { spendByCategory, uncategorizedCount } = buildSpendByCategory(transactions);
   // The period is "open" until its exclusive end bound passes; unpaid fixed

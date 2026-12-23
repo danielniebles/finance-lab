@@ -61,6 +61,7 @@ model AppCategory {
   transactions      Transaction[]
   recurringExpenses RecurringExpense[]
   fundedVaults      Vault[]            @relation("VaultFundingCategory")
+  incomeRules       IncomeAllocationRule[]
   counterpartyRules CounterpartyRule[]
   // Tags that hint at this category (Tag.defaultAppCategoryId) — lets the bot
   // map a hashtag like "#uber" straight to a category guess.
@@ -134,6 +135,8 @@ model Transaction {
   // Back-relation for a VaultEntry this transaction was created for (wallet
   // + category vault funding) — see VaultEntry.transactionId.
   vaultEntry           VaultEntry?
+  // Back-relation for the income split payment that recorded this expense (ADR-092).
+  incomeAllocation     IncomeAllocation?
   // Back-relation for a Loan whose money left through this transaction — see
   // Loan.transactionId.
   loan                 Loan?
@@ -494,6 +497,12 @@ model RecurringExpense {
   // Order in which the funding vault's balance covers its expenses (lower
   // first). Null = no manual order: falls back to soonest due (ADR-070).
   vaultPriority   Int?
+  // First day it asks its vault for money (ADR-092). Null = from the start.
+  startsOn        DateTime?
+  // Its monthly set-aside is in its category's "Periodic purchases" budget
+  // item (ADR-084). False = covered by date, with what's left over and the
+  // primas (ADR-093).
+  inBudget        Boolean                   @default(false)
   active          Boolean                   @default(true)
   notes           String?
   createdAt       DateTime                  @default(now())
@@ -588,7 +597,14 @@ model IncomeAllocationRule {
   vault      Vault?         @relation(fields: [vaultId], references: [id], onDelete: Cascade)
   walletId   String?
   wallet     Wallet?        @relation("IncomeRuleWallet", fields: [walletId], references: [id], onDelete: Cascade)
+  // 0 on a payment line, which moves the fixed `amount` instead.
   percent    Float
+  // Payment line (ADR-092): a fixed amount recorded as an expense in
+  // appCategoryId, named `name`. Null on vault and wallet lines.
+  name          String?
+  amount        Float?
+  appCategoryId String?
+  appCategory   AppCategory? @relation(fields: [appCategoryId], references: [id], onDelete: Cascade)
   sortOrder  Int            @default(0)
 }
 
@@ -618,6 +634,9 @@ model IncomeAllocation {
   vaultEntryId   String?       @unique
   vaultEntry     VaultEntry?   @relation(fields: [vaultEntryId], references: [id], onDelete: SetNull)
   transferPairId String?
+  // A payment line's expense (ADR-092). Deleting it in the ledger removes this record too.
+  transactionId  String?       @unique
+  transaction    Transaction?  @relation(fields: [transactionId], references: [id], onDelete: Cascade)
 }
 
 /// A device that gets push notifications (ADR-089). Deleted when its push

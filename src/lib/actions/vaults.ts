@@ -1,11 +1,13 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { budgetForCost, MoveError, type Tx } from "@/lib/cost-moves";
 import { db } from "@/lib/db";
 import { VaultKind, VaultGoalType, TransactionSource } from "@/generated/prisma";
 import { earmarksForEntry } from "@/lib/queries/vault-envelopes";
+import { loadMoneyHeld, moveBetweenVaults, returnToWallet } from "@/lib/vault-moves";
+import type { ArchiveMoney } from "@/lib/vault-money";
 import { appToday, appTodayStored, utcDayNumber } from "@/lib/financial-period-utils";
-import { PERIODIC_BUDGET_ITEM, PERIODIC_VAULT } from "@/lib/periodic-purchases";
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -108,21 +110,88 @@ export async function updateVault(id: string, data: VaultUpdate) {
   revalidateVaultPaths();
 }
 
-/**
- * Archives a vault. The periodic purchases vault (ADR-084) also takes back
- * what it added: its recurring expenses stop and the "Periodic purchases"
- * budget items go, so the budget and the planned saving are as before.
- */
-export async function archiveVault(id: string) {
-  await db.$transaction(async (tx) => {
-    const vault = await tx.vault.update({ where: { id }, data: { archivedAt: new Date() } });
-    if (vault.name !== PERIODIC_VAULT) return;
-    await tx.recurringExpense.updateMany({ where: { fundingVaultId: id }, data: { active: false } });
-    await tx.budgetItem.deleteMany({ where: { name: PERIODIC_BUDGET_ITEM } });
-  });
+export type ArchiveUndo = { vaultId: string; costIds: string[]; entryIds: string[] };
 
+const ARCHIVED_NOTE = "Archived: ";
+
+/** Every peso leaves the vault before it's hidden (ADR-094). */
+async function emptyVault(tx: Tx, vault: { id: string; name: string }, balance: number, money?: ArchiveMoney): Promise<string[]> {
+  if (!money) throw new MoveError(`${vault.name} still has money. Choose where it goes.`);
+  const notes = `${ARCHIVED_NOTE}${vault.name}`;
+  const earmarks = (vaultId: string, amount: number) => earmarksForEntry(tx, vaultId, amount);
+  if (money.to === "vault") {
+    const target = await tx.vault.findFirst({ where: { id: money.vaultId, archivedAt: null, NOT: { id: vault.id } }, select: { id: true } });
+    if (!target) throw new MoveError("Choose the vault that gets the money.");
+    return moveBetweenVaults(tx, { from: vault.id, to: target.id, amount: balance, notes, earmarks });
+  }
+  const wallet = money.walletId ? await tx.wallet.findUnique({ where: { id: money.walletId }, select: { id: true, name: true, accountId: true } }) : null;
+  const held = await loadMoneyHeld(tx, vault.id);
+  if (!wallet && held.some((p) => p.kind !== "unsourced")) throw new MoveError("Choose the wallet that gets the money back.");
+  return returnToWallet(tx, { vault, wallet, notes, earmarks });
+}
+
+async function runMove<T>(move: (tx: Tx) => Promise<T>): Promise<{ error: string } | { value: T }> {
+  try {
+    return { value: await db.$transaction(move) };
+  } catch (err) {
+    if (err instanceof MoveError) return { error: err.message };
+    throw err;
+  }
+}
+
+/**
+ * Archives a vault. Its balance goes back to a wallet or to another vault
+ * first, so no money is left out of sight. Its costs leave the plan and wait
+ * in Blocks › To plan (ADR-093), with their part of the budgets.
+ */
+export async function archiveVault(id: string, money?: ArchiveMoney): Promise<{ error?: string; undo?: ArchiveUndo }> {
+  const res = await runMove(async (tx): Promise<ArchiveUndo> => {
+    const vault = await tx.vault.findUniqueOrThrow({ where: { id }, select: { id: true, name: true, archivedAt: true, entries: { select: { amount: true } } } });
+    if (vault.archivedAt) throw new MoveError(`${vault.name} is already archived.`);
+    const balance = vault.entries.reduce((s, e) => s + e.amount, 0);
+    const entryIds = balance > 0 ? await emptyVault(tx, vault, balance, money) : [];
+    await tx.vault.update({ where: { id }, data: { archivedAt: new Date() } });
+    const costs = await tx.recurringExpense.findMany({ where: { fundingVaultId: id, active: true } });
+    for (const cost of costs) {
+      await tx.recurringExpense.update({ where: { id: cost.id }, data: { active: false } });
+      await budgetForCost(tx, cost, -1);
+    }
+    return { vaultId: id, costIds: costs.map((c) => c.id), entryIds };
+  });
+  if ("error" in res) return res;
   revalidateVaultPaths();
   revalidateExpensesPaths();
+  revalidatePath("/income");
+  return { undo: res.value };
+}
+
+/** The vault comes back with its money and its costs, unless some of it was already used. */
+export async function undoArchiveVault({ vaultId, costIds, entryIds }: ArchiveUndo): Promise<{ error?: string }> {
+  const res = await runMove(async (tx) => {
+    const entries = await tx.vaultEntry.findMany({
+      where: { id: { in: entryIds }, notes: { startsWith: ARCHIVED_NOTE } },
+      select: { id: true, vaultId: true, transactionId: true },
+    });
+    if (entries.length !== entryIds.length) throw new MoveError("That money already moved again, so it can't be undone.");
+    await tx.vaultEntry.deleteMany({ where: { id: { in: entries.map((e) => e.id) } } });
+    await tx.transaction.deleteMany({ where: { id: { in: entries.flatMap((e) => e.transactionId ?? []) } } });
+    for (const target of new Set(entries.map((e) => e.vaultId).filter((v) => v !== vaultId))) {
+      const { _sum } = await tx.vaultEntry.aggregate({ where: { vaultId: target }, _sum: { amount: true } });
+      if ((_sum.amount ?? 0) < 0) throw new MoveError("Some of that money was already spent from the other vault, so it can't be undone.");
+    }
+    await tx.vault.update({ where: { id: vaultId }, data: { archivedAt: null } });
+    // A cost planned somewhere else meanwhile stays there.
+    const costs = await tx.recurringExpense.findMany({ where: { id: { in: costIds }, active: false, fundingVaultId: vaultId } });
+    for (const cost of costs) {
+      await tx.recurringExpense.update({ where: { id: cost.id }, data: { active: true } });
+      await budgetForCost(tx, cost, 1);
+    }
+  });
+  if ("error" in res) return res;
+  revalidateVaultPaths();
+  revalidateExpensesPaths();
+  revalidatePath("/income");
+  return {};
 }
 
 // ─── Vault entries ────────────────────────────────────────────────────────────

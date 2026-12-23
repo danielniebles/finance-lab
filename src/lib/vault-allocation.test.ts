@@ -85,6 +85,14 @@ describe("readEnvelopes", () => {
 });
 
 describe("vaultCoverage", () => {
+  it("asks for nothing before an expense starts, then spreads what's left (ADR-092)", () => {
+    const planned = { ...tecno, startsOn: day("2026-12-25") };
+    expect(vaultCoverage(0, [planned], { ...dec, startDay: 25 }).stillNeeded).toBe(0);
+    const jan = vaultCoverage(0, [planned], { month: 1, year: 2027, startDay: 25 });
+    expect(jan.stillNeeded).toBeCloseTo(vaultCoverage(0, [tecno], { month: 1, year: 2027, startDay: 25 }).stillNeeded);
+    expect(jan.stillNeeded).toBeGreaterThan(0);
+  });
+
   it("asks each expense its uncovered part spread to its due date", () => {
     const out = vaultCoverage(0, [tecno, soat], dec);
     expect(out.lines.map((l) => [l.id, l.setAside])).toEqual([

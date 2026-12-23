@@ -16,7 +16,7 @@ import {
   SegmentedControl,
 } from "@/components/ds";
 import { categorySelectOptions } from "@/components/shared/category-option";
-import { createVault, updateVault, archiveVault } from "@/lib/actions/vaults";
+import { createVault, updateVault } from "@/lib/actions/vaults";
 import { dateInputValue } from "@/lib/format";
 import { amountToDigits, parseISODate } from "@/lib/form-format";
 import { TONE_CLASSES } from "@/lib/status";
@@ -25,7 +25,7 @@ import type { VaultKind, VaultGoalType } from "@/generated/prisma";
 import type { VaultWithMetrics } from "@/lib/queries/vaults";
 import type { VaultPeriod } from "@/lib/vault-utils";
 import type { CategoryOption } from "@/lib/queries/expenses";
-import { PERIODIC_VAULT } from "@/lib/periodic-purchases";
+import { ArchiveVaultDialog, type ArchiveTargets } from "./archive-vault-dialog";
 
 type FormState = {
   name: string;
@@ -88,19 +88,11 @@ type Props = {
   /** Current financial month, for the "per month" preview. */
   period: VaultPeriod;
   categories: CategoryOption[];
+  /** Where an archived vault's money can go. */
+  archiveTargets: ArchiveTargets;
 };
 
-function ArchiveNote({ name }: { name: string }) {
-  return (
-    <p className="text-sm text-muted-foreground">
-      <span className="font-medium text-foreground">{name}</span> will be hidden from the dashboard. Its entries are kept.
-      {name === PERIODIC_VAULT &&
-        " Its purchases stop, the \"Periodic purchases\" budget items go and Analysis › Blocks suggests them again."}
-    </p>
-  );
-}
-
-export function VaultForm({ open, mode, vault, onClose, period, categories }: Props) {
+export function VaultForm({ open, mode, vault, onClose, period, categories, archiveTargets }: Props) {
   const [form, setForm] = useState<FormState>(() => (mode === "edit" && vault ? toFormState(vault) : EMPTY_FORM));
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
@@ -148,25 +140,7 @@ export function VaultForm({ open, mode, vault, onClose, period, categories }: Pr
   const errorHint = error ? <span className={TONE_CLASSES.danger.text}>{error}</span> : undefined;
 
   if (confirmingArchive && vault) {
-    return (
-      <FormDialog
-        open={open}
-        onOpenChange={(o) => !o && handleClose()}
-        title="Archive vault?"
-        footer={
-          <FormFooter hint={errorHint}>
-            <Button type="button" variant="outline" onClick={() => setConfirmingArchive(false)} autoFocus>
-              Cancel
-            </Button>
-            <Button type="button" variant="destructive" disabled={pending} onClick={() => run(() => archiveVault(vault.id))}>
-              Archive
-            </Button>
-          </FormFooter>
-        }
-      >
-        <ArchiveNote name={vault.name} />
-      </FormDialog>
-    );
+    return <ArchiveVaultDialog open={open} vault={vault} {...archiveTargets} onBack={() => setConfirmingArchive(false)} onClose={handleClose} />;
   }
 
   return (

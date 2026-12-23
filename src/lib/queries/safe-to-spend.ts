@@ -200,18 +200,40 @@ async function blockBudgets(period: Period): Promise<{ commitments: Commitment[]
   const spent = await db.transaction.groupBy({
     by: ["appCategoryId"],
     _sum: { amount: true },
-    where: { appCategoryId: { in: categoryIds }, date: { gte: period.start, lt: period.end }, amount: { lt: 0 }, isTransfer: false },
+    where: { appCategoryId: { in: categoryIds }, date: { gte: period.start, lt: period.end }, isTransfer: false, OR: [{ amount: { lt: 0 } }, { vaultEntry: { isNot: null } }] },
   });
-  const spentBy = new Map(spent.map((s) => [s.appCategoryId, Math.abs(s._sum.amount ?? 0)]));
+  const spentBy = new Map(spent.map((s) => [s.appCategoryId, Math.max(0, -(s._sum.amount ?? 0))]));
   const rows = [...budgets].map(([id, b]) => ({ ...b, spent: spentBy.get(id) ?? 0 }));
   return { commitments: essentialsStillBudgeted(rows), categoryIds: committedCategoryIds, budget };
 }
 
 /**
- * Money moved this period from a spending wallet to a savings wallet (a
- * transfer pair whose other side sits in an isSavings, non-spending wallet).
+ * What this period already saved from a spending wallet: moved to a savings
+ * wallet (a transfer pair whose other side sits in an isSavings, non-spending
+ * wallet) or set aside for costs covered by date.
  */
 async function savedThisPeriod(walletIds: string[], period: Period): Promise<number> {
+  const [saved, setAside] = await Promise.all([movedToSavings(walletIds, period), setAsideByDate(walletIds, period)]);
+  return saved + setAside;
+}
+
+/**
+ * Set aside this period for costs covered by date (ADR-093): no monthly
+ * budget holds them, so they come out of what the plan saves. What a vault
+ * gave back (ADR-094) isn't saved any more.
+ */
+async function setAsideByDate(walletIds: string[], period: Period): Promise<number> {
+  const { _sum } = await db.vaultEarmark.aggregate({
+    _sum: { amount: true },
+    where: {
+      recurringExpense: { inBudget: false },
+      vaultEntry: { transaction: { walletId: { in: walletIds }, date: { gte: period.start, lt: period.end } } },
+    },
+  });
+  return Math.max(0, _sum.amount ?? 0);
+}
+
+async function movedToSavings(walletIds: string[], period: Period): Promise<number> {
   const out = await db.transaction.findMany({
     where: {
       walletId: { in: walletIds },
@@ -255,6 +277,7 @@ async function incomeOccurrences(walletIds: string[], periods: Period[]): Promis
       date: { gte: periods[periods.length - 1].start, lt: periods[0].end },
       amount: { gt: 0 },
       isTransfer: false,
+      vaultEntry: { is: null },
       loanPayments: { none: {} },
       loan: { is: null },
     },
@@ -372,7 +395,7 @@ export type SafeToSpendResult = SafeToSpend & {
   openingBase: number;
 };
 
-async function spendingWalletsNow() {
+export async function spendingWalletsNow() {
   const { accounts } = await getWalletBalances();
   const allWallets = accounts.flatMap((a) =>
     a.wallets.map((w) => ({ ...w, label: a.wallets.length > 1 ? w.name : a.name })),

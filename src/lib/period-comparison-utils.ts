@@ -57,6 +57,8 @@ export type CategorizedFlow = {
   category: string | null;
   /** Wallet-to-wallet leg, or a row in a transfer category: never income or spending. */
   isTransfer: boolean;
+  /** Money a vault gave back (ADR-094): takes spending away, never income. */
+  isRefund?: boolean;
 };
 
 export type WindowTotals = {
@@ -73,7 +75,7 @@ export function summarizeWindow(flows: CategorizedFlow[], window: PeriodWindow):
   for (const f of flows) {
     if (f.date < window.start || f.date >= window.end) continue;
     if (f.isTransfer) totals.transfersNet += f.amount;
-    else if (f.amount > 0) totals.income += f.amount;
+    else if (f.amount > 0 && !f.isRefund) totals.income += f.amount;
     else {
       const key = f.category ?? UNCATEGORIZED;
       totals.spend -= f.amount;

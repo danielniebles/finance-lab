@@ -193,6 +193,7 @@ export function VaultsDashboard({ vaults, obligations, recurringData, recurringV
         onClose={() => setVaultFormOpen(false)}
         period={{ month, year, startDay }}
         categories={categories}
+        archiveTargets={{ vaults, walletAccounts }}
       />
 
       {/* Entry form dialog */}

@@ -180,7 +180,7 @@ export type SetAsidePlan = {
  * holds its set-aside every month, so the plan's saving drops by the total.
  */
 export function setAsidePlan(
-  included: PeriodicPurchase[],
+  included: Pick<PeriodicPurchase, "categoryId" | "category" | "monthly">[],
   budgetByCategory: Map<string, number>,
   plannedToSave: number,
 ): SetAsidePlan {

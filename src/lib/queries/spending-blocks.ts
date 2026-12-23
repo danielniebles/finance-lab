@@ -26,7 +26,7 @@ export async function getCategoryAverages(month: number, year: number, walletId?
       const flows = await loadFlows(start, end, walletId);
       const spend: Record<string, number> = {};
       for (const f of flows) {
-        if (f.amount >= 0 || f.isTransfer || !f.category) continue;
+        if ((f.amount >= 0 && !f.isRefund) || f.isTransfer || !f.category) continue;
         spend[f.category] = (spend[f.category] ?? 0) - f.amount;
       }
       return spend;

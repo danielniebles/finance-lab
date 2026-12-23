@@ -1,4 +1,5 @@
 import { db } from "@/lib/db";
+import { incomeOf, spendOf } from "@/lib/refunds";
 import { getFinancialPeriodBounds } from "@/lib/financial-period-utils";
 import { trendWindow, trimLeadingEmpty, type TrendSlot } from "@/lib/trend-utils";
 
@@ -39,6 +40,7 @@ type TrendCategory = { id: string; name: string; budgetItems: { amount: number }
 type TrendTransaction = {
   date: Date;
   amount: number;
+  vaultEntry?: { id: string } | null;
   appCategory: { id: string } | null;
   moneyLoverCategory: { mapping: { appCategory: { id: string } | null } | null } | null;
 };
@@ -58,10 +60,8 @@ function buildMonthPoints(
     const key = `${p.month}-${p.year}`;
     const monthTxns = transactions.filter((t) => periodKeyForDate(periods, t.date) === key);
 
-    const income = monthTxns.filter((t) => t.amount > 0).reduce((s, t) => s + t.amount, 0);
-    const expenses = monthTxns
-      .filter((t) => t.amount < 0)
-      .reduce((s, t) => s + Math.abs(t.amount), 0);
+    const income = monthTxns.reduce((s, t) => s + incomeOf(t), 0);
+    const expenses = monthTxns.reduce((s, t) => s + spendOf(t), 0);
 
     const savingsRate = income > 0 ? ((income - expenses) / income) * 100 : null;
 
@@ -86,15 +86,22 @@ function buildSpendByPeriodAndCategory(
 ): Record<string, Record<string, number>> {
   const spend: Record<string, Record<string, number>> = {};
   for (const t of transactions) {
-    if (t.amount >= 0) continue;
+    const amount = spendOf(t);
+    if (amount === 0) continue;
     const appCategory = t.appCategory ?? t.moneyLoverCategory?.mapping?.appCategory;
     if (!appCategory) continue;
     const key = periodKeyForDate(periods, t.date);
     if (!key) continue;
     spend[key] ??= {};
-    spend[key][appCategory.id] = (spend[key][appCategory.id] ?? 0) + Math.abs(t.amount);
+    spend[key][appCategory.id] = (spend[key][appCategory.id] ?? 0) + amount;
   }
   return spend;
+}
+
+/** A category's spend in one month, null without any. A vault's refund (ADR-094) can be more than it: that's 0. */
+function spentIn(month: Record<string, number> | undefined, categoryId: string): number | null {
+  const spent = month?.[categoryId];
+  return spent === undefined ? null : Math.max(0, spent);
 }
 
 function buildCategoryTrends(
@@ -113,11 +120,11 @@ function buildCategoryTrends(
       id: c.id,
       name: c.name,
       budget: c.budgetItems.reduce((s, i) => s + i.amount, 0),
-      months: periods.map((p) => spendByPeriodAndCategory[`${p.month}-${p.year}`]?.[c.id] ?? null),
+      months: periods.map((p) => spentIn(spendByPeriodAndCategory[`${p.month}-${p.year}`], c.id)),
     }))
     .sort((a, b) => {
-      const sumA = a.months.reduce((s, v) => s + (v ?? 0), 0);
-      const sumB = b.months.reduce((s, v) => s + (v ?? 0), 0);
+      const sumA = a.months.reduce<number>((s, v) => s + (v ?? 0), 0);
+      const sumB = b.months.reduce<number>((s, v) => s + (v ?? 0), 0);
       return sumB - sumA;
     });
 }
@@ -141,6 +148,7 @@ export async function getTrends(n = 6, { includeCurrent = false }: { includeCurr
       where: { isTransfer: false, date: { gte: window[0].start, lt: window[window.length - 1].end } },
       include: {
         appCategory: true,
+        vaultEntry: { select: { id: true } },
         moneyLoverCategory: {
           include: { mapping: { include: { appCategory: true } } },
         },

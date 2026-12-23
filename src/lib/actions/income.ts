@@ -3,14 +3,16 @@
 import { revalidatePath } from "next/cache";
 import { db } from "@/lib/db";
 import { IncomeKind, IncomeReceiptStatus, TransactionSource, type Prisma } from "@/generated/prisma";
+import { MoveError, setAsideForCost, transferTo } from "@/lib/cost-moves";
 import { parseISODate } from "@/lib/form-format";
-import { ledgerEffect, rulesError } from "@/lib/income-display";
+import { ledgerEffect, rulesError, type RuleDraft } from "@/lib/income-display";
 import { fundingChunks } from "@/lib/vault-allocation";
 import { loadVaultEnvelopes } from "@/lib/queries/vault-envelopes";
 
 // Declared income (ADR-069). Nothing here moves money unless the user
 // approved a split: approveIncome writes the receipt and, per approved line,
-// a categorized expense into a vault (ADR-070) or a paired transfer.
+// a categorized expense into a vault (ADR-070), a paired transfer, or a
+// payment recorded as an expense (ADR-092).
 
 type Result = { error?: string };
 
@@ -20,9 +22,6 @@ function revalidateAll() {
   for (const path of PATHS) revalidatePath(path);
 }
 
-/** Same seeded categories as createWalletTransfer (actions/transactions.ts). */
-const TRANSFER_OUT_CATEGORY = "Outgoing Transfer";
-const TRANSFER_IN_CATEGORY = "Incoming Transfer";
 /** Category of income logged from /income (the one manual income uses). */
 const INCOME_CATEGORY = "Income";
 
@@ -32,7 +31,7 @@ function storedDayFromISO(iso: string): Date | null {
   return m ? new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]), 12)) : null;
 }
 
-export type IncomeRuleInput = { target: string | null; percent: number };
+export type IncomeRuleInput = RuleDraft;
 
 export type IncomeScheduleInput = {
   name: string;
@@ -50,11 +49,14 @@ function scheduleError(input: IncomeScheduleInput): string | null {
   if (!storedDayFromISO(input.firstDate)) return "Pick the date you expect it.";
   if (!input.walletId) return "Pick the wallet it lands in.";
   if (input.rules.some((r) => r.target === `wallet:${input.walletId}`)) return "The split can't send money to the wallet it lands in.";
-  return rulesError(input.rules);
+  return rulesError(input.rules, input.amount);
 }
 
 function ruleRows(rules: IncomeRuleInput[]) {
   return rules.map((r, i) => {
+    if (r.payment) {
+      return { percent: 0, sortOrder: i, name: r.payment.name.trim(), amount: Math.round(r.payment.amount), appCategoryId: r.payment.categoryId };
+    }
     const [kind, id] = (r.target ?? "").split(":");
     return { percent: r.percent, sortOrder: i, vaultId: kind === "vault" ? id : null, walletId: kind === "wallet" ? id : null };
   });
@@ -136,7 +138,7 @@ export async function stopIncome(scheduleId: string, dueOn: string | null, today
 
 /**
  * Undo a received or skipped occurrence (ADR-074): the split's vault entries
- * and their transactions, its transfers and the receipt go; the occurrence is
+ * and their transactions, its transfers, its payments and the receipt go; the occurrence is
  * pending again (Landed while its income transaction still matches). The
  * income transaction itself stays: that money did land.
  */
@@ -144,10 +146,10 @@ export async function reopenIncome(receiptId: string): Promise<Result> {
   await db.$transaction(async (tx) => {
     const allocations = await tx.incomeAllocation.findMany({
       where: { receiptId },
-      select: { vaultEntryId: true, transferPairId: true, vaultEntry: { select: { transactionId: true } } },
+      select: { vaultEntryId: true, transferPairId: true, transactionId: true, vaultEntry: { select: { transactionId: true } } },
     });
     const entryIds = allocations.flatMap((a) => (a.vaultEntryId ? [a.vaultEntryId] : []));
-    const movedTxIds = allocations.flatMap((a) => (a.vaultEntry?.transactionId ? [a.vaultEntry.transactionId] : []));
+    const movedTxIds = allocations.flatMap((a) => [a.vaultEntry?.transactionId, a.transactionId].filter((id): id is string => !!id));
     const pairIds = allocations.flatMap((a) => (a.transferPairId ? [a.transferPairId] : []));
     await tx.vaultEntry.deleteMany({ where: { id: { in: entryIds } } });
     await tx.transaction.deleteMany({ where: { OR: [{ id: { in: movedTxIds } }, { transferPairId: { in: pairIds } }] } });
@@ -165,6 +167,10 @@ export type ApproveIncomeInput = {
   signal: { source: "transaction" | "entry"; id: string } | null;
   /** Approved lines only (unticked lines stay free). */
   lines: { ruleId: string; amount: number }[];
+  /** Costs that come back, covered by date (ADR-093): only a prima, bonus or other extra sends them. */
+  costs?: { id: string; amount: number }[];
+  /** The rest, moved to the savings wallet when it lands in another one. */
+  savings?: { walletId: string; amount: number } | null;
   /** Expect `amount` for the next occurrences too. */
   updateExpected: boolean;
 };
@@ -185,6 +191,7 @@ class SplitError extends Error {}
  */
 async function moveToVault(tx: Tx, { receiptId, targetId: vaultId, amount, date }: Move, from: Landing) {
   const { vault, lines } = await loadVaultEnvelopes(tx, vaultId);
+  if (vault.archivedAt) throw new SplitError(`${vault.name} is archived. Reopen the split and try again.`);
   const chunks = fundingChunks(amount, lines, vault.fundingCategoryId);
   if (chunks.some((c) => !c.categoryId)) {
     throw new SplitError(`Pick a funding category for the ${vault.name} vault (Vaults › edit) so its share can be recorded.`);
@@ -218,23 +225,34 @@ async function moveToVault(tx: Tx, { receiptId, targetId: vaultId, amount, date 
 }
 
 async function moveToWallet(tx: Tx, { receiptId, targetId: walletId, amount, date }: Move, from: Landing) {
-  const [outCat, inCat, to] = await Promise.all([
-    tx.appCategory.findUniqueOrThrow({ where: { name: TRANSFER_OUT_CATEGORY }, select: { id: true } }),
-    tx.appCategory.findUniqueOrThrow({ where: { name: TRANSFER_IN_CATEGORY }, select: { id: true } }),
-    tx.wallet.findUniqueOrThrow({ where: { id: walletId }, select: { id: true, name: true } }),
-  ]);
-  const transferPairId = crypto.randomUUID();
-  const leg = { date, source: TransactionSource.MANUAL, isTransfer: true, transferPairId, note: `${from.scheduleName} split` };
-  await tx.transaction.create({ data: { ...leg, amount: -amount, appCategoryId: outCat.id, wallet: from.name, walletId: from.id } });
-  await tx.transaction.create({ data: { ...leg, amount, appCategoryId: inCat.id, wallet: to.name, walletId: to.id } });
+  const transferPairId = await transferTo(tx, walletId, amount, from, { date, label: `${from.scheduleName} split` });
   await tx.incomeAllocation.create({ data: { receiptId, amount, transferPairId } });
+}
+
+type PaymentRule = { name: string | null; appCategoryId: string | null };
+
+/** A payment line is an ordinary expense out of the landing wallet (ADR-092). */
+async function recordPayment(tx: Tx, { receiptId, amount, date }: Omit<Move, "targetId">, rule: PaymentRule, from: Landing) {
+  const transaction = await tx.transaction.create({
+    data: {
+      amount: -amount,
+      date,
+      appCategoryId: rule.appCategoryId,
+      wallet: from.name,
+      walletId: from.id,
+      note: rule.name,
+      source: TransactionSource.MANUAL,
+    },
+  });
+  await tx.incomeAllocation.create({ data: { receiptId, amount, transactionId: transaction.id } });
 }
 
 function approveError(input: ApproveIncomeInput, dueOn: Date | null, receivedOn: Date | null): string | null {
   if (!dueOn || !receivedOn) return "Pick the date it landed.";
   if (!(input.amount > 0)) return "Add the amount that landed.";
-  if (input.lines.some((l) => !(l.amount > 0))) return "Every ticked line needs an amount.";
-  const moved = input.lines.reduce((s, l) => s + l.amount, 0);
+  const moves = [...input.lines, ...(input.costs ?? []), ...(input.savings ? [input.savings] : [])];
+  if (moves.some((l) => !(l.amount > 0))) return "Every ticked line needs an amount.";
+  const moved = moves.reduce((s, l) => s + l.amount, 0);
   if (moved > input.amount) return "The split moves more than what landed.";
   return null;
 }
@@ -257,7 +275,7 @@ export async function approveIncome(input: ApproveIncomeInput): Promise<Result> 
   try {
     await approveMoves(input, { dueOn: dueOn as Date, receivedOn: receivedOn as Date, schedule, from, rules });
   } catch (err) {
-    if (err instanceof SplitError) return { error: err.message };
+    if (err instanceof SplitError || err instanceof MoveError) return { error: err.message };
     throw err;
   }
   revalidateAll();
@@ -269,7 +287,7 @@ type ApproveContext = {
   receivedOn: Date;
   schedule: { id: string };
   from: Landing;
-  rules: Map<string, { vaultId: string | null; walletId: string | null }>;
+  rules: Map<string, PaymentRule & { vaultId: string | null; walletId: string | null }>;
 };
 
 /**
@@ -302,6 +320,16 @@ async function recordLanding(tx: Tx, input: ApproveIncomeInput, receivedOn: Date
   return { transactionId: created.id, accountEntryId: null };
 }
 
+/** An extra's known costs, each into its own envelope, and what goes to savings (ADR-093). */
+async function moveExtra(tx: Tx, input: ApproveIncomeInput, { receiptId, date }: Pick<Move, "receiptId" | "date">, from: Landing) {
+  for (const cost of input.costs ?? []) {
+    const vaultEntryId = await setAsideForCost(tx, cost.id, cost.amount, from, { date, label: from.scheduleName });
+    await tx.incomeAllocation.create({ data: { receiptId, amount: cost.amount, vaultEntryId } });
+  }
+  const { savings } = input;
+  if (savings && savings.walletId !== from.id) await moveToWallet(tx, { receiptId, targetId: savings.walletId, amount: savings.amount, date }, from);
+}
+
 /** The receipt, the income in the ledger and every approved move, in one transaction: all or nothing. */
 async function approveMoves(input: ApproveIncomeInput, { dueOn, receivedOn, schedule, from, rules }: ApproveContext) {
   await db.$transaction(async (tx) => {
@@ -316,7 +344,9 @@ async function approveMoves(input: ApproveIncomeInput, { dueOn, receivedOn, sche
       const move = { receiptId: receipt.id, amount: line.amount, date: receivedOn };
       if (rule?.vaultId) await moveToVault(tx, { ...move, targetId: rule.vaultId }, from);
       else if (rule?.walletId) await moveToWallet(tx, { ...move, targetId: rule.walletId }, from);
+      else if (rule?.appCategoryId) await recordPayment(tx, move, rule, from);
     }
+    await moveExtra(tx, input, { receiptId: receipt.id, date: receivedOn }, from);
     if (input.updateExpected) await tx.incomeSchedule.update({ where: { id: schedule.id }, data: { amount: input.amount } });
   });
 }

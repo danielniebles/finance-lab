@@ -1,5 +1,5 @@
 import { ColorDot, Money } from "@/components/ds";
-import { splitAmounts } from "@/lib/income-display";
+import { linePercents, SPLIT_KIND_LABELS, splitAmounts } from "@/lib/income-display";
 import type { IncomeRuleRow } from "@/lib/queries/income";
 import { cn } from "@/lib/utils";
 
@@ -10,9 +10,15 @@ export function seriesClass(i: number): string {
   return SPLIT_SERIES[i % SPLIT_SERIES.length];
 }
 
-/** Proportional bar of a split: one segment per rule, then what stays free. */
-export function SplitBar({ percents, className }: { percents: number[]; className?: string }) {
-  const free = Math.max(0, 100 - percents.reduce((s, p) => s + p, 0));
+/** "Vault · 5%", "Payment · Family". */
+export function ruleSub(r: IncomeRuleRow): string {
+  return `${SPLIT_KIND_LABELS[r.kind]} · ${r.kind === "payment" ? (r.categoryName ?? "No category") : `${r.percent}%`}`;
+}
+
+/** Proportional bar of a split of `amount`: one segment per line, then what stays free. */
+export function SplitBar({ rules, amount, className }: { rules: IncomeRuleRow[]; amount: number; className?: string }) {
+  const percents = linePercents(amount, rules);
+  const free = Math.max(0, Math.round((100 - percents.reduce((s, p) => s + p, 0)) * 10) / 10);
   return (
     <div
       role="img"
@@ -41,7 +47,7 @@ export function SplitLegs({ rules, amount, walletName }: { rules: IncomeRuleRow[
               <ColorDot color={r.color} className="size-1.5" />
             </span>
             <span className="text-xs text-muted-foreground">
-              {r.kind === "vault" ? "Vault" : "Transfer"} · {r.percent}%
+              {ruleSub(r)}
             </span>
           </span>
           <Money value={amounts[i]} className="text-sm" />

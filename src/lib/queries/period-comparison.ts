@@ -1,4 +1,5 @@
 import { db } from "@/lib/db";
+import { isVaultRefund } from "@/lib/refunds";
 import {
   compareCategorySpend,
   currentPeriodDay,
@@ -90,6 +91,7 @@ export async function loadFlows(from: Date, until: Date, walletId?: string): Pro
       date: true,
       amount: true,
       isTransfer: true,
+      vaultEntry: { select: { id: true } },
       appCategory: category,
       moneyLoverCategory: { select: { mapping: { select: { appCategory: category } } } },
     },
@@ -97,7 +99,7 @@ export async function loadFlows(from: Date, until: Date, walletId?: string): Pro
   // ADR-030: a direct appCategory wins, else the MoneyLover mapping.
   return rows.map((r) => {
     const cat = r.appCategory ?? r.moneyLoverCategory?.mapping?.appCategory ?? null;
-    return { date: r.date, amount: r.amount, category: cat?.name ?? null, isTransfer: r.isTransfer || !!cat?.isTransfer };
+    return { date: r.date, amount: r.amount, category: cat?.name ?? null, isTransfer: r.isTransfer || !!cat?.isTransfer, isRefund: isVaultRefund(r) };
   });
 }
 

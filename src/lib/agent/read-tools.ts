@@ -4,6 +4,7 @@
 // for PROPOSAL_ACTIONS, per backend-nextjs.md guidance.
 
 import { db } from "@/lib/db";
+import { isVaultRefund } from "@/lib/refunds";
 import type { Prisma } from "@/generated/prisma";
 import { getFinancialSnapshot } from "@/lib/queries/chat";
 import { getHealthScore } from "@/lib/queries/health-score";
@@ -109,6 +110,7 @@ type AgentTransactionRow = Prisma.TransactionGetPayload<{
     appCategory: true;
     moneyLoverCategory: { include: { mapping: { include: { appCategory: true } } } };
     walletRef: true;
+    vaultEntry: { select: { id: true } };
   };
 }>;
 
@@ -129,6 +131,8 @@ function toAgentTransaction(t: AgentTransactionRow) {
     note: t.note,
     wallet: t.walletRef?.name ?? t.wallet,
     isTransfer: t.isTransfer,
+    // Money a vault gave back: lowers spending, never income (ADR-094).
+    ...(isVaultRefund(t) ? { isVaultRefund: true } : {}),
   };
 }
 
@@ -154,6 +158,7 @@ async function fetchTransactions(input: Record<string, unknown>): Promise<unknow
         include: { mapping: { include: { appCategory: true } } },
       },
       walletRef: true,
+      vaultEntry: { select: { id: true } },
     },
     orderBy: { date: "asc" },
     take: TRANSACTION_CAP + 1,

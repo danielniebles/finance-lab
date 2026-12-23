@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { budgetForCost } from "@/lib/cost-moves";
 import { db } from "@/lib/db";
 import { rollCycle } from "@/lib/recurring-utils";
 import { reprioritize } from "@/lib/vault-allocation";
@@ -98,12 +99,17 @@ export async function createRecurringExpense(data: {
 
 export async function updateRecurringExpense(id: string, data: RecurringUpdate) {
   validateRecurringUpdate(data);
-  const current = await db.recurringExpense.findUniqueOrThrow({ where: { id }, select: { fundingVaultId: true } });
+  const current = await db.recurringExpense.findUniqueOrThrow({ where: { id } });
   // A manual place belongs to one vault's order; moving vaults starts over by due date.
   const movedVault = data.fundingVaultId !== undefined && data.fundingVaultId !== current.fundingVaultId;
-  await db.recurringExpense.update({
-    where: { id },
-    data: { ...recurringUpdateData(data), ...(movedVault ? { vaultPriority: null } : {}) },
+  await db.$transaction(async (tx) => {
+    const updated = await tx.recurringExpense.update({
+      where: { id },
+      data: { ...recurringUpdateData(data), ...(movedVault ? { vaultPriority: null } : {}) },
+    });
+    // Its category's budget follows its monthly part (ADR-084).
+    if (current.active) await budgetForCost(tx, current, -1);
+    if (updated.active) await budgetForCost(tx, updated, 1);
   });
   revalidatePaths();
 }
@@ -146,7 +152,10 @@ export async function skipRecurringCycle(id: string) {
 }
 
 export async function deleteRecurringExpense(id: string) {
-  await db.recurringExpense.delete({ where: { id } });
+  await db.$transaction(async (tx) => {
+    const expense = await tx.recurringExpense.delete({ where: { id } });
+    if (expense.active) await budgetForCost(tx, expense, -1);
+  });
   revalidatePaths();
 }
 

@@ -31,7 +31,10 @@ export type RecurringExpenseRow = {
   monthsUntilDue: number;
   setAsideThisMonth: number;
   dueThisMonth: boolean;
-  status: "Funded" | "Underfunded" | "DueSoon" | "Overdue";
+  /** Planned: covered by date (ADR-093), not due yet and not fully saved. */
+  status: "Funded" | "Planned" | "Underfunded" | "DueSoon" | "Overdue";
+  /** Its monthly part is in its category's budget; the others are covered by date. */
+  inBudget: boolean;
   /** The latest Pay or Skip (amount 0), the one Undo takes back; null before the first. */
   lastPayment: LastRecurringPayment | null;
 };
@@ -60,10 +63,11 @@ function isOverdue(nextDueDate: Date, month: number, year: number, startDay: num
   return dYear < year || (dYear === year && dMonth < month);
 }
 
-function recurringStatus(overdue: boolean, dueInMonth: boolean, funded: boolean): RecurringExpenseRow["status"] {
+function recurringStatus(overdue: boolean, dueInMonth: boolean, funded: boolean, byDate: boolean): RecurringExpenseRow["status"] {
   if (overdue) return "Overdue";
   if (dueInMonth) return "DueSoon";
-  return funded ? "Funded" : "Underfunded";
+  if (funded) return "Funded";
+  return byDate ? "Planned" : "Underfunded";
 }
 
 type Line = { covered: number; setAside: number; earmarked: number; receivedThisMonth: number };
@@ -126,6 +130,7 @@ export async function getRecurringExpenses(
       isOverdue(dueDate, month, year, startDay),
       dueInMonth,
       !!r.fundingVaultId && line.covered >= r.estimatedAmount - 0.5,
+      !!r.fundingVaultId && !r.inBudget,
     );
 
     return {
@@ -148,6 +153,7 @@ export async function getRecurringExpenses(
       setAsideThisMonth: line.setAside,
       dueThisMonth: dueInMonth,
       status,
+      inBudget: r.inBudget,
       lastPayment: toLastPayment(r.payments[0]),
     };
   });

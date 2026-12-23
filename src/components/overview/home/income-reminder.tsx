@@ -1,19 +1,19 @@
 import Link from "next/link";
 import { Money, StatusChip } from "@/components/ds";
-import { formatStoredDate } from "@/lib/format";
-import { occurrenceLabel, rulesTotal, splitAmounts, type IncomeOccurrence } from "@/lib/income-display";
+import { occurrenceLabel, movedPercent, splitAmounts, type IncomeOccurrence } from "@/lib/income-display";
 import type { IncomeScheduleRow } from "@/lib/queries/income";
+import { shortDayLabel } from "@/lib/safe-to-spend-display";
 import { toneForIncome } from "@/lib/status";
 
 function subline(o: IncomeOccurrence, s: IncomeScheduleRow): React.ReactNode {
-  const day = formatStoredDate(o.dueOn, { month: "short", day: "numeric" });
+  const day = shortDayLabel(o.dueOn);
   if (o.status === "landed") return "Landed · your split is ready to approve";
   if (o.status === "late") return `Expected ~${day} · did it land somewhere else?`;
   if (s.rules.length === 0) return `~${day} · ${s.walletName}`;
   const { free } = splitAmounts(o.expected, s.rules);
   return (
     <>
-      ~{day} · split {rulesTotal(s.rules)}% · <Money value={free} /> free
+      ~{day} · split {movedPercent(o.expected, s.rules)}% · <Money value={free} /> free
     </>
   );
 }

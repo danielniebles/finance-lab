@@ -1,4 +1,5 @@
 import { db } from "@/lib/db";
+import { vaultOrigin, type VaultOrigin } from "@/lib/vault-money";
 import { VaultKind, VaultGoalType } from "@/generated/prisma";
 import {
   classifyVault,
@@ -49,6 +50,8 @@ export type VaultWithMetrics = {
   fundingCategoryId: string | null;
   /** RECURRING: its active expenses in coverage order, with their share of the balance. */
   coverage: VaultCoverageRow[];
+  /** Where its balance came from, for giving it back (ADR-094). */
+  origin: VaultOrigin;
 };
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
@@ -98,7 +101,10 @@ export async function getVaults(
     include: {
       entries: {
         orderBy: { date: "desc" },
-        include: { sourceAccount: { select: { id: true, name: true } } },
+        include: {
+          sourceAccount: { select: { id: true, name: true } },
+          transaction: { select: { walletId: true, appCategoryId: true } },
+        },
       },
       recurringExpenses: EXPENSES_WITH_EARMARKS,
     },
@@ -150,6 +156,7 @@ export async function getVaults(
       contributedThisMonth,
       fundingCategoryId: r.fundingCategoryId,
       coverage: coverage?.lines ?? [],
+      origin: vaultOrigin(r.entries),
     };
   });
 }
@@ -164,6 +171,8 @@ export type VaultObligationItem = {
   requiredThisMonth: number;
   contributedThisMonth: number;
   stillNeeded: number;
+  /** The part asked every month: a goal's, or costs in a monthly budget. Costs covered by date aren't in it (ADR-093). */
+  monthlyNeeded: number;
   status: VaultStatus;
   progressPct: number | null;
 };
@@ -209,8 +218,8 @@ export async function getVaultObligations(
       targetDate: r.targetDate,
     };
 
-    const recurringRequired =
-      r.goalType === "RECURRING" ? recurringCoverage(r.id, balance, r.recurringExpenses, period).stillNeeded : undefined;
+    const coverage = r.goalType === "RECURRING" ? recurringCoverage(r.id, balance, r.recurringExpenses, period) : null;
+    const recurringRequired = coverage?.stillNeeded;
 
     const metrics = computeVaultMetrics(vaultShape, balance, period, recurringRequired);
     const status = classifyVault(vaultShape, balance, contributedThisMonth, period, metrics.requiredThisMonth);
@@ -230,6 +239,7 @@ export async function getVaultObligations(
       requiredThisMonth: metrics.requiredThisMonth,
       contributedThisMonth,
       stillNeeded,
+      monthlyNeeded: coverage ? coverage.lines.filter((l) => !l.byDate).reduce((s, l) => s + l.stillNeeded, 0) : stillNeeded,
       status,
       progressPct: metrics.progressPct,
     };

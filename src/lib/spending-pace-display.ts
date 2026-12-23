@@ -23,7 +23,7 @@ export function cumulativeSpendByDay(flows: CategorizedFlow[], start: Date, days
   const perDay = new Array<number>(days).fill(0);
   const first = dayIndex(start);
   for (const f of flows) {
-    if (f.isTransfer || f.amount >= 0) continue;
+    if (f.isTransfer || (f.amount >= 0 && !f.isRefund)) continue;
     const i = dayIndex(f.date) - first;
     if (i >= 0 && i < days) perDay[i] -= f.amount;
   }

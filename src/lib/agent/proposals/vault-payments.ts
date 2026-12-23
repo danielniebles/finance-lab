@@ -26,7 +26,7 @@ type RawItem = { name?: string; amount?: number; recurringExpenseId?: string };
 type VaultState = Awaited<ReturnType<typeof loadVaultEnvelopes>>;
 
 /** Something the user has to settle; its message goes back to the model. */
-class NeedsAnswer extends Error {}
+export class NeedsAnswer extends Error {}
 
 const normalize = (s: string) =>
   s.normalize("NFD").replace(/\p{Diacritic}/gu, "").trim().toLowerCase();
@@ -47,7 +47,7 @@ function matchesFor<T extends Named>(text: string, options: T[]): T[] {
 
 const names = (options: Named[]) => options.map((o) => o.name).join(", ");
 
-async function resolveVault(text: string): Promise<Named> {
+export async function resolveVault(text: string): Promise<Named> {
   const vaults = await db.vault.findMany({ where: { archivedAt: null }, select: { id: true, name: true } });
   const found = matchesFor(text, vaults);
   if (found.length === 1) return found[0];
@@ -86,16 +86,23 @@ function resolvePayments(rawItems: RawItem[], state: VaultState): VaultPaymentIn
   return payments;
 }
 
+/** The wallet paying the top-up. */
+function resolveTopUpWallet(text: string | undefined, topUp: number, vaultName: string): Promise<Named> {
+  return resolveWallet(
+    text,
+    `${vaultName} is ${formatCOP(topUp)} short. If the user already said which wallet pays the top-up, call again with its exact name; otherwise ask which one.`,
+  );
+}
+
 /**
- * The wallet paying the top-up. No fallback, not even an account's default
+ * The wallet the user named, or `ask` with the options. No fallback, not even an account's default
  * wallet when it has several: a guessed wallet would be charged.
  */
-async function resolveTopUpWallet(text: string | undefined, topUp: number, vaultName: string): Promise<Named> {
+export async function resolveWallet(text: string | undefined, ask: string): Promise<Named> {
   const accounts = await db.savingsAccount.findMany({
     select: { name: true, wallets: { select: { id: true, name: true } } },
   });
   const wallets = accounts.flatMap((a) => a.wallets.map((w) => ({ ...w, account: a.name, full: `${a.name} ${w.name}` })));
-  const ask = `${vaultName} is ${formatCOP(topUp)} short. If the user already said which wallet pays the top-up, call again with its exact name; otherwise ask which one.`;
   const list = (options: typeof wallets) => `Options: ${options.map((w) => w.full).join(", ")}.`;
   if (!text) throw new NeedsAnswer(`${ask} ${list(wallets)}`);
 

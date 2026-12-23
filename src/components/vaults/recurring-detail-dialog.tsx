@@ -9,7 +9,7 @@ import { moveRecurringPriority, skipRecurringCycle, undoRecurringPayment } from 
 import { TONE_CLASSES, toneForRecurringStatus } from "@/lib/status";
 import { cadenceLabel, coveragePlace, lastPaymentCopy } from "@/lib/vault-display";
 import { rollCycle } from "@/lib/recurring-utils";
-import { CoverageCell, statusLabel } from "./recurring-coverage";
+import { CoverageCell, SetAside, statusLabel } from "./recurring-coverage";
 import type { LastRecurringPayment, RecurringExpenseRow } from "@/lib/queries/recurring";
 
 type Confirming = "skip" | "undo" | null;
@@ -104,10 +104,7 @@ export function RecurringDetailDialog({
           {
             label: "Set aside",
             value: (
-              <>
-                <Money value={expense.setAsideThisMonth} />
-                <span className="text-xs text-muted-foreground">/mo</span>
-              </>
+              <SetAside item={expense} />
             ),
           },
         ]}
