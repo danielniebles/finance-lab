@@ -47,22 +47,23 @@ function MonthRow({ item, debtors, onOpen }: { item: ComingUpItem; debtors: numb
         type="button"
         aria-haspopup="dialog"
         onClick={onOpen}
-        className="-mx-2 grid min-h-14 w-[calc(100%+1rem)] grid-cols-[2.75rem_minmax(0,1fr)] items-center gap-3 rounded-lg px-2 py-1.5 text-left transition-colors hover:bg-muted/60 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+        // Phones: the amount shares the title's line, so the detail gets the full width. Wider: centred like the other rows.
+        className="-mx-2 grid min-h-14 w-[calc(100%+1rem)] grid-cols-[2.75rem_minmax(0,1fr)_auto] content-center items-center gap-x-3 gap-y-0.5 rounded-lg px-2 py-1.5 text-left text-sm font-medium transition-colors hover:bg-muted/60 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
       >
-        <DateTile date={item.date} />
-        <span className="flex min-w-0 flex-col gap-0.5">
-          <span className="flex items-center justify-between gap-2 text-sm font-medium">
-            <span className="truncate">{item.title}</span>
-            <span className="flex shrink-0 items-center gap-1">
-              <Money value={item.amount} signed />
-              <ChevronRightIcon className="size-4 text-muted-foreground" aria-hidden />
-            </span>
-          </span>
-          <span className="text-xs leading-relaxed text-muted-foreground">
+        <span className="row-span-2">
+          <DateTile date={item.date} />
+        </span>
+        <span className="truncate">{item.title}</span>
+        <span className="flex items-center gap-1 sm:row-span-2">
+          <Money value={item.amount} signed />
+          <ChevronRightIcon className="size-4 text-muted-foreground" aria-hidden />
+        </span>
+        <span className="flex flex-col gap-0.5 text-xs leading-relaxed font-normal text-muted-foreground max-sm:col-span-2">
+          <span>
             <DetailText parts={item.detail} />
           </span>
           {debtors > 0 && (
-            <span className="text-xs leading-relaxed text-muted-foreground">
+            <span>
               For debtors <Money value={debtors} />, not counted
             </span>
           )}
