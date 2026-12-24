@@ -95,7 +95,11 @@ Read `DESIGN.md` before building UI; §7 maps it to code. `/settings/design-syst
 - Server components can't call client-only helpers (e.g. `buttonVariants`); use plain classes on `Link`.
 
 **Building or changing a screen**
-0. Mockups first, before code: add the screen's boards (desktop + phone, e.g. `TrendsPace` + `TrendsPacePhone`) as a new titled row on the mockup canvas **Finance Lab Home** (https://claude.ai/artifact/S5dE8QJ5YB8R6sV2oZEiHa), built from the **Finance Lab** design-system artifact (https://claude.ai/artifact/MvomguAM8P5TJVb4mREE5V: tokens in 6 themes, fonts, static component previews). Both are references for mockups only and don't auto-sync; the code follows DESIGN.md and the guard tests.
+0. Mockups first, before code: add the screen's boards (desktop + phone, e.g. `TrendsPace` + `TrendsPacePhone`) to the mockup canvas **Finance Lab Home** (https://claude.ai/artifact/S5dE8QJ5YB8R6sV2oZEiHa), built from the **Finance Lab** design-system artifact (https://claude.ai/artifact/MvomguAM8P5TJVb4mREE5V: tokens in 6 themes, fonts, static component previews). Both are references for mockups only and don't auto-sync; the code follows DESIGN.md and the guard tests.
+   - **Page:** the canvas has one page per topic (Home, Costs that come back, Expenses, Installments, Savings & Loans, Vaults, Income, Trends, Settings, Page patterns, Icons, Native theme). Use the page that fits. If none does, propose a new one (name + what goes in it) and wait for Daniel's OK before creating it.
+   - **Row:** one titled row per design, the current one at the top of its page and older iterations below. Move the rows down to make room; never cover or delete an old iteration.
+   - **Status note:** a sticky to the left of the row, starting with its status: Proposal (blue), Implemented (green), Implemented with changes (orange), Replaced (gray), On hold (purple). Then the ADR and what differs from the mockup.
+   - **After shipping:** update the row's note, and the note of any row it replaces.
 1. Check DESIGN.md §7 and an already-migrated screen (Home, Expenses, Vaults, Installments, Loans, Trends, Settings › Wallets).
 2. Build from `components/ds` + tones; no new colour classes.
 3. Check it at 1440px and 390px wide, light and dark, in all three families (Settings › Appearance).

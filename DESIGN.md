@@ -274,7 +274,7 @@ Used for severity labels (OK / Issue / Critical / Unplanned), card tags ("Credit
 
 This section maps the rules above to code. Use it when building or migrating a screen.
 
-**Mockups:** new screens are designed first on the canvas artifact **Finance Lab Home** (https://claude.ai/artifact/S5dE8QJ5YB8R6sV2oZEiHa), one titled row per feature with desktop + phone boards, using the **Finance Lab** design-system artifact (https://claude.ai/artifact/MvomguAM8P5TJVb4mREE5V). Those artifacts are for mockups and don't auto-sync with `globals.css`; when they disagree, this file and the code win.
+**Mockups:** new screens are designed first on the canvas artifact **Finance Lab Home** (https://claude.ai/artifact/S5dE8QJ5YB8R6sV2oZEiHa), on the page for their topic, one titled row per design (desktop + phone boards) with a status note (rules in CLAUDE.md, "Building or changing a screen"), using the **Finance Lab** design-system artifact (https://claude.ai/artifact/MvomguAM8P5TJVb4mREE5V). Those artifacts are for mockups and don't auto-sync with `globals.css`; when they disagree, this file and the code win.
 
 ### Themes
 
