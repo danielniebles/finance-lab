@@ -1,5 +1,5 @@
 import { db } from "@/lib/db";
-import { costsToReplan, mergeCandidates, type CostCandidate, type LeftOutCost, type RestingCost } from "@/lib/cost-candidates";
+import { costsToReplan, mergeCandidates, soonestFirst, type CostCandidate, type LeftOutCost, type RestingCost } from "@/lib/cost-candidates";
 import { COST_ROW, type CostPlan, type PlanPrima } from "@/lib/cost-plan";
 import { appToday } from "@/lib/financial-period-utils";
 import { dayValue, occurrenceDates } from "@/lib/income-display";
@@ -168,7 +168,7 @@ export async function getCostReview(): Promise<CostReview> {
         return { ...p, found: seen?.everyMonths === 12 ? { everyMonths: 12, nextOn: seen.nextOn } : null };
       }),
     },
-    toPlan: [...replan, ...found.filter((c) => !dismissed.has(c.key))],
+    toPlan: soonestFirst([...replan, ...found.filter((c) => !dismissed.has(c.key))]),
     leftOut: [
       ...out.map((c) => ({ key: `${COST_ROW}${c.id}`, name: c.name, amount: c.amount, everyMonths: c.everyMonths })),
       ...found.filter((c) => dismissed.has(c.key)).map(({ key, name, amount, everyMonths }) => ({ key, name, amount, everyMonths })),

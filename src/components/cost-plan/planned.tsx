@@ -4,7 +4,7 @@ import { useState } from "react";
 import { Money } from "@/components/ds";
 import { Button } from "@/components/ui/button";
 import { saveCostPlan } from "@/lib/actions/cost-plan";
-import { changedChoices, choiceOptions, outcomeChange, plannedGroups, type PlannedGroup } from "@/lib/cost-plan-display";
+import { changedChoices, changesLabel, choiceOptions, outcomeChange, plannedGroups, type PlannedGroup } from "@/lib/cost-plan-display";
 import type { CostPlan, PlanChoices } from "@/lib/cost-plan";
 import { MONTH_NAMES } from "@/lib/format";
 import { TONE_CLASSES } from "@/lib/status";
@@ -104,7 +104,7 @@ export function PlannedCosts({ plan, today }: { plan: CostPlan; today: Date }) {
               Cancel
             </Button>
             <Button disabled={pending} onClick={() => run(() => saveCostPlan(changed), "Plan saved", () => setChoices({}))}>
-              {pending ? "Saving…" : `Save ${n} ${n === 1 ? "change" : "changes"}`}
+              {pending ? "Saving…" : `Save ${changesLabel(n)}`}
             </Button>
           </div>
         </>

@@ -8,6 +8,7 @@ import type { DatedCost } from "@/lib/cost-plan";
 import { MONTH_NAMES } from "@/lib/format";
 import type { UnpaidBill } from "@/lib/home-insights";
 import type { IncomeOccurrence } from "@/lib/income-display";
+import { isForDebtor } from "@/lib/installment-display";
 import type { IncomePlan } from "@/lib/queries/income";
 import type { DueThisMonth } from "@/lib/queries/installments";
 import type { RecurringExpenseRow } from "@/lib/queries/recurring";
@@ -190,18 +191,58 @@ export type ComingUpItem = {
   amount: number;
 };
 
-/** The next financial month opening: what it asks for on day one. */
-export type NextMonthStart = { month: number; startsOn: Date; bills: number[]; installments: number[] };
+/** A bill or an installment slot of the next month. `note`: "8 of 12", with the debtor's name when it's theirs. */
+export type MonthLine = { key: string; name: string; note?: string; amount: number };
+
+/** The next financial month opening: what it asks for on day one. `endsOn` is its last day. */
+export type NextMonthStart = { month: number; year: number; startsOn: Date; endsOn: Date; bills: MonthLine[]; installments: MonthLine[]; debtors: MonthLine[] };
+
+export type MonthDetail = NextMonthStart & { totals: { bills: number; installments: number; debtors: number; yours: number } };
+
+/** Its lines biggest first, with their totals. Debtors' slots are theirs: listed, never in `yours` (as in Safe to spend and Blocks). */
+export function monthDetail(next: NextMonthStart): MonthDetail {
+  const sorted = (lines: MonthLine[]) => [...lines].sort((a, b) => b.amount - a.amount);
+  const total = (lines: MonthLine[]) => lines.reduce((s, l) => s + l.amount, 0);
+  const bills = total(next.bills);
+  const installments = total(next.installments);
+  return {
+    ...next,
+    bills: sorted(next.bills),
+    installments: sorted(next.installments),
+    debtors: sorted(next.debtors),
+    totals: { bills, installments, debtors: total(next.debtors), yours: bills + installments },
+  };
+}
+
+type Slot = Pick<DueThisMonth, "installmentNum" | "amount" | "payment"> & {
+  installment: Pick<DueThisMonth["installment"], "id" | "description" | "numInstallments" | "debtorId" | "debtorName" | "fundingAccountId">;
+};
+
+/** Unpaid slots split between the user's own and the ones bought for a debtor. */
+export function slotLines(due: Slot[]): { installments: MonthLine[]; debtors: MonthLine[] } {
+  const unpaid = due.filter((d) => d.payment === null);
+  const line = ({ installment: i, installmentNum, amount }: Slot): MonthLine => {
+    const slot = `${installmentNum} of ${i.numInstallments}`;
+    return { key: `${i.id}:${installmentNum}`, name: i.description, note: i.debtorName ? `${i.debtorName} · ${slot}` : slot, amount };
+  };
+  return {
+    installments: unpaid.filter((d) => !isForDebtor(d.installment)).map(line),
+    debtors: unpaid.filter((d) => isForDebtor(d.installment)).map(line),
+  };
+}
 
 function count(n: number, one: string): string {
   return `${n} ${n === 1 ? one : `${one}s`}`;
 }
 
-function monthStartItem(next: NextMonthStart): ComingUpItem[] {
-  const parts = [...(next.bills.length > 0 ? [count(next.bills.length, "bill")] : []), ...(next.installments.length > 0 ? [count(next.installments.length, "installment")] : [])];
-  if (parts.length === 0) return [];
-  const total = [...next.bills, ...next.installments].reduce((s, a) => s + a, 0);
-  return [{ key: "month", date: next.startsOn, title: `${MONTH_NAMES[next.month - 1]} starts`, detail: [`${parts.join(" and ")} to pay`], short: 0, amount: -total }];
+/** Key of the item that opens the month's detail. */
+export const MONTH_ITEM = "month";
+
+function monthStartItem({ month, startsOn, bills, installments, debtors, totals }: MonthDetail): ComingUpItem[] {
+  if (bills.length + installments.length + debtors.length === 0) return [];
+  const parts = [...(bills.length > 0 ? [count(bills.length, "bill")] : []), ...(installments.length > 0 ? [count(installments.length, "installment")] : [])];
+  const detail = parts.length > 0 ? parts.join(" and ") : "Nothing of yours to pay";
+  return [{ key: MONTH_ITEM, date: startsOn, title: `${MONTH_NAMES[month - 1]} starts`, detail: [detail], short: 0, amount: 0 - totals.yours }];
 }
 
 function costDetail({ cost, covered }: DatedCost): Pick<ComingUpItem, "detail" | "short"> {
@@ -210,6 +251,8 @@ function costDetail({ cost, covered }: DatedCost): Pick<ComingUpItem, "detail" |
   if (short < 1) return { detail: [`Covered in ${cost.vaultName}`], short: 0 };
   return { detail: [`${cost.vaultName} has `, Math.round(covered), ", "], short };
 }
+
+export type ComingUp = { items: ComingUpItem[]; month: MonthDetail; in: number; out: number };
 
 /** Income expected, the month that opens and the costs due in the next 30 days, by date. */
 export function comingUp({
@@ -222,13 +265,14 @@ export function comingUp({
   next: NextMonthStart;
   costs: DatedCost[];
   today: Date;
-}): { items: ComingUpItem[]; in: number; out: number } {
+}): ComingUp {
+  const month = monthDetail(next);
   const until = new Date(today.getTime() + (COMING_UP_DAYS + 1) * DAY_MS);
   const income = occurrences
     .filter((o) => o.status === "expected" && o.dueOn >= today)
     .map((o): ComingUpItem => ({ key: `${o.scheduleId}:${o.dueOn.getTime()}`, date: o.dueOn, title: o.name, detail: ["Expected"], short: 0, amount: o.expected }));
   const due = costs.map((d): ComingUpItem => ({ key: `${d.cost.id}:${d.dueOn.getTime()}`, date: d.dueOn, title: d.cost.name, ...costDetail(d), amount: -d.cost.amount }));
-  const items = [...income, ...monthStartItem(next), ...due].filter((i) => i.date < until).sort((a, b) => a.date.getTime() - b.date.getTime());
+  const items = [...income, ...monthStartItem(month), ...due].filter((i) => i.date < until).sort((a, b) => a.date.getTime() - b.date.getTime());
   const sum = (sign: 1 | -1) => items.reduce((s, i) => s + Math.max(0, sign * i.amount), 0);
-  return { items, in: sum(1), out: sum(-1) };
+  return { items, month, in: sum(1), out: sum(-1) };
 }

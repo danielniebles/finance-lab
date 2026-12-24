@@ -5,7 +5,7 @@ import { Money, SegmentedControl } from "@/components/ds";
 import { Button } from "@/components/ui/button";
 import { putBackCost, saveCostPlan } from "@/lib/actions/cost-plan";
 import { everyLabel, type LeftOutCost } from "@/lib/cost-candidates";
-import { COSTS_SECTION_ID } from "@/lib/cost-plan-display";
+import { changesLabel, chosenHint, COSTS_SECTION_ID } from "@/lib/cost-plan-display";
 import { TONE_CLASSES } from "@/lib/status";
 import { PlannedCosts } from "./planned";
 import { CandidateChanges, CandidateRows, useCandidateChoices, type PlanReview } from "./to-plan";
@@ -13,24 +13,48 @@ import { usePlanAction } from "./use-plan-action";
 
 type Tab = "to-plan" | "planned" | "left-out";
 
-function ToPlan({ review }: { review: PlanReview }) {
-  const { choices, setChoices } = useCandidateChoices(review.toPlan);
-  const { run, pending, error } = usePlanAction();
-  if (review.toPlan.length === 0) return <p className="text-sm text-muted-foreground">Nothing new to plan. Costs that repeat in your history show up here.</p>;
+/** The save, once something is chosen. On phones it stays in reach, above the bottom nav. */
+function SaveBar({ chosen, total, pending, error, onClear, onSave }: { chosen: number; total: number; pending: boolean; error: string | null; onClear: () => void; onSave: () => void }) {
   return (
-    <div className="grid items-start gap-x-8 gap-y-5 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
-      <CandidateRows review={review} choices={choices} disabled={pending} onChange={setChoices} />
-      <div className="flex flex-col gap-4">
-        <CandidateChanges review={review} choices={choices} />
-        {error && (
-          <p role="alert" className={`text-sm ${TONE_CLASSES.danger.text}`}>
-            {error}
-          </p>
-        )}
-        <Button className="self-end max-sm:h-11 max-sm:self-stretch" disabled={pending || Object.keys(choices).length === 0} onClick={() => run(() => saveCostPlan(choices), "Plan saved", () => setChoices({}))}>
-          {pending ? "Saving…" : "Save plan"}
+    <div className="flex flex-wrap items-center justify-between gap-3 max-sm:fixed max-sm:inset-x-4 max-sm:bottom-[calc(env(safe-area-inset-bottom)+5.5rem)] max-sm:z-30 max-sm:in-data-keyboard:hidden max-sm:rounded-xl max-sm:border max-sm:border-border/60 max-sm:bg-popover max-sm:p-3">
+      {error ? (
+        <p role="alert" className={`text-sm ${TONE_CLASSES.danger.text}`}>
+          {error}
+        </p>
+      ) : (
+        <p className="text-xs text-muted-foreground">{chosenHint(chosen, total)}</p>
+      )}
+      <div className="flex gap-2 max-sm:w-full max-sm:[&>button]:h-11 max-sm:[&>button]:flex-1">
+        <Button variant="outline" disabled={pending} onClick={onClear}>
+          Clear
+        </Button>
+        <Button disabled={pending} onClick={onSave}>
+          {pending ? "Saving…" : `Save ${changesLabel(chosen)}`}
         </Button>
       </div>
+    </div>
+  );
+}
+
+function ToPlan({ review }: { review: PlanReview }) {
+  const { choices, setChoices, chosen } = useCandidateChoices(review.toPlan);
+  const { run, pending, error } = usePlanAction();
+  const clear = () => setChoices({});
+  if (review.toPlan.length === 0) return <p className="text-sm text-muted-foreground">Nothing new to plan. Costs that repeat in your history show up here.</p>;
+  return (
+    <div className="flex flex-col gap-4">
+      <CandidateRows review={review} choices={choices} disabled={pending} onChange={setChoices} columns />
+      <CandidateChanges review={review} choices={choices} columns />
+      {chosen > 0 && (
+        <SaveBar
+          chosen={chosen}
+          total={review.toPlan.length}
+          pending={pending}
+          error={error}
+          onClear={clear}
+          onSave={() => run(() => saveCostPlan(choices), `${changesLabel(chosen)} saved`, clear)}
+        />
+      )}
     </div>
   );
 }

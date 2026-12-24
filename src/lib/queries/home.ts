@@ -1,8 +1,7 @@
 import { db } from "@/lib/db";
 import { byDateBefore, planGroups, shareByDate, usualCapacity, pace, totals, type CostPlan, type DatedCost, type Horizons, type Pace } from "@/lib/cost-plan";
-import { unpaidBills } from "@/lib/bill-display";
-import { appToday } from "@/lib/financial-period-utils";
-import { biggestBudgetGap, comingUp, COMING_UP_DAYS, type BudgetGap } from "@/lib/home-plan";
+import { appToday, getFinancialPeriodBounds } from "@/lib/financial-period-utils";
+import { biggestBudgetGap, comingUp, COMING_UP_DAYS, slotLines, type BudgetGap } from "@/lib/home-plan";
 import { addMonthsClamped, type IncomeOccurrence } from "@/lib/income-display";
 import { getBills } from "@/lib/queries/bills";
 import { getMonthSummary } from "@/lib/queries/installments";
@@ -72,15 +71,18 @@ export async function getComingUp({
 }) {
   const next = shiftMonth({ month, year }, 1);
   const today = appToday();
+  const startDay = parseInt(process.env.FINANCIAL_MONTH_START_DAY ?? "1", 10);
+  const { end } = getFinancialPeriodBounds(next.month, next.year, startDay);
   const [bills, installments] = await Promise.all([getBills(next.month, next.year), getMonthSummary(next.month, next.year)]);
   return comingUp({
     occurrences,
     today,
     next: {
-      month: next.month,
+      ...next,
       startsOn: periodEnd,
-      bills: unpaidBills(bills.bills).map((b) => b.amount),
-      installments: installments.dueThisMonth.filter((d) => d.payment === null).map((d) => d.amount),
+      endsOn: new Date(end.getTime() - 86_400_000),
+      bills: bills.bills.filter((b) => !b.paid).map((b) => ({ key: b.id, name: b.name, amount: b.budget })),
+      ...slotLines(installments.dueThisMonth),
     },
     costs: byDateBefore(plan, new Date(today.getTime() + (COMING_UP_DAYS + 1) * 86_400_000)),
   });

@@ -1,13 +1,63 @@
 "use client";
 
-import { Money, OptionSelect } from "@/components/ds";
+import { INLINE_LINK_CLASSES, Money, OptionSelect } from "@/components/ds";
 import { Input } from "@/components/ui/input";
 import type { ChoiceOption } from "@/lib/cost-plan-display";
 import type { PlanChoice } from "@/lib/cost-plan";
 import { TONE_CLASSES } from "@/lib/status";
 import { cn } from "@/lib/utils";
 
-const GRID = "grid grid-cols-[minmax(0,1fr)_9rem] items-center gap-3 sm:grid-cols-[minmax(0,1fr)_11rem]";
+const GRID = "grid grid-cols-[minmax(0,1fr)_8.5rem] items-center gap-2 sm:gap-3 sm:grid-cols-[minmax(0,1fr)_11rem]";
+
+type Suggested = { label: string; onUse: () => void };
+
+function SuggestionLine({ name, suggestion, disabled }: { name: string; suggestion: Suggested; disabled: boolean }) {
+  return (
+    <p className="flex flex-wrap items-center gap-x-2.5 text-xs text-muted-foreground">
+      Suggested: {suggestion.label}
+      <button type="button" aria-label={`Use ${suggestion.label} for ${name}`} disabled={disabled} onClick={suggestion.onUse} className={cn(INLINE_LINK_CLASSES, "min-h-6 max-sm:min-h-11")}>
+        Use it
+      </button>
+    </p>
+  );
+}
+
+function NewVaultName({ choice, disabled, onChange }: { choice: PlanChoice; disabled: boolean; onChange: (choice: PlanChoice) => void }) {
+  return (
+    <label className={GRID}>
+      <span className="text-xs text-muted-foreground">Name of the new vault</span>
+      <Input className="h-10" value={choice.newVault ?? ""} maxLength={40} disabled={disabled} onChange={(e) => onChange({ to: "new", newVault: e.target.value })} />
+    </label>
+  );
+}
+
+type PaidFromProps = {
+  name: string;
+  choice: PlanChoice | null;
+  options: ChoiceOption[];
+  /** Differs from how it's paid today: its field takes the accent border. */
+  changed?: boolean;
+  disabled: boolean;
+  onChange: (choice: PlanChoice) => void;
+  /** Lets a chosen cost go back to not chosen. */
+  onClear?: () => void;
+};
+
+function PaidFrom({ name, choice, options, changed = false, disabled, onChange, onClear }: PaidFromProps) {
+  return (
+    <div className={cn(changed && "[&_[data-slot=select-trigger]]:border-primary [&_div:has(>select)]:border-primary")}>
+      <OptionSelect
+        ariaLabel={`Pay ${name} from`}
+        value={choice?.to ?? null}
+        onChange={(to) => (to ? onChange({ to, newVault: choice?.newVault }) : onClear?.())}
+        options={options}
+        placeholder="Choose…"
+        noneLabel={onClear && choice ? "Decide later" : undefined}
+        disabled={disabled}
+      />
+    </div>
+  );
+}
 
 /** One cost and where it's paid from. "New vault…" asks for its name right below. */
 export function ChoiceRow({
@@ -18,22 +68,19 @@ export function ChoiceRow({
   warning,
   choice,
   options,
-  changed = false,
+  changed,
+  suggestion,
   disabled,
   onChange,
-}: {
-  name: string;
+  onClear,
+}: PaidFromProps & {
   amount: number;
-  when: string;
+  when: React.ReactNode;
   /** Pesos its vault already holds for it. */
   saved?: number;
   warning?: string | null;
-  choice: PlanChoice | null;
-  options: ChoiceOption[];
-  /** Differs from how it's paid today: its field takes the accent border. */
-  changed?: boolean;
-  disabled: boolean;
-  onChange: (choice: PlanChoice) => void;
+  /** Offered under the cost while nothing is chosen. */
+  suggestion?: Suggested | null;
 }) {
   return (
     <li className="flex flex-col gap-2 border-t border-border/60 py-2 first:border-t-0">
@@ -50,40 +97,21 @@ export function ChoiceRow({
             )}
           </span>
         </span>
-        <div className={cn(changed && "[&_[data-slot=select-trigger]]:border-primary [&_div:has(>select)]:border-primary")}>
-          <OptionSelect
-            ariaLabel={`Pay ${name} from`}
-            value={choice?.to ?? null}
-            onChange={(to) => to && onChange({ to, newVault: choice?.newVault })}
-            options={options}
-            placeholder="Choose a vault"
-            disabled={disabled}
-          />
-        </div>
+        <PaidFrom name={name} choice={choice} options={options} changed={changed} disabled={disabled} onChange={onChange} onClear={onClear} />
       </div>
-      {choice?.to === "new" && (
-        <label className={GRID}>
-          <span className="text-xs text-muted-foreground">Name of the new vault</span>
-          <Input
-            className="h-10"
-            value={choice.newVault ?? ""}
-            maxLength={40}
-            disabled={disabled}
-            onChange={(e) => onChange({ to: "new", newVault: e.target.value })}
-          />
-        </label>
-      )}
+      {!choice && suggestion && <SuggestionLine name={name} suggestion={suggestion} disabled={disabled} />}
+      {choice?.to === "new" && <NewVaultName choice={choice} disabled={disabled} onChange={onChange} />}
       {warning && <p className={cn("text-xs leading-relaxed", TONE_CLASSES.caution.text)}>{warning}</p>}
     </li>
   );
 }
 
 /** "What changes", before saving it. */
-export function ChangesPanel({ children, note }: { children: React.ReactNode; note?: string }) {
+export function ChangesPanel({ children, note, columns = false }: { children: React.ReactNode; note?: string; columns?: boolean }) {
   return (
     <div className="flex flex-col gap-2 rounded-xl border border-border/60 bg-muted/40 p-4">
       <h3 className="text-sm font-semibold">What changes</h3>
-      <dl className="flex flex-col gap-1.5 text-sm">{children}</dl>
+      <dl className={cn("grid gap-x-12 gap-y-1.5 text-sm", columns && "lg:grid-cols-2")}>{children}</dl>
       {note && <p className="text-xs leading-relaxed text-muted-foreground">{note}</p>}
     </div>
   );

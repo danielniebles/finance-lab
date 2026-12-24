@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { candidateEffect, costsToReplan, everyLabel, mergeCandidates, suggestedVault } from "./cost-candidates";
-import { cadencesLabel, candidatesSummary, changedChoices, choiceOptions, datesLabel, plannedGroups } from "./cost-plan-display";
+import { candidateEffect, costsToReplan, destinations, everyLabel, everyShort, mergeCandidates, soonestFirst, suggestedVault, withSuggestions } from "./cost-candidates";
+import { cadencesLabel, candidatesSummary, changedChoices, choiceOptions, chosenHint, datesLabel, plannedGroups, shortList } from "./cost-plan-display";
 import type { CostPlan, PlanCost } from "./cost-plan";
 import type { PeriodicPurchase } from "./periodic-purchases";
 import type { YearlyCost } from "./yearly-costs";
@@ -30,11 +30,39 @@ describe("candidateEffect", () => {
   const budgets = { market: 1_200_000, car: 0 };
   it("raises budgets only for frequent purchases", () => {
     const effect = candidateEffect(found, { "market:fish": { to: "new", newVault: " Health " }, "yearly:tax": { to: "vault:car" } }, budgets, 768_800);
-    expect(effect).toMatchObject({ newVaults: ["Health"], monthly: 47_600, savingAfter: 721_200 });
+    expect(effect).toMatchObject({ monthly: 47_600, savingAfter: 721_200 });
     expect(effect.budgets).toEqual([{ categoryId: "market", category: "Supermarket", before: 1_200_000, after: 1_247_600 }]);
   });
   it("changes nothing for what's left out", () => {
-    expect(candidateEffect(found, { "market:fish": { to: "skip" }, "yearly:tax": { to: "skip" } }, budgets, 100)).toMatchObject({ newVaults: [], monthly: 0, budgets: [], savingAfter: 100 });
+    expect(candidateEffect(found, { "market:fish": { to: "skip" }, "yearly:tax": { to: "skip" } }, budgets, 100)).toMatchObject({ monthly: 0, budgets: [], savingAfter: 100 });
+  });
+});
+
+describe("choosing", () => {
+  const found = mergeCandidates([fish], [yearly("Tax", "car"), yearly("Party", "home")], vaults);
+
+  it("lists the soonest first", () => {
+    expect(soonestFirst(found).map((c) => c.name)).toEqual(["Party", "Tax", "Fish"]);
+  });
+  it("fills the suggestions without touching what the user chose", () => {
+    expect(withSuggestions(found, { "yearly:tax": { to: "skip" } })).toEqual({
+      "yearly:tax": { to: "skip" },
+      "market:fish": { to: "vault:p" },
+      "yearly:party": { to: "new", newVault: "Yearly costs" },
+    });
+  });
+  it("says where only the chosen ones go, and which vault is new", () => {
+    expect(destinations(found, { "market:fish": { to: "new", newVault: " Food " }, "yearly:tax": { to: "skip" } }, vaults)).toEqual([
+      { label: "Into Food (new)", names: ["Fish"] },
+      { label: "Moves to Not planned", names: ["Tax"] },
+    ]);
+    // A new vault with the name of one that exists goes to that one.
+    expect(destinations(found, { "yearly:tax": { to: "new", newVault: "Car expenses" }, "yearly:party": { to: "vault:car" } }, vaults)).toEqual([{ label: "Into Car expenses", names: ["Tax", "Party"] }]);
+    expect(destinations(found, {}, vaults)).toEqual([]);
+  });
+  it("says what stays", () => {
+    expect([chosenHint(3, 11), chosenHint(1, 2), chosenHint(2, 2)]).toEqual(["3 chosen. The other 8 stay here.", "1 chosen. The other one stays here.", "2 chosen."]);
+    expect([shortList(["a", "b", "c"]), shortList(["a", "b", "c", "d"])]).toEqual(["a, b, c", "a, b and 2 more"]);
   });
 });
 
@@ -59,6 +87,7 @@ describe("costsToReplan", () => {
 describe("labels", () => {
   it("reads cadences and dates in words", () => {
     expect([1, 3, 6, 12].map(everyLabel)).toEqual(["every month", "every 3 months", "twice a year", "every year"]);
+    expect([1, 3, 5, 6, 12].map(everyShort)).toEqual(["monthly", "4 a year", "every 5 mo", "2 a year", "yearly"]);
     expect(cadencesLabel([4, 3, 4])).toBe("every 3 or 4 months");
     expect(cadencesLabel([12, 3])).toBe("every 3 months or every year");
     expect(candidatesSummary([{ name: "Suplements", everyMonths: 3 }, { name: "Fish", everyMonths: 4 }])).toBe("Suplements and Fish, every 3 or 4 months");

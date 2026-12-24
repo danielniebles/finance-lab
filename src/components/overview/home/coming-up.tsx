@@ -1,7 +1,12 @@
+"use client";
+
+import { useState } from "react";
 import { Money, SectionHeader } from "@/components/ds";
-import { COMING_UP_DAYS, type ComingUpItem } from "@/lib/home-plan";
+import { COMING_UP_DAYS, MONTH_ITEM, type ComingUp, type ComingUpItem } from "@/lib/home-plan";
+import { ChevronRightIcon } from "@/lib/icons";
 import { shortDayLabel } from "@/lib/safe-to-spend-display";
 import { DetailText } from "./detail-text";
+import { MonthDialog } from "./month-dialog";
 import { Panel } from "./panel";
 
 function DateTile({ date }: { date: Date }) {
@@ -34,16 +39,50 @@ function Row({ item }: { item: ComingUpItem }) {
   );
 }
 
-/** Home: what the next 30 days bring in and take out (ADR-093). */
-export function ComingUpCard({ data }: { data: { items: ComingUpItem[]; in: number; out: number } }) {
+/** The month that opens: only the user's part counts, and the row opens what it's made of. */
+function MonthRow({ item, debtors, onOpen }: { item: ComingUpItem; debtors: number; onOpen: () => void }) {
+  return (
+    <li className="border-t border-border/60 py-1 first:border-t-0">
+      <button
+        type="button"
+        aria-haspopup="dialog"
+        onClick={onOpen}
+        className="-mx-2 grid min-h-14 w-[calc(100%+1rem)] grid-cols-[2.75rem_minmax(0,1fr)] items-center gap-3 rounded-lg px-2 py-1.5 text-left transition-colors hover:bg-muted/60 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+      >
+        <DateTile date={item.date} />
+        <span className="flex min-w-0 flex-col gap-0.5">
+          <span className="flex items-center justify-between gap-2 text-sm font-medium">
+            <span className="truncate">{item.title}</span>
+            <span className="flex shrink-0 items-center gap-1">
+              <Money value={item.amount} signed />
+              <ChevronRightIcon className="size-4 text-muted-foreground" aria-hidden />
+            </span>
+          </span>
+          <span className="text-xs leading-relaxed text-muted-foreground">
+            <DetailText parts={item.detail} />
+          </span>
+          {debtors > 0 && (
+            <span className="text-xs leading-relaxed text-muted-foreground">
+              For debtors <Money value={debtors} />, not counted
+            </span>
+          )}
+        </span>
+      </button>
+    </li>
+  );
+}
+
+/** Home: what the next 30 days bring in and take out (ADR-093, ADR-095). */
+export function ComingUpCard({ data }: { data: ComingUp }) {
+  const [open, setOpen] = useState(false);
   if (data.items.length === 0) return null;
   return (
     <Panel className="flex flex-col gap-2">
       <SectionHeader title="Coming up" trailing={<span className="text-xs text-muted-foreground">Next {COMING_UP_DAYS} days</span>} />
       <ul className="flex flex-col">
-        {data.items.map((i) => (
-          <Row key={i.key} item={i} />
-        ))}
+        {data.items.map((i) =>
+          i.key === MONTH_ITEM ? <MonthRow key={i.key} item={i} debtors={data.month.totals.debtors} onOpen={() => setOpen(true)} /> : <Row key={i.key} item={i} />,
+        )}
       </ul>
       <div className="flex flex-wrap justify-between gap-x-4 gap-y-1 border-t border-border pt-3 text-sm text-muted-foreground">
         <span>
@@ -53,6 +92,7 @@ export function ComingUpCard({ data }: { data: { items: ComingUpItem[]; in: numb
           Out <Money value={data.out} className="font-medium text-foreground" />
         </span>
       </div>
+      {open && <MonthDialog data={data.month} onClose={() => setOpen(false)} />}
     </Panel>
   );
 }

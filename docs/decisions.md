@@ -974,3 +974,12 @@ Two supporting changes. `tool_choice: {type:"any"}` on the **first** model call 
 - **The Advisor** has to ask where the money goes before it proposes archiving.
 
 **Why:** The balance of an archived vault stayed in it with no way to see it or take it out, and Loans' net worth dropped by that much. As income, a refund would have raised the savings rate with money that was already the user's.
+
+## ADR-095 — Planning saves only what's chosen; the month ahead counts only the user's part
+
+**Decision:**
+- **To plan starts empty.** Each cost shows its suggested vault as an offer ("Use it", or "Use all suggestions" for the ones still to choose). A save takes only the chosen costs; the rest stay in To plan. The same in Home's review. Replaces the preselected suggestions of ADR-093.
+- **Coming up counts the user's own bills and installments** for the month that opens. A debtor's slots (`isForDebtor`, as in Safe to spend and Blocks, ADR-068) are named under the row and left out of its amount and of "Out".
+- **The month opens its detail** (`monthDetail`, `MonthDialog`): bills, own installments and debtors' ones, line by line. Slots from earlier months still unpaid aren't in it: they're overdue, not due that month.
+
+**Why:** Preselected suggestions meant that marking two costs as "Don't plan" also planned the other nine. And January showed 9,474,139 with no way to see what it was made of: 1,210,358 of it was Maria's and Javier's.

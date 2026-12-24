@@ -46,6 +46,28 @@ export function monthYearLabel(d: Date): string {
   return `${month(d).slice(0, 3)} ${d.getUTCFullYear()}`;
 }
 
+/** "Mar" */
+export function monthShort(d: Date): string {
+  return month(d).slice(0, 3);
+}
+
+/** "Bicicleta, Malla and 3 more" */
+export function shortList(names: string[], max = 3): string {
+  return names.length > max ? `${names.slice(0, max - 1).join(", ")} and ${names.length - max + 1} more` : names.join(", ");
+}
+
+/** "Save 1 change", "Save 3 changes" */
+export function changesLabel(n: number): string {
+  return `${n} ${n === 1 ? "change" : "changes"}`;
+}
+
+/** What a save leaves alone: "3 chosen. The other 8 stay here." */
+export function chosenHint(chosen: number, total: number): string {
+  const rest = total - chosen;
+  if (rest === 0) return `${chosen} chosen.`;
+  return `${chosen} chosen. ${rest === 1 ? "The other one stays" : `The other ${rest} stay`} here.`;
+}
+
 /** "Dec 29", or "Feb and May" for a cost due more than once. */
 export function datesLabel(dates: Date[]): string {
   if (dates.length === 1) return shortDayLabel(dates[0]);

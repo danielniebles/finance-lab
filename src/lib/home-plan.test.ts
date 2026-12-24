@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { DatedCost } from "./cost-plan";
-import { biggestBudgetGap, budgetKeptKey, comingUp, homeTodos, vaultsFundedSoon, type HomeTodoInput } from "./home-plan";
+import { biggestBudgetGap, budgetKeptKey, comingUp, homeTodos, monthDetail, slotLines, vaultsFundedSoon, type HomeTodoInput } from "./home-plan";
 import type { IncomeOccurrence } from "./income-display";
 import type { IncomePlan } from "./queries/income";
 
@@ -100,20 +100,54 @@ describe("comingUp", () => {
   const today = new Date("2026-12-23T00:00:00Z");
   const income = (status: string, day: string) => ({ scheduleId: "s", name: "Salario", status, dueOn: utc(day), expected: 6_000 }) as unknown as IncomeOccurrence;
   const due = (day: string, covered: number, vaultId: string | null = "g") => ({ dueOn: utc(day), covered, cost: { id: day, name: "Mom", amount: 700, vaultId, vaultName: "Gifts" } }) as unknown as DatedCost;
-  const next = { month: 1, startsOn: new Date("2026-12-25T00:00:00Z"), bills: [100, 50], installments: [30] };
+  const line = (name: string, amount: number) => ({ key: name, name, amount });
+  const next = {
+    month: 1,
+    year: 2027,
+    startsOn: new Date("2026-12-25T00:00:00Z"),
+    endsOn: new Date("2027-01-24T00:00:00Z"),
+    bills: [line("Gym", 50), line("Rent", 100)],
+    installments: [line("RAM", 30)],
+    debtors: [line("Arriendo", 900)],
+  };
 
   it("lists the next 30 days by date, with what comes in and goes out", () => {
-    const { items, ...total } = comingUp({ today, next, occurrences: [income("expected", "2027-01-10"), income("received", "2026-12-24"), income("expected", "2027-02-10")], costs: [due("2026-12-29", 400)] });
+    const { items, in: into, out } = comingUp({ today, next, occurrences: [income("expected", "2027-01-10"), income("received", "2026-12-24"), income("expected", "2027-02-10")], costs: [due("2026-12-29", 400)] });
     expect(items.map((i) => [i.title, i.detail, i.short, i.amount])).toEqual([
-      ["January starts", ["2 bills and 1 installment to pay"], 0, -180],
+      ["January starts", ["2 bills and 1 installment"], 0, -180],
       ["Mom", ["Gifts has ", 400, ", "], 300, -700],
       ["Salario", ["Expected"], 0, 6_000],
     ]);
-    expect(total).toEqual({ in: 6_000, out: 880 });
+    // The debtor's 900 is theirs: never in what goes out.
+    expect([into, out]).toEqual([6_000, 880]);
+  });
+
+  it("opens the month as the user's lines, biggest first, and the debtors' apart", () => {
+    const month = monthDetail(next);
+    expect(month.bills.map((b) => b.name)).toEqual(["Rent", "Gym"]);
+    expect(month.totals).toEqual({ bills: 150, installments: 30, debtors: 900, yours: 180 });
+  });
+
+  it("still shows a month where only debtors have something to pay", () => {
+    const { items, out } = comingUp({ today, next: { ...next, bills: [], installments: [] }, occurrences: [], costs: [] });
+    expect(items.map((i) => [i.detail, i.amount])).toEqual([[["Nothing of yours to pay"], 0]]);
+    expect(out).toBe(0);
+  });
+
+  it("splits unpaid slots by who they're for", () => {
+    const slot = (id: string, o: object = {}, payment: { id: string; paidAt: Date } | null = null) => ({
+      installmentNum: 8,
+      amount: 10,
+      payment,
+      installment: { id, description: id, numInstallments: 12, debtorId: null, debtorName: null, fundingAccountId: null, ...o },
+    });
+    const { installments, debtors } = slotLines([slot("mine"), slot("theirs", { debtorId: "d", debtorName: "Maria" }), slot("funded", { fundingAccountId: "a" }), slot("paid", {}, { id: "p", paidAt: today })]);
+    expect(installments.map((l) => [l.name, l.note])).toEqual([["mine", "8 of 12"]]);
+    expect(debtors.map((l) => [l.name, l.note])).toEqual([["theirs", "Maria · 8 of 12"], ["funded", "8 of 12"]]);
   });
 
   it("says when a cost is covered or has no vault", () => {
-    const { items } = comingUp({ today, next: { ...next, bills: [], installments: [] }, occurrences: [], costs: [due("2026-12-29", 700), due("2026-12-30", 0, null)] });
+    const { items } = comingUp({ today, next: { ...next, bills: [], installments: [], debtors: [] }, occurrences: [], costs: [due("2026-12-29", 700), due("2026-12-30", 0, null)] });
     expect(items.map((i) => i.detail)).toEqual([["Covered in Gifts"], ["Not in a vault"]]);
   });
 });

@@ -2,7 +2,7 @@
 // 1–4 months (ADR-084) and costs once or twice a year (ADR-092), as one list.
 // Pure and client-safe.
 
-import { COST_ROW, type PlanChoice, type PlanChoices } from "@/lib/cost-plan";
+import { COST_ROW, VAULT_CHOICE, type PlanChoice, type PlanChoices } from "@/lib/cost-plan";
 import { PERIODIC_VAULT, setAsidePlan, type PeriodicPurchase } from "@/lib/periodic-purchases";
 import { rollCycle } from "@/lib/recurring-utils";
 import { costKey, YEARLY_KEY_PREFIX, YEARLY_VAULT, type YearlyCost } from "@/lib/yearly-costs";
@@ -20,7 +20,7 @@ export type CostCandidate = {
   inBudget: boolean;
   /** Its monthly part, whole pesos. */
   monthly: number;
-  /** Null: nothing is chosen for the user. */
+  /** Only offered: nothing is chosen, or saved, until the user takes it. Null when there's none. */
   suggested: PlanChoice | null;
 };
 
@@ -110,8 +110,51 @@ export function costsToReplan(resting: RestingCost[], plannedNames: string[], di
     });
 }
 
+/** The order of the list: what's due next goes first. */
+export function soonestFirst(candidates: CostCandidate[]): CostCandidate[] {
+  return [...candidates].sort((a, b) => a.nextOn.getTime() - b.nextOn.getTime() || a.name.localeCompare(b.name));
+}
+
+/** "Use all suggestions": fills the costs still to choose, never one the user already chose. */
+export function withSuggestions(candidates: CostCandidate[], choices: PlanChoices): PlanChoices {
+  const suggested = candidates.flatMap((c) => (c.suggested ? [[c.key, c.suggested] as const] : []));
+  return { ...Object.fromEntries(suggested), ...choices };
+}
+
+/** The vault a choice names, in words: "Car expenses", or "Yearly costs (new)" when saving creates it. Null when it names none. */
+export function vaultLabel(choice: PlanChoice, vaults: { id: string; name: string }[]): string | null {
+  if (choice.to === "new") {
+    const name = choice.newVault?.trim() || "New vault";
+    return vaults.some((v) => v.name === name) ? name : `${name} (new)`;
+  }
+  return vaults.find((v) => choice.to === `${VAULT_CHOICE}${v.id}`)?.name ?? null;
+}
+
+export type Destination = { label: string; names: string[] };
+
+/** "What changes", by where each chosen cost goes: vaults first, then the primas, then what's left out. */
+export function destinations(candidates: CostCandidate[], choices: PlanChoices, vaults: { id: string; name: string }[]): Destination[] {
+  const vaultLines = new Map<string, string[]>();
+  const prima: string[] = [];
+  const skipped: string[] = [];
+  for (const c of candidates) {
+    const choice = choices[c.key];
+    if (!choice) continue;
+    if (choice.to === "prima") prima.push(c.name);
+    else if (choice.to === "skip") skipped.push(c.name);
+    else {
+      const label = `Into ${vaultLabel(choice, vaults) ?? "a vault"}`;
+      vaultLines.set(label, [...(vaultLines.get(label) ?? []), c.name]);
+    }
+  }
+  return [
+    ...[...vaultLines].map(([label, names]) => ({ label, names })),
+    { label: "Paid from each prima", names: prima },
+    { label: "Moves to Not planned", names: skipped },
+  ].filter((d) => d.names.length > 0);
+}
+
 export type CandidateEffect = {
-  newVaults: string[];
   /** Added to the monthly budgets, and so to what vaults ask each month. */
   monthly: number;
   budgets: { categoryId: string; category: string; before: number; after: number }[];
@@ -132,14 +175,19 @@ export function candidateEffect(
     new Map(Object.entries(budgets)),
     plannedToSave,
   );
-  const names = kept.flatMap((c) => (choices[c.key].to === "new" ? [choices[c.key].newVault?.trim() ?? ""] : []));
   return {
-    newVaults: [...new Set(names.filter(Boolean))],
     monthly: plan.monthly,
     budgets: plan.budgets.map((b) => ({ categoryId: b.categoryId, category: b.category, before: b.budget, after: b.budget + b.adds })),
     savingBefore: plan.plannedBefore,
     savingAfter: plan.plannedAfter,
   };
+}
+
+/** The cadence where there's little room: "4 a year", "every 5 mo", "yearly". */
+export function everyShort(months: number): string {
+  if (months === 12) return "yearly";
+  if (months === 1) return "monthly";
+  return 12 % months === 0 ? `${12 / months} a year` : `every ${months} mo`;
 }
 
 /** "every 3 months", "twice a year", "every year". */

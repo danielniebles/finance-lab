@@ -45,7 +45,7 @@ src/
     shared/                 — Cross-module pieces: CategoryOption, PrivacyToggle, RowDeleteButton, WalletSelect, ShareStatementCard + ShareStatementDialog
     bills/                  — PayBills dialog (ADR-052), opened from Home insights and Expenses attention cards
     overview/home/          — BalanceCard, SafeToSpendPanel + SafeToSpendSheet (a FormDialog), InfoPopover, MakeInstallmentDialog, IncomeReminder, LandedSplitCard, LeftoverCard + its Change dialog, HomeTodos, KnownCostsCard, ComingUpCard, DetailText, Panel
-    cost-plan/              — (ADR-093) Costs that come back, shared by Home and Blocks: CostsSection (To plan / Planned / Not planned), PlanCostsDialog, BudgetDialog, ChoiceRow, usePlanAction (toast with Undo)
+    cost-plan/              — (ADR-093) Costs that come back, shared by Home and Blocks: CostsSection (To plan / Planned / Not planned), PlanCostsDialog (both save only the chosen costs, ADR-095), BudgetDialog, ChoiceRow, usePlanAction (toast with Undo)
     expenses/               — TransactionLedgerPage, LedgerControls, LedgerStickyBar, LedgerSummary, WalletQuickFilter (+ RememberLedgerWallet cookie), TransactionGroupList, TransactionRow, LedgerEmptyState, AddTransactionButton/Dialog/Provider, AnalysisDashboard, CategoryBreakdownTable, CategorySummaryPanel, PeriodSelector, ViewTabs, ImportForm (@deprecated); analysis/: SavingsHero, AttentionCards, GroupCard
     trends/                 — TrendsDashboard (server), HealthScoreCard, IncomeSpendingCard, CategoryTrends, TrendsCharts (Recharts), PeriodToggle, TrendsViewToggle; pace/: PaceView, PaceHero, PaceChart (cumulative spend), CategoryChanges
     installments/           — InstallmentsDashboard (client), InstallmentsSummary, DueThisMonthTable, PayButton, PayAllButton, ShareSelectedButton, MonthNav, AllInstallmentsTable, InstallmentActions, InstallmentForm, CreditCardTile, CreditCardManager
@@ -162,7 +162,7 @@ src/
 ## Module breakdown
 
 ### `src/app/(app)/overview`
-**Responsibility:** Home (ADR-092, ADR-093): Available balance and Safe to spend, an income that landed or is late, *Left over this month* (last 7 days), *To do before payday*, *Known costs* until the next prima, and *Coming up* (30 days). Primary page action: Add transaction.
+**Responsibility:** Home (ADR-092, ADR-093): Available balance and Safe to spend, an income that landed or is late, *Left over this month* (last 7 days), *To do before payday*, *Known costs* until the next prima, and *Coming up* (30 days; the month that opens counts only the user's part and opens its detail, ADR-095). Primary page action: Add transaction.
 **Key files:** `overview/page.tsx`, `components/overview/home/*`, `components/cost-plan/*`; pure rules `src/lib/{home-plan,leftover,cost-plan,cost-plan-display,cost-candidates,landing-plan}.ts`; reads `src/lib/queries/{home,cost-plan,leftover}.ts`; writes `src/lib/actions/{cost-plan,leftover}.ts` over `src/lib/cost-moves.ts`
 **Dependencies:** `getWalletBalances`, `getLoansOverview`, `getVaultObligations`, `getVaults`, `getRecurringExpenses`, `getMonthSummary`, `getBills`, `getSafeToSpend`, `getIncomePlan`, `getCostReview`, `getHomeMonths`, `getLeftover`, `getComingUp`
 **Exports:** `OverviewPage` (route)
