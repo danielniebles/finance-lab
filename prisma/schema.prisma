@@ -648,3 +648,37 @@ model PushSubscription {
   auth      String
   createdAt DateTime @default(now())
 }
+
+/// One send to a push service and what it answered (ADR-096). Tells a late send
+/// from a late delivery. Never the endpoint: it is enough to address the device.
+model PushDelivery {
+  id         String   @id @default(cuid())
+  title      String
+  service    String // the push service's host, e.g. web.push.apple.com
+  startedAt  DateTime
+  durationMs Int
+  statusCode Int? // null = no answer (timeout, network)
+  apnsId     String? // Apple's id for the notification
+  error      String? // null = accepted
+
+  @@index([startedAt])
+}
+
+/// History of budget amounts (ADR-096). Written only by the "log_budget_change"
+/// trigger, so every way of editing a budget is covered. No relations: the
+/// history outlives the item and its category.
+model BudgetChange {
+  id            String      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  budgetItemId  String
+  appCategoryId String
+  categoryName  String? // null when the whole category was deleted
+  itemName      String
+  oldAmount     Float? // null = item created
+  newAmount     Float? // null = item deleted
+  oldType       BudgetType?
+  newType       BudgetType?
+  changedAt     DateTime    @default(now())
+
+  @@index([appCategoryId, changedAt])
+  @@index([budgetItemId, changedAt])
+}

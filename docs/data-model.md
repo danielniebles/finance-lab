@@ -82,6 +82,36 @@ A single budget line within an AppCategory. Multiple items per category allow mi
 
 ---
 
+### BudgetChange
+History of budget amounts, written only by the `log_budget_change` trigger on `BudgetItem` (ADR-096). No relations: it outlives the item and its category.
+
+| Field | Type | Description |
+|---|---|---|
+| id | UUID | Primary key |
+| budgetItemId / appCategoryId | String | The item and its category (plain ids, not FKs) |
+| categoryName | String? | Name at that moment; null when the whole category was deleted |
+| itemName | String | Name at that moment |
+| oldAmount / newAmount | Float? | Null old = created; null new = deleted |
+| oldType / newType | BudgetType? | Same rule |
+| changedAt | DateTime | When it changed (UTC) |
+
+---
+
+### PushDelivery
+One send to a push service and what it answered (ADR-096).
+
+| Field | Type | Description |
+|---|---|---|
+| id | String (cuid) | Primary key |
+| title | String | The notice's title |
+| service | String | Push service host, never the full endpoint |
+| startedAt / durationMs | DateTime / Int | When it was sent and how long the answer took |
+| statusCode | Int? | Null = no answer |
+| apnsId | String? | Apple's id for the notification |
+| error | String? | Null = accepted |
+
+---
+
 ### CategoryMapping
 Links one MoneyLoverCategory to one AppCategory (1:1 on the MoneyLover side).
 

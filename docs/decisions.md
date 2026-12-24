@@ -983,3 +983,13 @@ Two supporting changes. `tool_choice: {type:"any"}` on the **first** model call 
 - **The month opens its detail** (`monthDetail`, `MonthDialog`): bills, own installments and debtors' ones, line by line. Slots from earlier months still unpaid aren't in it: they're overdue, not due that month.
 
 **Why:** Preselected suggestions meant that marking two costs as "Don't plan" also planned the other nine. And January showed 9,474,139 with no way to see what it was made of: 1,210,358 of it was Maria's and Javier's.
+
+## ADR-096 — Push sends and budget changes leave a record
+
+**Decision:**
+- **`PushDelivery`** gets one row per send and device: start, duration, the service's host, its status code, Apple's `apns-id`, and the error when it failed. Never the endpoint, which is enough to address the device. A row that can't be written doesn't count as a failed send, so Telegram doesn't repeat the notice.
+- **`BudgetChange`** gets one row when a budget item is created, deleted, or changes amount or type, with the value before and after. Renames alone log nothing. It has no relations, so it outlives the item and its category.
+- **A Postgres trigger writes `BudgetChange`** (`log_budget_change`, migration `20261224190000`), not the app: budgets change from Settings, the cost plan, "Raise the budget", vault moves, their undos and scripts. Prisma's schema doesn't show triggers, so a migration that rebuilds `BudgetItem` must keep them.
+- History starts with the migration; earlier changes were never stored.
+
+**Why:** On 2026-12-24 a notice reached the phone only when a test push was sent, and nothing told a late send from a late delivery. Vercel's logs don't last long enough to look back. Budgets kept only their current amount, with no way to see when they went up.
