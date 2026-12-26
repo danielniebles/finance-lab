@@ -33,14 +33,17 @@ export function normalizeMatchValue(matchType: RuleMatchType, raw: string): stri
  * so rules are compared on this key, not on the stored matchValue. The stored
  * value stays readable (normalizeMatchValue) — only the comparison is loose.
  * A payment processor's prefix is dropped too ("DLO UBER*RIDES" is Uber), see
- * stripProcessorPrefix.
+ * stripProcessorPrefix. I and L count as one letter: read from a screenshot,
+ * "CORRALES" has come out as "CORRAI ES" (ADR-098). The key is for comparing
+ * only, never for showing.
  */
 export function counterpartyMatchKey(raw: string): string {
   return stripProcessorPrefix(raw)
     .normalize("NFD")
     .replace(/\p{M}/gu, "")
     .toUpperCase()
-    .replace(/[^\p{L}\p{N}]/gu, "");
+    .replace(/[^\p{L}\p{N}]/gu, "")
+    .replace(/I/g, "L");
 }
 
 // Payment processors that put their own name before the merchant's in a bank

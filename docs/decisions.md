@@ -1002,3 +1002,11 @@ Two supporting changes. `tool_choice: {type:"any"}` on the **first** model call 
 - **The web chat gets the forced retry too.** The reply is sent once, after that check, instead of as the loop ends. Nothing is lost: it was never streamed token by token. Before, a false claim was already on screen when it was caught.
 
 **Why:** On 2026-12-25 "#restarurants" got "The card now shows the category as Restaurants" with no tool call. The card stayed on Variable Expenses, and Restaurants is a tag (Going Out), not a category.
+
+## ADR-098 — A rule still matches a misread name, or one written only in the note
+
+**Decision:**
+- **I and L are one letter** in the loose key that compares MERCHANT/SENDER rules and the counterparty history (`counterpartyMatchKey`). Stored values don't change.
+- **A transfer with an account number and no name** tries its note as the name, so a rule can match its start. Without an account number the note never picks a rule. The prompt also asks for both the number and the name.
+
+**Why:** On 2026-12-26 a transfer to MARIA NELLY CORRALES OSORIO came out as a Family card, though a rule files it as Supermarket with `#fruver`. The rule was saved from a misread name ("CORRAI ES"), and the model passed only the account number.

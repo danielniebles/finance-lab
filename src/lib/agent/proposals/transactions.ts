@@ -145,25 +145,38 @@ export async function resolveTags(
 }
 
 /**
- * Looks up a CounterpartyRule from whichever extraction fields the model
- * populated on this turn (counterpartyAccount/Merchant/Sender + direction).
- * Returns null immediately if no candidate field is present at all — the
- * common case for a typed-in-chat transaction with no bank-message
- * counterparty to extract.
+ * Who the money moved with, as the rule lookup takes it.
  *
  * A counterpartyAccount value with no digits at all (see
  * looksLikeRealAccountNumber) is reclassified as a merchant candidate
  * instead of dropped or matched as-is — otherwise a name-only "account"
  * (a named-recipient transfer with no real account number) could never
  * match ANY rule, ACCOUNT-typed or otherwise.
+ *
+ * A transfer with an account number and no name tries the note as the name:
+ * the model sometimes writes the recipient only there (ADR-098). Without an
+ * account number the note is the user's own words, so it never picks a rule.
+ */
+function ruleCandidates(input: Record<string, unknown>): { account?: string; merchant?: string; sender?: string } {
+  const rawAccount = input.counterpartyAccount as string | undefined;
+  const merchant = input.counterpartyMerchant as string | undefined;
+  const sender = input.counterpartySender as string | undefined;
+
+  if (!rawAccount) return { merchant, sender };
+  if (!looksLikeRealAccountNumber(rawAccount)) return { merchant: merchant ?? rawAccount, sender };
+  const nameInNote = sender ? undefined : (input.note as string | undefined);
+  return { account: rawAccount, merchant: merchant ?? nameInNote, sender };
+}
+
+/**
+ * Looks up a CounterpartyRule from whichever extraction fields the model
+ * populated on this turn (counterpartyAccount/Merchant/Sender + direction).
+ * Returns null immediately if no candidate field is present at all — the
+ * common case for a typed-in-chat transaction with no bank-message
+ * counterparty to extract.
  */
 async function lookupRuleFromInput(input: Record<string, unknown>, amount: number) {
-  const rawAccount = input.counterpartyAccount as string | undefined;
-  const account = rawAccount && looksLikeRealAccountNumber(rawAccount) ? rawAccount : undefined;
-  const merchant =
-    (input.counterpartyMerchant as string | undefined) ??
-    (rawAccount && !looksLikeRealAccountNumber(rawAccount) ? rawAccount : undefined);
-  const sender = input.counterpartySender as string | undefined;
+  const { account, merchant, sender } = ruleCandidates(input);
   if (!account && !merchant && !sender) return null;
 
   const direction =

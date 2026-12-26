@@ -81,6 +81,7 @@ describe("buildSystemPrompt — single-payment receipt screenshots", () => {
 
   it("routes by counterparty, keeps the default wallet, and never assumes a loan", () => {
     expect(prompt).toContain("many are named after people");
+    expect(prompt).toContain("the number as counterpartyAccount and the name as counterpartyMerchant");
     expect(prompt).toContain("omit it and the default spending wallet applies");
     expect(prompt).toContain("A transfer to a person is a payment (a service, a purchase), never a loan");
   });

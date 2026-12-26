@@ -1573,6 +1573,20 @@ describe("resolveAddTransaction — counterparty-rule auto-record", () => {
     });
   });
 
+  it("tries the note as the name for a transfer that only passed an account number", async () => {
+    vi.mocked(matchCounterpartyRule).mockResolvedValue(null);
+    vi.mocked(getCategories).mockResolvedValue([makeCategory()]);
+    const note = "MARIA NELLY CORRALES OSORIO – Bancolombia Bre-B";
+
+    await resolveAddTransaction({ amount: -164_455, counterpartyAccount: "25192358", note });
+    expect(matchCounterpartyRule).toHaveBeenLastCalledWith(expect.objectContaining({ account: "25192358", merchant: note }));
+
+    // No account number: the note is the user's own words, not a counterparty.
+    vi.mocked(matchCounterpartyRule).mockClear();
+    await resolveAddTransaction({ amount: -5_000, note });
+    expect(matchCounterpartyRule).not.toHaveBeenCalled();
+  });
+
   it("falls back to a normal card when there is no rule match", async () => {
     vi.mocked(matchCounterpartyRule).mockResolvedValue(null);
     vi.mocked(getCategories).mockResolvedValue([makeCategory(), GOING_OUT]);

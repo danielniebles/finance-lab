@@ -52,7 +52,13 @@ describe("normalizeMatchValue", () => {
 describe("counterpartyMatchKey", () => {
   it("gives the same key to every spelling of a merchant", () => {
     const keys = ["UBER RIDES", UBER_STAR, "UBERRIDES", " uber-rides "].map(counterpartyMatchKey);
-    expect(new Set(keys)).toEqual(new Set(["UBERRIDES"]));
+    expect(new Set(keys).size).toBe(1);
+  });
+
+  // The rule was saved from a misread screenshot (production 2026-12-26).
+  it("treats a misread L as the same name", () => {
+    expect(counterpartyMatchKey("MARIA NELLY CORRAI ES OSORIO")).toBe(counterpartyMatchKey("María Nelly Corrales Osorio"));
+    expect(counterpartyMatchKey("MARIA NELLY CORREA")).not.toBe(counterpartyMatchKey("MARIA NELLY CORRALES"));
   });
 
   it("drops accents", () => {
