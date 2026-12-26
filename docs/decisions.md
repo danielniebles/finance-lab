@@ -993,3 +993,12 @@ Two supporting changes. `tool_choice: {type:"any"}` on the **first** model call 
 - History starts with the migration; earlier changes were never stored.
 
 **Why:** On 2026-12-24 a notice reached the phone only when a test push was sent, and nothing told a late send from a late delivery. Vercel's logs don't last long enough to look back. Budgets kept only their current amount, with no way to see when they went up.
+
+## ADR-097 — A hashtag typed for a card already up, and no claimed change without the call
+
+**Decision:** Extends ADR-090.
+- **`set_card_category` takes `tags`.** A tag's default category goes on the card, ahead of a category name, as when drafting; the tag is added to the card. A tag without a default keeps the card's category. A name matching no category or tag changes nothing and returns the real ones, so the model can fix a typo or ask.
+- **"The card now says"** is the fixed phrase after a successful change. `isUnbackedProposalClaim` catches it, and close variants, when no tool ran.
+- **The web chat gets the forced retry too.** The reply is sent once, after that check, instead of as the loop ends. Nothing is lost: it was never streamed token by token. Before, a false claim was already on screen when it was caught.
+
+**Why:** On 2026-12-25 "#restarurants" got "The card now shows the category as Restaurants" with no tool call. The card stayed on Variable Expenses, and Restaurants is a tag (Going Out), not a category.

@@ -164,10 +164,11 @@ async function processCardCategoryBlock(
     return { type: "tool_result", tool_use_id: toolBlock.id, content: result.message, is_error: true };
   }
   proposals.push({ ...result.descriptor, updated: true });
+  const tagged = result.tagNames.length > 0 ? `, tagged ${result.tagNames.map((t) => `#${t}`).join(" ")}` : "";
   return {
     type: "tool_result",
     tool_use_id: toolBlock.id,
-    content: `The card's category is now ${result.categoryName}; it is still waiting for the user's approval. Say so in one line. Do not draft another card for this transaction.`,
+    content: `The card now says ${result.categoryName}${tagged}; it is still waiting for the user's approval. Say so in one line. Do not draft another card for this transaction.`,
   };
 }
 
@@ -313,11 +314,15 @@ const FALSE_PROPOSAL_CLAIM_RE = /drafted for your approval|awaiting your approva
 // language switch — it is not reachable by live English replies anymore.
 const FALSE_AUTO_RECORD_CLAIM_RE = /recorded automatically per your rule just now|registrado autom[aá]ticamente/i;
 
+// Same failure class again: "The card now shows the category as Restaurants"
+// with no set_card_category call (production 2026-12-25). prompt.ts fixes the
+// phrase "The card now says"; the close variants are what the model wrote before.
+const FALSE_CARD_EDIT_CLAIM_RE = /\bcard now (?:says|shows|has|reads)\b/i;
+
+const CLAIM_PATTERNS = [FALSE_PROPOSAL_CLAIM_RE, FALSE_AUTO_RECORD_CLAIM_RE, FALSE_CARD_EDIT_CLAIM_RE];
+
 export function isUnbackedProposalClaim(text: string, actionsTakenCount: number): boolean {
-  return (
-    actionsTakenCount === 0 &&
-    (FALSE_PROPOSAL_CLAIM_RE.test(text) || FALSE_AUTO_RECORD_CLAIM_RE.test(text))
-  );
+  return actionsTakenCount === 0 && CLAIM_PATTERNS.some((pattern) => pattern.test(text));
 }
 
 // ─── Learn-rule nudge stripping ──────────────────────────────────────────────
@@ -366,16 +371,10 @@ export function stripLearnRuleNudge(text: string): string {
     .trim();
 }
 
-export function collectTextBlocks(
-  blocks: Anthropic.Messages.ContentBlock[],
-  onTextDelta?: (delta: string) => void,
-): string {
+export function collectTextBlocks(blocks: Anthropic.Messages.ContentBlock[]): string {
   let text = "";
   for (const block of blocks) {
-    if (block.type === "text") {
-      text += block.text;
-      if (onTextDelta) onTextDelta(block.text);
-    }
+    if (block.type === "text") text += block.text;
   }
   return text;
 }
@@ -389,7 +388,6 @@ type ToolLoopArgs = {
   channel: string;
   proposals: ProposalDescriptor[];
   autoRecorded: AutoRecordedNotice[];
-  onTextDelta?: (delta: string) => void;
   /**
    * Sends `tool_choice: {type:"any"}` until the turn has produced a proposal
    * or an auto-record (see shouldForceToolUse), making a tool call mandatory
@@ -425,7 +423,7 @@ export function shouldForceToolUse(args: {
 }
 
 async function runToolLoop(args: ToolLoopArgs): Promise<{ text: string; lastTool: string | null }> {
-  const { systemPrompt, messages, channel, proposals, autoRecorded, onTextDelta } = args;
+  const { systemPrompt, messages, channel, proposals, autoRecorded } = args;
   let text = "";
   let lastTool: string | null = null;
   let iteration = 0;
@@ -461,7 +459,7 @@ async function runToolLoop(args: ToolLoopArgs): Promise<{ text: string; lastTool
     }
 
     // end_turn — collect text blocks
-    text += collectTextBlocks(res.content, onTextDelta);
+    text += collectTextBlocks(res.content);
     return { text, lastTool };
   }
 }
@@ -469,11 +467,12 @@ async function runToolLoop(args: ToolLoopArgs): Promise<{ text: string; lastTool
 // ─── Channel-agnostic agent turn ─────────────────────────────────────────────
 
 const UNBACKED_CLAIM_MESSAGE =
-  "Something went wrong drafting that — nothing was recorded. Please try again.";
+  "Something went wrong drafting that — nothing was recorded or changed. Please try again.";
 
 export async function runAgentTurn(args: {
   messages: { role: ChatRole; content: MessageParam["content"] }[];
   context?: { module?: string; focus?: { month: number; year: number }; entityId?: string; route?: string };
+  /** Gets the whole reply once, after the claim check, so a false claim never reaches the screen. */
   onTextDelta?: (delta: string) => void;
   /** "shortcut": ingested for the web chat. What goes to Telegram runs as "telegram", whatever sent it. */
   channel?: "web" | "telegram" | "shortcut";
@@ -511,7 +510,6 @@ export async function runAgentTurn(args: {
       channel,
       proposals,
       autoRecorded,
-      onTextDelta,
       forceInitialToolUse,
     });
     fullText = attempt.text;
@@ -536,27 +534,18 @@ export async function runAgentTurn(args: {
       // an iPhone Shortcut, so "please try again" asks for a re-forward the
       // user has no easy way to perform. Both arrays are empty by definition
       // here (actionsTakenCount === 0), so reusing them is safe.
-      //
-      // Skipped when streaming (onTextDelta, i.e. the web chat): the phantom
-      // text has already been written to the client, and a second pass would
-      // stream a contradictory reply on top of it. Web keeps today's behavior;
-      // Telegram and ingest — the channels where this actually fires — are
-      // buffered and get the retry.
-      if (!onTextDelta) {
-        const retry = await runToolLoop({
-          systemPrompt,
-          messages: buildMessages(),
-          channel,
-          proposals,
-          autoRecorded,
-          forceInitialToolUse: true,
-        });
-        fullText = retry.text;
-        lastTool = retry.lastTool ?? lastTool;
-      }
+      const retry = await runToolLoop({
+        systemPrompt,
+        messages: buildMessages(),
+        channel,
+        proposals,
+        autoRecorded,
+        forceInitialToolUse: true,
+      });
+      fullText = retry.text;
+      lastTool = retry.lastTool ?? lastTool;
 
-      // Still unbacked after the retry (or streaming, where no retry ran):
-      // replace the claim so neither the user nor the persisted ChatMessage
+      // Still unbacked after the retry: replace the claim so neither the user nor the persisted ChatMessage
       // history ever records an action that didn't happen.
       const recovered = !isUnbackedProposalClaim(
         fullText,
@@ -571,7 +560,7 @@ export async function runAgentTurn(args: {
       // (see NON_REPLAYED_EVENTS in events.ts).
       await logEvent(
         "unbacked_claim",
-        { retried: !onTextDelta, recovered, lastTool, text: phantomText },
+        { retried: true, recovered, lastTool, text: phantomText },
         channel,
       );
       unbackedClaim = { recovered };
@@ -579,14 +568,12 @@ export async function runAgentTurn(args: {
       if (!recovered) {
         console.error("[run-agent-turn] Unbacked proposal claim survived the forced-tool retry:", {
           fullText,
-          retried: !onTextDelta,
         });
         fullText = UNBACKED_CLAIM_MESSAGE;
       }
     }
   } catch (err) {
     const errorMsg = "Something went wrong. Please try again.";
-    if (onTextDelta) onTextDelta(errorMsg);
     fullText = errorMsg;
     // Keep message history valid — always save an assistant turn after every user turn
     await saveMessage("assistant", errorMsg).catch(() => {});
@@ -597,8 +584,11 @@ export async function runAgentTurn(args: {
     });
   }
 
+  const text = stripLearnRuleNudge(fullText);
+  if (text) onTextDelta?.(text);
+
   return {
-    text: stripLearnRuleNudge(fullText),
+    text,
     proposals,
     autoRecorded,
     ...(unbackedClaim ? { unbackedClaim } : {}),

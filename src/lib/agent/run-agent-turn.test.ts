@@ -2014,6 +2014,14 @@ describe("isUnbackedProposalClaim", () => {
     ).toBe(false);
   });
 
+  // Production 2026-12-25: "#restarurants" got this reply with no tool call.
+  it("flags a card change that no tool call made", () => {
+    const claim = "The card now shows the category as **Restaurants** (tagged **#restarurants**).";
+    expect(isUnbackedProposalClaim(claim, 0)).toBe(true);
+    expect(isUnbackedProposalClaim("The card now says Going Out.", 0)).toBe(true);
+    expect(isUnbackedProposalClaim("The card now says Going Out.", 1)).toBe(false);
+  });
+
   // Regression guard for the code-review finding on the fix above: the model
   // TRUTHFULLY describing a PAST auto-record on a pure read/Q&A turn (zero
   // tool calls, actionsTakenCount 0) must never be flagged, even though it
@@ -2109,23 +2117,6 @@ describe("collectTextBlocks", () => {
   it("returns an empty string when there are no text blocks", () => {
     const blocks = [{ type: "tool_use", id: "t1", name: "get_overview", input: {} }] as never;
     expect(collectTextBlocks(blocks)).toBe("");
-  });
-
-  it("invokes the onTextDelta callback once per text block with its delta", () => {
-    const onTextDelta = vi.fn();
-    const blocks = [
-      { type: "text", text: "foo" },
-      { type: "text", text: "bar" },
-    ] as never;
-    collectTextBlocks(blocks, onTextDelta);
-    expect(onTextDelta).toHaveBeenCalledTimes(2);
-    expect(onTextDelta).toHaveBeenNthCalledWith(1, "foo");
-    expect(onTextDelta).toHaveBeenNthCalledWith(2, "bar");
-  });
-
-  it("works without an onTextDelta callback", () => {
-    const blocks = [{ type: "text", text: "solo" }] as never;
-    expect(() => collectTextBlocks(blocks)).not.toThrow();
   });
 });
 

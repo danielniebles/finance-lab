@@ -647,14 +647,15 @@ export const TOOLS: Anthropic.Tool[] = [
   {
     name: "set_card_category",
     description:
-      "Change the category on a transaction card that is already up, when the user names one in chat (after choosing \"Other…\" on the card, or \"that one is Going Out\"). The same card updates in place and still waits for the user's approval — never draft a second propose_add_transaction for the same purchase. Targets the newest transaction card still waiting for an answer unless you pass proposalId (the id= on its ⟦event⟧ proposal_created line).",
+      "Change the category or add tags on a transaction card that is already up, when the user names a category or a #hashtag in chat (after choosing \"Other…\" on the card, \"that one is Going Out\", or just \"#restaurants\"). A tag's default category is applied for you. The same card updates in place and still waits for the user's approval — never draft a second propose_add_transaction for the same purchase. Targets the newest transaction card still waiting for an answer unless you pass proposalId (the id= on its ⟦event⟧ proposal_created line).",
     input_schema: {
       type: "object",
       properties: {
-        appCategoryName: { type: "string", description: "The category the user named, as a real category name (call get_categories if unsure)." },
+        appCategoryName: { type: "string", description: "The category the user named, as a real category name (call get_categories if unsure). Omit it when they only gave a #hashtag." },
+        tags: { type: "array", items: { type: "string" }, description: "Each #hashtag the user gave, without the #." },
         proposalId: { type: "string", description: "The card to change, only when it is not the newest pending transaction card." },
       },
-      required: ["appCategoryName"],
+      required: [],
     },
   },
 

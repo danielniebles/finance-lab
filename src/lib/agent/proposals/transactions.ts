@@ -128,7 +128,7 @@ function normalizeTagName(raw: string): string {
  * CounterpartyRule match (see resolveAddTransaction), which stays
  * authoritative.
  */
-async function resolveTags(
+export async function resolveTags(
   rawTags: unknown,
 ): Promise<{ tagNames: string[]; categoryOverrideId?: string }> {
   const names = Array.isArray(rawTags)

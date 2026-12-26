@@ -93,4 +93,9 @@ describe("buildSystemPrompt — category named for a card already up (ADR-090)",
     expect(prompt).toContain("call set_card_category: the same card changes in place");
     expect(prompt).toContain("Never draft a second propose_add_transaction for that purchase");
   });
+
+  it("sends a lone hashtag to the card as a tag, and never claims a change without the call", () => {
+    expect(prompt).toContain("a hashtag is a tag, not a category");
+    expect(prompt).toContain("unless set_card_category succeeded in this same turn");
+  });
 });
