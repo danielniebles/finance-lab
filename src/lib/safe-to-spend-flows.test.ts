@@ -136,4 +136,11 @@ describe("card bills by card (ADR-083)", () => {
     expect(inferCardBills(history, start, new Map([["nu", 94_198]])).map((f) => [f.name, f.amount])).toEqual([["Nu", 29_838.5]]);
     expect(inferCardBills(history, start, new Map([["nu", 200_000]]))).toEqual([]);
   });
+
+  // A card holding only the iPhone's slot showed "-$ 1" (2026-12-25).
+  it("ignores a leftover within 2% of the usual bill", () => {
+    const history = [occ("dav", 3, 196_295), occ("dav", 2, 196_294), occ("dav", 1, 198_669)];
+    expect(inferCardBills(history, start, new Map([["dav", 196_294]]))).toEqual([]);
+    expect(inferCardBills(history, start, new Map([["dav", 190_000]]))).toMatchObject([{ amount: 6_295 }]);
+  });
 });

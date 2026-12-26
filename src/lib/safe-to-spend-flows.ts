@@ -157,11 +157,13 @@ function escapeRegExp(s: string): string {
  * purchases into installments doesn't hide a bill already paid. A card paid
  * this period is done; otherwise its usual bill (as inferCardPayments) less
  * its slots still due, which Safe to spend already holds as installments.
+ * A leftover within 2% of the bill is rounding between payments, not a bill.
  */
 export function inferCardBills(occurrences: FlowOccurrence[], periodStart: Date, slotsDue: Map<string, number>): ExpectedFlow[] {
   return inferCardPayments(occurrences, periodStart)
-    .map((f) => ({ ...f, amount: f.amount - (slotsDue.get(f.key) ?? 0) }))
-    .filter((f) => f.amount > 0);
+    .map((f) => ({ usual: f.amount, flow: { ...f, amount: f.amount - (slotsDue.get(f.key) ?? 0) } }))
+    .filter(({ usual, flow }) => flow.amount > SAME_AMOUNT_TOLERANCE * usual)
+    .map(({ flow }) => flow);
 }
 
 function repeatsSameAmount(list: FlowOccurrence[]): boolean {
